@@ -1,0 +1,599 @@
+import * as THREE from 'three';
+export { THREE };
+
+export const GRAVITY = -14.5;
+export const YARD_LIMIT = 15.2;
+
+export const state = {
+  scene: null,
+  camera: null,
+  renderer: null,
+  clock: new THREE.Clock(),
+  player: {
+    pos: new THREE.Vector3(0, 0, 5.2),
+    vel: new THREE.Vector3(),
+    yaw: 0,
+    pitch: 0,
+    radius: 0.34,
+    eyeStand: 1.62,
+    eyeCrouch: 1.0,
+    crouch: false,
+    onGround: true,
+    sitting: null,
+    speedBoost: 0
+  },
+  colliders: [],
+  ramps: [],
+  interactables: [],
+  interactMeshes: [],
+  pickables: [],
+  updaters: [],
+  lights: { sun: null, hemi: null, rooms: {} },
+  timeMode: 'day',
+  powerOn: true,
+  inTelescope: false,
+  inComputer: false,
+  heldItem: null,
+  currentTarget: null,
+  onThrowCallback: null
+};
+
+const texCache = {};
+export function createTex(type, repeatX = 1, repeatY = 1) {
+  const key = `${type}_${repeatX}_${repeatY}`;
+  if (texCache[key]) return texCache[key];
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext('2d');
+
+  if (type === 'wood') {
+    ctx.fillStyle = '#9c734b'; ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 32) {
+      ctx.fillStyle = y % 64 === 0 ? '#8d6640' : '#a87d52';
+      ctx.fillRect(0, y, 256, 30);
+      ctx.fillStyle = '#5c3f24'; ctx.fillRect(0, y + 30, 256, 2);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = 'rgba(70,40,15,0.12)';
+        ctx.fillRect(0, y + i * 5, 256, 1);
+      }
+    }
+  } else if (type === 'darkWood') {
+    ctx.fillStyle = '#4e3422'; ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16) {
+      ctx.fillStyle = 'rgba(20,10,5,0.22)'; ctx.fillRect(0, y, 256, 2);
+    }
+  } else if (type === 'tile') {
+    ctx.fillStyle = '#d4d8dd'; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#8b949e'; ctx.lineWidth = 4;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+    }
+  } else if (type === 'brick') {
+    ctx.fillStyle = '#9b968e'; ctx.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 8; r++) {
+      const off = (r % 2) * 32;
+      for (let c = -1; c < 5; c++) {
+        ctx.fillStyle = (r + c) % 3 === 0 ? '#8c4432' : '#9e4f3a';
+        ctx.fillRect(c * 64 + off + 3, r * 32 + 3, 58, 26);
+      }
+    }
+  } else if (type === 'plaster') {
+    ctx.fillStyle = '#dfd8cc'; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.025)' : 'rgba(255,255,255,0.03)';
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
+    }
+  } else if (type === 'concrete') {
+    ctx.fillStyle = '#737982'; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1200; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.04)';
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 5, 5);
+    }
+  } else if (type === 'grass') {
+    ctx.fillStyle = '#3f6e35'; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1400; i++) {
+      ctx.fillStyle = i % 2 ? '#345d2c' : '#4d8240';
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 7);
+    }
+  } else if (type === 'marble') {
+    ctx.fillStyle = '#dcdad5'; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(110,115,125,0.32)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      ctx.beginPath(); ctx.moveTo(Math.random() * 256, 0);
+      ctx.bezierCurveTo(Math.random()*256, 85, Math.random()*256, 170, Math.random()*256, 256);
+      ctx.stroke();
+    }
+  } else if (type === 'court') {
+    ctx.fillStyle = '#374151'; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  texCache[key] = tex;
+  return tex;
+}
+
+export function addCollider(x, y, z, w, h, d, id = null) {
+  const col = {
+    minX: x - w / 2, maxX: x + w / 2,
+    minY: y - h / 2, maxY: y + h / 2,
+    minZ: z - d / 2, maxZ: z + d / 2,
+    active: true, id
+  };
+  state.colliders.push(col);
+  return col;
+}
+
+export function addRamp(minX, maxX, minZ, maxZ, yStart, yEnd, axis = 'z', dir = 1) {
+  state.ramps.push({ minX, maxX, minZ, maxZ, yStart, yEnd, axis, dir });
+}
+
+export function registerInteractable(mesh, label, onInteract, maxDist = 5.0) {
+  const item = { mesh, label, onInteract, maxDist };
+  state.interactables.push(item);
+  mesh.traverse((child) => {
+    if (child.isMesh) {
+      child.userData.interactable = item;
+      state.interactMeshes.push(child);
+    }
+  });
+  return item;
+}
+
+export function registerPickable(mesh, name, opts = {}) {
+  const item = {
+    mesh, name,
+    vel: new THREE.Vector3(),
+    held: false,
+    dynamic: false,
+    radius: opts.radius || 0.14,
+    isBasketball: !!opts.isBasketball,
+    homePos: mesh.position.clone(),
+    parentDrawer: opts.parentDrawer || null,
+    localOffset: opts.localOffset ? opts.localOffset.clone() : null
+  };
+  state.pickables.push(item);
+  registerInteractable(mesh, () => `✋ הרם ${name}`, () => pickUpItem(item), 4.2);
+  return item;
+}
+
+export function addUpdater(fn) {
+  state.updaters.push(fn);
+}
+
+let toastTimer = null;
+export function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+export function teleportPlayer(x, y, z, yaw = 0) {
+  state.player.pos.set(x, y, z);
+  state.player.vel.set(0, 0, 0);
+  state.player.yaw = yaw;
+  state.player.pitch = 0;
+  state.player.sitting = null;
+}
+
+export function rescuePlayer() {
+  teleportPlayer(0, 0.05, 5.2, 0);
+  showToast('🛟 הוחזרת בבטחה לסלון');
+}
+
+export function setTimeMode(mode) {
+  state.timeMode = mode;
+  const btn = document.getElementById('btn-time');
+  const { sun, hemi } = state.lights;
+  if (mode === 'day') {
+    state.scene.background = new THREE.Color(0x8ec5e8);
+    state.scene.fog = new THREE.Fog(0x8ec5e8, 28, 95);
+    sun.intensity = 1.65; sun.color.setHex(0xfff6e5); sun.position.set(18, 26, 14);
+    hemi.intensity = 0.75; btn.textContent = '☀️ יום';
+  } else if (mode === 'sunset') {
+    state.scene.background = new THREE.Color(0xd97757);
+    state.scene.fog = new THREE.Fog(0xc26a52, 24, 85);
+    sun.intensity = 1.1; sun.color.setHex(0xff9b54); sun.position.set(-22, 10, 16);
+    hemi.intensity = 0.45; btn.textContent = '🌅 שקיעה';
+  } else {
+    state.scene.background = new THREE.Color(0x0b1224);
+    state.scene.fog = new THREE.Fog(0x0b1224, 22, 95);
+    sun.intensity = 0.22; sun.color.setHex(0x93c5fd); sun.position.set(-14, 24, -14);
+    hemi.intensity = 0.24; btn.textContent = '🌙 לילה';
+  }
+}
+
+// --- הרמה, הנחה וזריקה ---
+const arcDots = [];
+let charging = false;
+let chargeVal = 0;
+
+function pickUpItem(item) {
+  if (state.heldItem) placeHeldItem();
+  if (item.parentDrawer) {
+    const wp = new THREE.Vector3();
+    item.mesh.getWorldPosition(wp);
+    state.scene.add(item.mesh);
+    item.mesh.position.copy(wp);
+    item.parentDrawer = null;
+  }
+  item.held = true;
+  item.dynamic = false;
+  item.vel.set(0, 0, 0);
+  state.heldItem = item;
+  document.getElementById('hold-bar').classList.remove('hidden');
+  showToast(`✋ החזקת: ${item.name}`);
+}
+
+function getThrowVelocity(power) {
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion).normalize();
+  dir.y += 0.24;
+  dir.normalize();
+  const speed = 5.5 + power * 10.5;
+  return dir.multiplyScalar(speed);
+}
+
+function releaseThrow() {
+  if (!charging) return;
+  charging = false;
+  document.getElementById('charge-wrap').classList.add('hidden');
+  arcDots.forEach(d => d.visible = false);
+  const item = state.heldItem;
+  if (!item) return;
+
+  const power = Math.max(0.32, chargeVal);
+  const vel = getThrowVelocity(power);
+  item.held = false;
+  item.dynamic = true;
+  item.vel.copy(vel);
+  state.heldItem = null;
+  document.getElementById('hold-bar').classList.add('hidden');
+  if (state.onThrowCallback) state.onThrowCallback(item);
+}
+
+function placeHeldItem() {
+  const item = state.heldItem;
+  if (!item) return;
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion).normalize();
+  const pos = state.camera.position.clone().addScaledVector(dir, 1.15);
+  pos.y = Math.max(state.player.pos.y + item.radius, pos.y - 0.15);
+  item.mesh.position.copy(pos);
+  item.held = false;
+  item.dynamic = true;
+  item.vel.set(0, -0.5, 0);
+  state.heldItem = null;
+  document.getElementById('hold-bar').classList.add('hidden');
+  showToast(`📍 הנחת את ${item.name}`);
+}
+
+// --- שליטה (מגע + מקלדת) ---
+let joyX = 0, joyY = 0;
+const keys = {};
+
+function setupControls(canvas) {
+  const joyZone = document.getElementById('joy-zone');
+  const joyKnob = document.getElementById('joy-knob');
+  let joyId = null;
+
+  const updateJoy = (t) => {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.38;
+    let dx = t.clientX - cx;
+    let dy = t.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyX = dx / maxR;
+    joyY = -dy / maxR;
+  };
+
+  joyZone.addEventListener('touchstart', (e) => {
+    e.stopPropagation();
+    const t = e.changedTouches[0];
+    joyId = t.identifier;
+    updateJoy(t);
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t);
+  }, { passive: false });
+
+  const endJoy = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) {
+        joyId = null; joyX = 0; joyY = 0;
+        joyKnob.style.transform = 'translate(0,0)';
+      }
+    }
+  };
+  joyZone.addEventListener('touchend', endJoy);
+  joyZone.addEventListener('touchcancel', endJoy);
+
+  // סיבוב מבט + הקשה ישירה
+  let lookId = null, lastX = 0, lastY = 0, startX = 0, startY = 0, startT = 0;
+  canvas.addEventListener('touchstart', (e) => {
+    if (state.inComputer) return;
+    const t = e.changedTouches[0];
+    lookId = t.identifier;
+    lastX = startX = t.clientX;
+    lastY = startY = t.clientY;
+    startT = performance.now();
+  }, { passive: true });
+
+  canvas.addEventListener('touchmove', (e) => {
+    if (state.inComputer) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookId) {
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        lastX = t.clientX; lastY = t.clientY;
+        const sens = state.inTelescope ? 0.0018 : 0.0052;
+        state.player.yaw -= dx * sens;
+        state.player.pitch = Math.max(-1.42, Math.min(1.42, state.player.pitch - dy * sens));
+      }
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('touchend', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookId) {
+        const moved = Math.hypot(t.clientX - startX, t.clientY - startY);
+        const dt = performance.now() - startT;
+        lookId = null;
+        if (moved < 12 && dt < 280 && !state.inTelescope && !state.inComputer) {
+          if (state.currentTarget) state.currentTarget.onInteract();
+        }
+      }
+    }
+  });
+
+  // כפתורי פעולה
+  document.getElementById('btn-action').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.currentTarget) state.currentTarget.onInteract();
+  });
+
+  const btnThrow = document.getElementById('btn-throw');
+  btnThrow.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!state.heldItem) return;
+    charging = true; chargeVal = 0;
+    document.getElementById('charge-wrap').classList.remove('hidden');
+  });
+  window.addEventListener('pointerup', releaseThrow);
+  window.addEventListener('pointercancel', releaseThrow);
+
+  document.getElementById('btn-place').addEventListener('click', (e) => {
+    e.stopPropagation();
+    placeHeldItem();
+  });
+
+  document.getElementById('btn-jump').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.player.sitting) { state.player.sitting = null; return; }
+    if (state.player.onGround) {
+      state.player.vel.y = state.player.speedBoost > 0 ? 7.6 : 6.1;
+      state.player.onGround = false;
+    }
+  });
+
+  const btnCrouch = document.getElementById('btn-crouch');
+  btnCrouch.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.player.crouch = !state.player.crouch;
+    btnCrouch.classList.toggle('on', state.player.crouch);
+  });
+
+  document.getElementById('btn-time').addEventListener('click', () => {
+    const order = ['day', 'sunset', 'night'];
+    const next = order[(order.indexOf(state.timeMode) + 1) % 3];
+    setTimeMode(next);
+  });
+  document.getElementById('btn-rescue').addEventListener('click', rescuePlayer);
+  document.getElementById('btn-reset').addEventListener('click', () => location.reload());
+
+  // מקלדת למחשב
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'KeyE' && state.currentTarget) state.currentTarget.onInteract();
+    if (e.code === 'Space' && state.player.onGround && !state.inComputer) {
+      state.player.vel.y = 6.1; state.player.onGround = false;
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+}
+
+export function initEngine(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.92;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 220);
+
+  const hemi = new THREE.HemisphereLight(0xdfefff, 0x4b5563, 0.75);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight(0xfff6e5, 1.65);
+  sun.position.set(18, 26, 14);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 2; sun.shadow.camera.far = 75;
+  const d = 22;
+  sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+  sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+  sun.shadow.bias = -0.0008;
+  scene.add(sun);
+
+  state.scene = scene;
+  state.camera = camera;
+  state.renderer = renderer;
+  state.lights.sun = sun;
+  state.lights.hemi = hemi;
+
+  // נקודות קשת זריקה
+  const dotGeo = new THREE.SphereGeometry(0.04, 8, 8);
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  for (let i = 0; i < 16; i++) {
+    const dot = new THREE.Mesh(dotGeo, dotMat);
+    dot.visible = false;
+    scene.add(dot);
+    arcDots.push(dot);
+  }
+
+  setTimeMode('day');
+  setupControls(canvas);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+// --- לולאת פיזיקה ורינדור ---
+const raycaster = new THREE.Raycaster();
+const centerNDC = new THREE.Vector2(0, 0);
+
+function getFloorHeight(x, z, curY) {
+  let floorY = -100;
+  // חצר חיצונית בגובה 0 (מחוץ לשטח המרתף)
+  const inHouseFootprint = x > -7.1 && x < 7.1 && z > -6.1 && z < 6.1;
+  if (!inHouseFootprint) floorY = 0;
+
+  // בדיקת רמפות (מדרגות)
+  for (const r of state.ramps) {
+    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+      const t = r.axis === 'z'
+        ? (r.dir > 0 ? (z - r.minZ) / (r.maxZ - r.minZ) : (r.maxZ - z) / (r.maxZ - r.minZ))
+        : (r.dir > 0 ? (x - r.minX) / (r.maxX - r.minX) : (r.maxX - x) / (r.maxX - r.minX));
+      const ry = r.yStart + (r.yEnd - r.yStart) * Math.max(0, Math.min(1, t));
+      if (ry <= curY + 0.72 && ry > floorY) floorY = ry;
+    }
+  }
+
+  // בדיקת משטחים מוצקים (קומות, מעלית, רהיטים)
+  const rad = state.player.radius * 0.8;
+  for (const c of state.colliders) {
+    if (!c.active) continue;
+    if (x + rad > c.minX && x - rad < c.maxX && z + rad > c.minZ && z - rad < c.maxZ) {
+      if (c.maxY <= curY + 0.55 && c.maxY > floorY) floorY = c.maxY;
+    }
+  }
+  return floorY < -50 ? 0 : floorY;
+}
+
+function resolveHorizontal(p) {
+  const r = p.radius;
+  const footY = p.pos.y + 0.35;
+  const headY = p.pos.y + (p.crouch ? 1.15 : 1.72);
+  for (const c of state.colliders) {
+    if (!c.active) continue;
+    if (headY <= c.minY || footY >= c.maxY) continue;
+    const cx = Math.max(c.minX, Math.min(p.pos.x, c.maxX));
+    const cz = Math.max(c.minZ, Math.min(p.pos.z, c.maxZ));
+    const dx = p.pos.x - cx;
+    const dz = p.pos.z - cz;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < r * r) {
+      const dist = Math.sqrt(distSq) || 0.0001;
+      const push = r - dist;
+      p.pos.x += (dx / dist) * push;
+      p.pos.z += (dz / dist) * push;
+    }
+  }
+  p.pos.x = Math.max(-YARD_LIMIT, Math.min(YARD_LIMIT, p.pos.x));
+  p.pos.z = Math.max(-YARD_LIMIT, Math.min(YARD_LIMIT, p.pos.z));
+}
+
+function updatePlayer(dt) {
+  const p = state.player;
+  if (p.speedBoost > 0) p.speedBoost = Math.max(0, p.speedBoost - dt);
+  if (state.inTelescope || state.inComputer) return;
+
+  let moveX = joyX;
+  let moveY = joyY;
+  if (keys['KeyW'] || keys['ArrowUp']) moveY += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) moveY -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+
+  if (p.sitting) {
+    if (Math.hypot(moveX, moveY) > 0.2) p.sitting = null;
+    else {
+      state.camera.position.copy(p.sitting);
+      state.camera.rotation.order = 'YXZ';
+      state.camera.rotation.y = p.yaw;
+      state.camera.rotation.x = p.pitch;
+      return;
+    }
+  }
+
+  const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.5 : 1);
+  const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+  const vx = (-sin * moveY + cos * moveX) * speed;
+  const vz = (-cos * moveY - sin * moveX) * speed;
+
+  p.pos.x += vx * dt;
+  p.pos.z += vz * dt;
+  resolveHorizontal(p);
+
+  p.vel.y += GRAVITY * dt;
+  p.pos.y += p.vel.y * dt;
+
+  const floorY = getFloorHeight(p.pos.x, p.pos.z, p.pos.y);
+  if (p.pos.y <= floorY) {
+    p.pos.y = floorY;
+    p.vel.y = 0;
+    p.onGround = true;
+  } else {
+    p.onGround = false;
+  }
+
+  const eye = p.crouch ? p.eyeCrouch : p.eyeStand;
+  state.camera.position.set(p.pos.x, p.pos.y + eye, p.pos.z);
+  state.camera.rotation.order = 'YXZ';
+  state.camera.rotation.y = p.yaw;
+  state.camera.rotation.x = p.pitch;
+
+  // עדכון תגית מיקום
+  const badge = document.getElementById('loc-badge');
+  const y = p.pos.y;
+  const outside = Math.abs(p.pos.x) > 7.1 || Math.abs(p.pos.z) > 6.1;
+  if (outside && y < 1.5) badge.textContent = '🌳 חצר ומגרש';
+  else if (y < -1.5) badge.textContent = '🕳️ מרתף (B)';
+  else if (y < 2.5) badge.textContent = '🛋️ קומה 1 · סלון ומטבח';
+  else if (y < 6.0) badge.textContent = '🛏️ קומה 2 · שינה ומשרד';
+  else if (y < 9.5) badge.textContent = '🔭 קומה 3 · מרפסת תצפית';
+  else badge.textContent = '♨️ גג · ג׳קוזי';
+}
+
+function updatePickables(dt) {
+  if (state.heldItem) {
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(state.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(state.camera.quaternion);
+    state.heldItem.mesh.position.copy(state.camera.position)
+      .addScaledVector(dir, 0.72)
+      .addScaledVector(right, 0.24)
+      .addScaledVector(up, -0.2);
+
+    if (charging) {
+      chargeVal = Math.min(1, chargeVal + dt * 1.15);
+      document.getElementById('charge-fill').style.width = `${char
