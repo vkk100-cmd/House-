@@ -1,6 +1,114 @@
 <!DOCTYPE html>
-<html dir="rtl">
-<body style="background:#111; color:#0f0; font-family:sans-serif; text-align:center; padding-top:40vh; font-size:28px;">
-  האתר עובד! 🚀
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>House Sim 3D</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- מסך שגיאות גלוי למניעת מסך ריק -->
+  <div id="err-box" class="hidden"></div>
+
+  <!-- סרגל עליון -->
+  <div id="top-bar">
+    <div id="loc-badge">🏠 קומה 1 · סלון</div>
+    <div class="top-actions">
+      <button id="btn-time" class="pill-btn">☀️ יום</button>
+      <button id="btn-rescue" class="pill-btn">🛟 חלץ</button>
+      <button id="btn-reset" class="pill-btn">🔄 אפס</button>
+    </div>
+  </div>
+
+  <!-- כוונת מרכזית + תווית -->
+  <div id="reticle"></div>
+  <div id="reticle-label" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+
+  <!-- מד טעינת זריקה -->
+  <div id="charge-wrap" class="hidden">
+    <div id="charge-fill"></div>
+  </div>
+
+  <!-- ג'ויסטיק תנועה (שמאל) -->
+  <div id="joy-zone">
+    <div id="joy-base">
+      <div id="joy-knob"></div>
+    </div>
+  </div>
+
+  <!-- כפתורי שליטה ופעולה (ימין) -->
+  <div id="right-controls">
+    <button id="btn-action" class="act-btn hidden">👆 הפעל</button>
+    <div id="hold-bar" class="hidden">
+      <button id="btn-throw" class="hold-btn throw">🎯 זרוק</button>
+      <button id="btn-place" class="hold-btn place">📍 הנח</button>
+    </div>
+    <div class="move-btns">
+      <button id="btn-crouch" class="round-btn">⬇️</button>
+      <button id="btn-jump" class="round-btn">⬆️</button>
+    </div>
+  </div>
+
+  <!-- מסך טלסקופ -->
+  <div id="scope-ui" class="hidden">
+    <div class="scope-ring"></div>
+    <div class="scope-cross-h"></div>
+    <div class="scope-cross-v"></div>
+    <div class="scope-controls">
+      <button id="scope-out" class="pill-btn">➖ זום</button>
+      <button id="scope-in" class="pill-btn">➕ זום</button>
+      <button id="scope-exit" class="pill-btn danger">✖ צא מהטלסקופ</button>
+    </div>
+  </div>
+
+  <!-- מסך מחשב HouseOS -->
+  <div id="os-modal" class="hidden">
+    <div class="os-window">
+      <div class="os-header">
+        <span>💻 HouseOS 2.0</span>
+        <button id="os-close" class="os-close-btn">✖</button>
+      </div>
+      <div class="os-tabs">
+        <button class="os-tab active" data-tab="smart">🏠 בית חכם</button>
+        <button class="os-tab" data-tab="snake">🐍 סנייק</button>
+        <button class="os-tab" data-tab="notes">📝 פתקים</button>
+        <button class="os-tab" data-tab="tp">⚡ טלפורט</button>
+      </div>
+      <div id="os-body"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    const errBox = document.getElementById('err-box');
+    const showErr = (e) => {
+      errBox.classList.remove('hidden');
+      errBox.textContent = 'שגיאה בטעינת הסימולציה:\n' + (e?.stack || e?.message || e);
+    };
+    window.addEventListener('error', (ev) => showErr(ev.error || ev.message));
+    window.addEventListener('unhandledrejection', (ev) => showErr(ev.reason));
+
+    try {
+      const { initEngine, startLoop } = await import('./engine.js');
+      const { buildHouse } = await import('./house.js');
+      const { initSystems } = await import('./systems.js');
+
+      initEngine(document.getElementById('c'));
+      buildHouse();
+      initSystems();
+      startLoop();
+    } catch (e) {
+      showErr(e);
+    }
+  </script>
 </body>
 </html>
