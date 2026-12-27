@@ -596,4 +596,119 @@ function updatePickables(dt) {
 
     if (charging) {
       chargeVal = Math.min(1, chargeVal + dt * 1.15);
-      document.getElementById('charge-fill').style.width = `${char
+      document.getElementById('charge-fill').style.width = `${chargeVal * 100}%`;
+      const v0 = getThrowVelocity(Math.max(0.32, chargeVal));
+      const p0 = state.heldItem.mesh.position;
+      for (let i = 0; i < arcDots.length; i++) {
+        const t = (i + 1) * 0.08;
+        arcDots[i].position.set(
+          p0.x + v0.x * t,
+          p0.y + v0.y * t + 0.5 * GRAVITY * t * t,
+          p0.z + v0.z * t
+        );
+        arcDots[i].visible = true;
+      }
+    }
+  }
+
+  const sub = 4;
+  const sdt = dt / sub;
+  for (const item of state.pickables) {
+    if (!item.dynamic || item.held) continue;
+    for (let s = 0; s < sub; s++) {
+      item.vel.y += GRAVITY * sdt;
+      item.mesh.position.addScaledVector(item.vel, sdt);
+      const p = item.mesh.position;
+      const r = item.radius;
+
+      // רצפה חיצונית
+      if (Math.abs(p.x) > 7.1 || Math.abs(p.z) > 6.1) {
+        if (p.y < r) {
+          p.y = r;
+          item.vel.y = Math.abs(item.vel.y) > 0.7 ? -item.vel.y * (item.isBasketball ? 0.74 : 0.35) : 0;
+          item.vel.x *= 0.94; item.vel.z *= 0.94;
+        }
+      }
+
+      // התנגשות עם קירות ורצפות
+      for (const c of state.colliders) {
+        if (!c.active) continue;
+        if (p.x + r > c.minX && p.x - r < c.maxX &&
+            p.y + r > c.minY && p.y - r < c.maxY &&
+            p.z + r > c.minZ && p.z - r < c.maxZ) {
+          const ox = Math.min(p.x + r - c.minX, c.maxX - (p.x - r));
+          const oy = Math.min(p.y + r - c.minY, c.maxY - (p.y - r));
+          const oz = Math.min(p.z + r - c.minZ, c.maxZ - (p.z - r));
+          const bounce = item.isBasketball ? 0.72 : 0.3;
+          if (oy <= ox && oy <= oz) {
+            if (p.y > (c.minY + c.maxY) / 2) { p.y = c.maxY + r; item.vel.y = Math.abs(item.vel.y) > 0.6 ? Math.abs(item.vel.y) * bounce : 0; }
+            else { p.y = c.minY - r; item.vel.y = -Math.abs(item.vel.y) * bounce; }
+            item.vel.x *= 0.94; item.vel.z *= 0.94;
+          } else if (ox <= oz) {
+            p.x += p.x > (c.minX + c.maxX) / 2 ? ox : -ox;
+            item.vel.x = -item.vel.x * bounce;
+          } else {
+            p.z += p.z > (c.minZ + c.maxZ) / 2 ? oz : -oz;
+            item.vel.z = -item.vel.z * bounce;
+          }
+        }
+      }
+
+      // גבולות גדר
+      if (p.x > YARD_LIMIT - r) { p.x = YARD_LIMIT - r; item.vel.x *= -0.7; }
+      if (p.x < -YARD_LIMIT + r) { p.x = -YARD_LIMIT + r; item.vel.x *= -0.7; }
+      if (p.z > YARD_LIMIT - r) { p.z = YARD_LIMIT - r; item.vel.z *= -0.7; }
+      if (p.z < -YARD_LIMIT + r) { p.z = -YARD_LIMIT + r; item.vel.z *= -0.7; }
+    }
+  }
+}
+
+function updateReticle() {
+  const ret = document.getElementById('reticle');
+  const lbl = document.getElementById('reticle-label');
+  const btn = document.getElementById('btn-action');
+
+  if (state.inTelescope || state.inComputer) {
+    state.currentTarget = null;
+    ret.classList.remove('active'); lbl.classList.add('hidden'); btn.classList.add('hidden');
+    return;
+  }
+
+  raycaster.setFromCamera(centerNDC, state.camera);
+  const hits = raycaster.intersectObjects(state.interactMeshes, false);
+  let found = null;
+  for (const h of hits) {
+    const item = h.object.userData.interactable;
+    if (!item) continue;
+    if (state.heldItem && state.heldItem.mesh === item.mesh) continue;
+    if (h.distance <= (item.maxDist || 5.0)) { found = item; break; }
+  }
+
+  state.currentTarget = found;
+  if (found) {
+    const text = typeof found.label === 'function' ? found.label() : found.label;
+    ret.classList.add('active');
+    lbl.textContent = text;
+    lbl.classList.remove('hidden');
+    btn.textContent = text;
+    btn.classList.remove('hidden');
+  } else {
+    ret.classList.remove('active');
+    lbl.classList.add('hidden');
+    btn.classList.add('hidden');
+  }
+}
+
+export function startLoop() {
+  function loop() {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, state.clock.getDelta());
+    const elapsed = state.clock.elapsedTime;
+    updatePlayer(dt);
+    updatePickables(dt);
+    updateReticle();
+    for (const fn of state.updaters) fn(dt, elapsed);
+    state.renderer.render(state.scene, state.camera);
+  }
+  loop();
+}
