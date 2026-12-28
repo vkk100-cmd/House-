@@ -17,11 +17,48 @@ export function getMats() {
     tile: new THREE.MeshStandardMaterial({ map: createTex('tile', 4, 4), roughness: 0.52 }),
     marble: new THREE.MeshStandardMaterial({ map: createTex('marble', 2, 1), roughness: 0.32 }),
     metal: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.32 }),
+    matteBlack: new THREE.MeshStandardMaterial({ color: 0x1e242b, metalness: 0.35, roughness: 0.55 }),
+    oak: new THREE.MeshStandardMaterial({ map: createTex('wood', 1, 1), color: 0xf4e7d7, roughness: 0.62 }),
     chrome: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.14 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.3, roughness: 0.1 }),
-    baseboard: new THREE.MeshStandardMaterial({ color: 0x2b211a, roughness: 0.7 })
+    glass: new THREE.MeshStandardMaterial({
+      color: 0xdbeafe, transparent: true, opacity: 0.24,
+      roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false
+    }),
+    baseboard: new THREE.MeshStandardMaterial({ color: 0xeae4da, roughness: 0.75 }),
+
+    // חומרי משטחים עם Repeat 1x1 עבור World-Space UVs אחידים
+    worldWood: new THREE.MeshStandardMaterial({ map: createTex('wood', 1, 1), roughness: 0.64 }),
+    worldDarkWood: new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 1), roughness: 0.58 }),
+    worldConcrete: new THREE.MeshStandardMaterial({ map: createTex('concrete', 1, 1), roughness: 0.9 }),
+    worldTile: new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), roughness: 0.5 }),
+    worldPlaster: new THREE.MeshStandardMaterial({ map: createTex('plaster', 1, 1), roughness: 0.88 })
   };
   return mats;
+}
+
+// ==========================================
+// כלי עזר למידול: World-Space UVs, Bevel, Lathe, Tube
+// ==========================================
+
+function applyWorldUVs(geo, cx, cy, cz, tileSize = 1.6) {
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const wx = cx + pos.getX(i);
+    const wy = cy + pos.getY(i);
+    const wz = cz + pos.getZ(i);
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    if (ny > 0.5) {
+      uv.setXY(i, wx / tileSize, wz / tileSize);
+    } else if (nx > 0.5) {
+      uv.setXY(i, wz / tileSize, wy / tileSize);
+    } else {
+      uv.setXY(i, wx / tileSize, wy / tileSize);
+    }
+  }
+  uv.needsUpdate = true;
 }
 
 export function makeBox(w, h, d, mat, x, y, z, col = false, shadow = true) {
@@ -33,23 +70,133 @@ export function makeBox(w, h, d, mat, x, y, z, col = false, shadow = true) {
   return m;
 }
 
-function makeSlabRect(x1, x2, z1, z2, yTop, mat) {
-  const w = x2 - x1, d = z2 - z1, h = 0.24;
-  makeBox(w, h, d, mat, (x1 + x2) / 2, yTop - h / 2, (z1 + z2) / 2, true, true);
+export function makeWorldBox(w, h, d, mat, x, y, z, tileSize = 1.6, col = false, shadow = true) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  applyWorldUVs(geo, x, y, z, tileSize);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+  state.scene.add(m);
+  if (col) addCollider(x, y, z, w, h, d);
+  return m;
 }
 
-function buildFloorSlab(yTop, openLane, isBasement, mat) {
-  makeSlabRect(-1.4, 7.0, -6.0, 6.0, yTop, mat);
-  makeSlabRect(-7.0, -6.6, -6.0, 6.0, yTop, mat);
-  makeSlabRect(-6.6, -1.4, 2.5, 6.0, yTop, mat);
-  makeSlabRect(-6.6, -1.4, -3.6, -2.0, yTop, mat);
-  makeSlabRect(-6.6, -1.4, -6.0, -5.6, yTop, mat);
-  makeSlabRect(-4.6, -1.4, -5.6, -3.6, yTop, mat);
-  makeSlabRect(-6.6, -4.4, -2.0, 2.5, yTop, mat);
-  makeSlabRect(-3.0, -2.8, -2.0, 2.5, yTop, mat);
-  if (openLane !== 'A') makeSlabRect(-4.4, -3.0, -2.0, 2.5, yTop, mat);
-  if (openLane !== 'B') makeSlabRect(-2.8, -1.4, -2.0, 2.5, yTop, mat);
-  if (isBasement) makeSlabRect(-6.6, -4.6, -5.6, -3.6, yTop, mat);
+export function makeRoundedBox(w, h, d, radius, mat, x, y, z, opts = {}) {
+  const r = Math.min(radius, w * 0.45, h * 0.45);
+  const b = Math.min(opts.bevel ?? Math.min(r * 0.45, 0.025), d * 0.4, r * 0.8);
+  const ew = Math.max(0.01, w - b * 2);
+  const eh = Math.max(0.01, h - b * 2);
+  const ed = Math.max(0.005, d - b * 2);
+  const cr = Math.min(r, ew * 0.45, eh * 0.45);
+
+  const shape = new THREE.Shape();
+  const hw = ew / 2, hh = eh / 2;
+  shape.moveTo(-hw + cr, -hh);
+  shape.lineTo(hw - cr, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + cr);
+  shape.lineTo(hw, hh - cr);
+  shape.quadraticCurveTo(hw, hh, hw - cr, hh);
+  shape.lineTo(-hw + cr, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - cr);
+  shape.lineTo(-hw, -hh + cr);
+  shape.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: ed,
+    bevelEnabled: b > 0.001,
+    bevelThickness: b,
+    bevelSize: b,
+    bevelSegments: opts.bevelSegments ?? 2,
+    curveSegments: opts.curveSegments ?? 4
+  });
+  geo.center();
+
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  if (opts.rotX) m.rotation.x = opts.rotX;
+  if (opts.rotY) m.rotation.y = opts.rotY;
+  if (opts.rotZ) m.rotation.z = opts.rotZ;
+  if (opts.shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
+  (opts.parent || state.scene).add(m);
+  if (opts.col) addCollider(x, y, z, w, h, d);
+  return m;
+}
+
+export function makeLathe(points2D, mat, x, y, z, opts = {}) {
+  const pts = points2D.map(([r, py]) => new THREE.Vector2(r, py));
+  const geo = new THREE.LatheGeometry(pts, opts.segments ?? 16);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  if (opts.rotX) m.rotation.x = opts.rotX;
+  if (opts.rotY) m.rotation.y = opts.rotY;
+  if (opts.rotZ) m.rotation.z = opts.rotZ;
+  if (opts.shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
+  (opts.parent || state.scene).add(m);
+  return m;
+}
+
+export function makeTube(points3D, radius, mat, opts = {}) {
+  const vecs = points3D.map(p => (p.isVector3 ? p : new THREE.Vector3(p[0], p[1], p[2])));
+  const curve = new THREE.CatmullRomCurve3(vecs);
+  const geo = new THREE.TubeGeometry(curve, opts.tubularSegments ?? 16, radius, opts.radialSegments ?? 8, false);
+  const m = new THREE.Mesh(geo, mat);
+  if (opts.x || opts.y || opts.z) m.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
+  if (opts.shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
+  (opts.parent || state.scene).add(m);
+  return m;
+}
+
+// ==========================================
+// רצפות, קירות מפוצלים ומדרגות
+// ==========================================
+
+function makeSlabRect(x1, x2, z1, z2, yTop, mat, tileSize = 1.6) {
+  const w = x2 - x1, d = z2 - z1, h = 0.24;
+  makeWorldBox(w, h, d, mat, (x1 + x2) / 2, yTop - h / 2, (z1 + z2) / 2, tileSize, true, true);
+}
+
+function buildFloorSlab(yTop, openLane, isBasement, mat, tileSize = 1.6) {
+  makeSlabRect(-1.4, 7.0, -6.0, 6.0, yTop, mat, tileSize);
+  makeSlabRect(-7.0, -6.6, -6.0, 6.0, yTop, mat, tileSize);
+  makeSlabRect(-6.6, -1.4, 2.5, 6.0, yTop, mat, tileSize);
+  makeSlabRect(-6.6, -1.4, -3.6, -2.0, yTop, mat, tileSize);
+  makeSlabRect(-6.6, -1.4, -6.0, -5.6, yTop, mat, tileSize);
+  makeSlabRect(-4.6, -1.4, -5.6, -3.6, yTop, mat, tileSize);
+  makeSlabRect(-6.6, -4.4, -2.0, 2.5, yTop, mat, tileSize);
+  makeSlabRect(-3.0, -2.8, -2.0, 2.5, yTop, mat, tileSize);
+  if (openLane !== 'A') makeSlabRect(-4.4, -3.0, -2.0, 2.5, yTop, mat, tileSize);
+  if (openLane !== 'B') makeSlabRect(-2.8, -1.4, -2.0, 2.5, yTop, mat, tileSize);
+  if (isBasement) makeSlabRect(-6.6, -4.6, -5.6, -3.6, yTop, mat, tileSize);
+}
+
+// בונה קיר לאורך ציר X ומפצל אותו בדיוק סביב פתחי דלתות וחלונות
+function buildWallZWithOpenings(x1, x2, yBot, yTop, z, thick, mat, openings = [], tileSize = 2.4) {
+  const sorted = [...openings].sort((a, b) => a.x1 - b.x1);
+  let curX = x1;
+  const fullH = yTop - yBot;
+
+  for (const op of sorted) {
+    if (op.x1 > curX + 0.01) {
+      const segW = op.x1 - curX;
+      makeWorldBox(segW, fullH, thick, mat, (curX + op.x1) / 2, (yBot + yTop) / 2, z, tileSize, true, true);
+    }
+    const opW = op.x2 - op.x1;
+    const opCx = (op.x1 + op.x2) / 2;
+    if (op.y1 > yBot + 0.01) {
+      const botH = op.y1 - yBot;
+      makeWorldBox(opW, botH, thick, mat, opCx, yBot + botH / 2, z, tileSize, true, true);
+    }
+    if (op.y2 < yTop - 0.01) {
+      const topH = yTop - op.y2;
+      makeWorldBox(opW, topH, thick, mat, opCx, op.y2 + topH / 2, z, tileSize, true, true);
+    }
+    curX = op.x2;
+  }
+
+  if (x2 > curX + 0.01) {
+    const segW = x2 - curX;
+    makeWorldBox(segW, fullH, thick, mat, (curX + x2) / 2, (yBot + yTop) / 2, z, tileSize, true, true);
+  }
 }
 
 function buildStairFlight(lane, yBot, yTop, woodMat, metalMat) {
@@ -79,6 +226,10 @@ function buildStairFlight(lane, yBot, yTop, woodMat, metalMat) {
     state.scene.add(r);
   }
 }
+
+// ==========================================
+// דלתות, חלונות שקופים עם תריס, מגירות ועציצים
+// ==========================================
 
 export function buildDoor(x, y, z, rotY, label = 'דלת') {
   const pivot = new THREE.Group();
@@ -123,40 +274,90 @@ export function buildDoor(x, y, z, rotY, label = 'דלת') {
   });
 }
 
+let blindTexCache = null;
+function getBlindTex() {
+  if (blindTexCache) return blindTexCache;
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#e5e0d8';
+  ctx.fillRect(0, 0, 128, 256);
+  for (let y = 0; y < 256; y += 16) {
+    ctx.fillStyle = '#f1ede6';
+    ctx.fillRect(0, y, 128, 13);
+    ctx.fillStyle = '#b8b0a4';
+    ctx.fillRect(0, y + 13, 128, 3);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  blindTexCache = tex;
+  return tex;
+}
+
 export function buildWindowWithBlind(x, y, z, w, h, rotY = 0) {
   const grp = new THREE.Group();
   grp.position.set(x, y, z);
   grp.rotation.y = rotY;
   state.scene.add(grp);
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.25, roughness: 0.1 });
-  const blindMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+  const { matteBlack, oak, glass } = getMats();
+  const blindMat = new THREE.MeshStandardMaterial({ map: getBlindTex(), roughness: 0.72 });
 
-  grp.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat));
-  const topF = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.08, 0.14), frameMat);
-  topF.position.y = h / 2; grp.add(topF);
-  const botF = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.08, 0.14), frameMat);
-  botF.position.y = -h / 2; grp.add(botF);
-  for (const sx of [-w / 2, w / 2]) {
-    const sF = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.14), frameMat);
-    sF.position.x = sx; grp.add(sF);
+  // התנגשות בפתח החלון כדי שאי אפשר יהיה לעבור או לזרוק דרך הזכוכית
+  const isZ = Math.abs(Math.sin(rotY)) > 0.5;
+  addCollider(x, y, z, isZ ? 0.24 : w, h, isZ ? w : 0.24);
+
+  // זכוכית שקופה דו-צדדית
+  const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1), glass);
+  glassPane.position.z = 0.01;
+  grp.add(glassPane);
+
+  // מסגרת אלומיניום שחורה-מט בעומק הנישה
+  const frameDepth = 0.26;
+  const topF = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.07, frameDepth), matteBlack);
+  topF.position.y = h / 2 - 0.035; grp.add(topF);
+  const botF = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.06, frameDepth), matteBlack);
+  botF.position.y = -h / 2 + 0.03; grp.add(botF);
+  for (const sx of [-w / 2 + 0.035, w / 2 - 0.035]) {
+    const sideF = new THREE.Mesh(new THREE.BoxGeometry(0.07, h, frameDepth), matteBlack);
+    sideF.position.x = sx; grp.add(sideF);
   }
 
-  const blind = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, h - 0.04, 0.04), blindMat);
-  blind.position.set(0, h / 2, -0.06);
+  // חלוקת פרופילים אדריכלית עדינה (אמצע אנכי + פס עליון)
+  const midV = new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.1, 0.06), matteBlack);
+  midV.position.set(0, 0, 0.01); grp.add(midV);
+  const topH = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.035, 0.05), matteBlack);
+  topH.position.set(0, h * 0.22, 0.01); grp.add(topH);
+
+  // אדן חלון מעץ אלון בהיר
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, 0.045, 0.34), oak);
+  sill.position.set(0, -h / 2 - 0.01, -0.02);
+  sill.castShadow = true; sill.receiveShadow = true;
+  grp.add(sill);
+
+  // קופסת תריס גלילה פנימית + תריס שלבים בתוך הנישה
+  const boxH = 0.09;
+  const rollerBox = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, boxH, 0.09), matteBlack);
+  rollerBox.position.set(0, h / 2 - 0.07 - boxH / 2, -0.075);
+  grp.add(rollerBox);
+
+  const blindMaxH = h - 0.14;
+  const blind = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, blindMaxH, 0.024), blindMat);
+  blind.position.set(0, h / 2 - 0.11, -0.075);
   grp.add(blind);
 
   let closed = false, prog = 0.08;
   const toggle = () => { closed = !closed; };
-  registerInteractable(topF, () => (closed ? '🪟 פתח תריס חשמלי' : '🪟 סגור תריס חשמלי'), toggle, 5.0);
-  registerInteractable(blind, () => (closed ? '🪟 פתח תריס חשמלי' : '🪟 סגור תריס חשמלי'), toggle, 5.0);
+  registerInteractable(rollerBox, () => (closed ? '🪟 פתח תריס חשמלי' : '🪟 סגור תריס חשמלי'), toggle, 5.2);
+  registerInteractable(blind, () => (closed ? '🪟 פתח תריס חשמלי' : '🪟 סגור תריס חשמלי'), toggle, 5.2);
+  if (state.refs?.blinds) state.refs.blinds.push({ toggle });
 
   addUpdater((dt) => {
     const target = closed ? 1.0 : 0.08;
     prog += (target - prog) * Math.min(1, dt * 5);
     blind.scale.y = prog;
-    blind.position.y = (h / 2) - (h * prog) / 2;
+    blind.position.y = (h / 2 - 0.11) - (blindMaxH * prog) / 2;
   });
 }
 
@@ -255,16 +456,24 @@ export function toggleRoomLight(key, force = null) {
   if (r.bulb) r.bulb.material.emissiveIntensity = active ? 0.85 : 0.05;
 }
 
+// ==========================================
+// שלד הבית (5 מפלסים)
+// ==========================================
+
 export function buildShell() {
-  const { plaster, brick, wood, darkWood, concrete, tile, metal, glass, baseboard } = getMats();
+  const {
+    darkWood, metal, glass, baseboard,
+    worldWood, worldDarkWood, worldConcrete, worldTile, worldPlaster
+  } = getMats();
 
-  // רצפות ומדרגות (5 מפלסים)
-  buildFloorSlab(-3.5, null, true, concrete);
-  buildFloorSlab(0.0, 'A', false, wood);
-  buildFloorSlab(3.5, 'B', false, wood);
-  buildFloorSlab(7.0, 'A', false, tile);
-  buildFloorSlab(10.5, 'B', false, darkWood);
+  // רצפות עם World-Space UVs אחידים בכל הבית
+  buildFloorSlab(-3.5, null, true, worldConcrete, 2.4);
+  buildFloorSlab(0.0, 'A', false, worldWood, 1.6);
+  buildFloorSlab(3.5, 'B', false, worldWood, 1.6);
+  buildFloorSlab(7.0, 'A', false, worldTile, 2.0);
+  buildFloorSlab(10.5, 'B', false, worldDarkWood, 1.8);
 
+  // מדרגות
   buildStairFlight('A', -3.5, 0.0, darkWood, metal);
   buildStairFlight('B', 0.0, 3.5, darkWood, metal);
   buildStairFlight('A', 3.5, 7.0, darkWood, metal);
@@ -283,52 +492,59 @@ export function buildShell() {
   addCutoutGuard(10.5, 'B');
 
   // קירות מרתף
-  makeBox(14.0, 3.5, 0.24, concrete, 0, -1.75, 6.0, true);
-  makeBox(14.0, 3.5, 0.24, concrete, 0, -1.75, -6.0, true);
-  makeBox(0.24, 3.5, 12.0, concrete, -7.0, -1.75, 0, true);
-  makeBox(0.24, 3.5, 5.0, concrete, 7.0, -1.75, -3.5, true);
-  makeBox(0.24, 3.5, 5.0, concrete, 7.0, -1.75, 3.5, true);
-  makeBox(0.24, 1.0, 2.0, concrete, 7.0, -0.5, 0, true);
+  makeWorldBox(14.0, 3.5, 0.24, worldConcrete, 0, -1.75, 6.0, 2.4, true);
+  makeWorldBox(14.0, 3.5, 0.24, worldConcrete, 0, -1.75, -6.0, 2.4, true);
+  makeWorldBox(0.24, 3.5, 12.0, worldConcrete, -7.0, -1.75, 0, 2.4, true);
+  makeWorldBox(0.24, 3.5, 5.0, worldConcrete, 7.0, -1.75, -3.5, 2.4, true);
+  makeWorldBox(0.24, 3.5, 5.0, worldConcrete, 7.0, -1.75, 3.5, 2.4, true);
+  makeWorldBox(0.24, 1.0, 2.0, worldConcrete, 7.0, -0.5, 0, 2.4, true);
 
-  // קירות קומה 1 + דלתות כניסה ויציאה לחצר
-  const buildWallWithDoor = (y, z, mat) => {
-    makeBox(8.5, 3.5, 0.24, mat, -2.75, y + 1.75, z, true);
-    makeBox(4.5, 3.5, 0.24, mat, 4.75, y + 1.75, z, true);
-    makeBox(1.0, 1.25, 0.24, mat, 2.0, y + 2.875, z, true);
-  };
-  buildWallWithDoor(0, 6.0, plaster);
-  buildWallWithDoor(0, -6.0, plaster);
-  makeBox(0.24, 3.5, 12.0, plaster, -7.0, 1.75, 0, true);
-  makeBox(0.24, 3.5, 12.0, brick, 7.0, 1.75, 0, true);
+  // קירות קומה 1 (שמנת-חם אחיד) + פתחים אמיתיים לדלתות ולחלון הסלון
+  buildWallZWithOpenings(-7.0, 7.0, 0, 3.5, 6.0, 0.24, worldPlaster, [
+    { x1: 1.5, x2: 2.5, y1: 0, y2: 2.25 },
+    { x1: 3.7, x2: 5.9, y1: 1.125, y2: 2.575 }
+  ]);
+  buildWallZWithOpenings(-7.0, 7.0, 0, 3.5, -6.0, 0.24, worldPlaster, [
+    { x1: 1.5, x2: 2.5, y1: 0, y2: 2.25 }
+  ]);
+  makeWorldBox(0.24, 3.5, 12.0, worldPlaster, -7.0, 1.75, 0, 2.4, true);
+  makeWorldBox(0.24, 3.5, 12.0, worldPlaster, 7.0, 1.75, 0, 2.4, true);
+
   buildDoor(1.5, 0, 6.0, 0, 'דלת כניסה');
   buildDoor(1.5, 0, -6.0, 0, 'דלת חצר אחורית');
 
-  // קירות קומה 2
-  makeBox(14.0, 3.5, 0.24, plaster, 0, 5.25, 6.0, true);
-  makeBox(14.0, 3.5, 0.24, plaster, 0, 5.25, -6.0, true);
-  makeBox(0.24, 3.5, 12.0, plaster, -7.0, 5.25, 0, true);
-  makeBox(0.24, 3.5, 12.0, plaster, 7.0, 5.25, 0, true);
+  // קירות קומה 2 + פתח אמיתי לחלון חדר השינה
+  makeWorldBox(14.0, 3.5, 0.24, worldPlaster, 0, 5.25, 6.0, 2.4, true);
+  buildWallZWithOpenings(-7.0, 7.0, 3.5, 7.0, -6.0, 0.24, worldPlaster, [
+    { x1: 3.6, x2: 6.0, y1: 4.625, y2: 6.075 }
+  ]);
+  makeWorldBox(0.24, 3.5, 12.0, worldPlaster, -7.0, 5.25, 0, 2.4, true);
+  makeWorldBox(0.24, 3.5, 12.0, worldPlaster, 7.0, 5.25, 0, 2.4, true);
 
-  // פנלים וחלונות עם תריסים חשמליים
+  // פנלים בהירים (מפוצלים סביב דלתות קומה 1)
+  makeBox(8.3, 0.12, 0.04, baseboard, -2.7, 0.06, -5.86, false, false);
+  makeBox(4.3, 0.12, 0.04, baseboard, 4.7, 0.06, -5.86, false, false);
+  makeBox(13.7, 0.12, 0.04, baseboard, 0, 3.56, -5.86, false, false);
   for (const fy of [0, 3.5]) {
-    makeBox(13.7, 0.12, 0.04, baseboard, 0, fy + 0.06, -5.86, false, false);
     makeBox(0.04, 0.12, 11.7, baseboard, 6.86, fy + 0.06, 0, false, false);
     makeBox(0.04, 0.12, 11.7, baseboard, -6.86, fy + 0.06, 0, false, false);
   }
-  buildWindowWithBlind(4.8, 1.85, 5.84, 2.2, 1.45, 0);
-  buildWindowWithBlind(4.8, 5.35, -5.84, 2.4, 1.45, Math.PI);
+
+  // חלונות שקופים בתוך הנישות עם תריסים חשמליים
+  buildWindowWithBlind(4.8, 1.85, 6.0, 2.2, 1.45, 0);
+  buildWindowWithBlind(4.8, 5.35, -6.0, 2.4, 1.45, Math.PI);
 
   // קומה 3 (תצפית פנורמית)
-  makeBox(14.0, 3.5, 0.24, plaster, 0, 8.75, -6.0, true);
-  makeBox(0.24, 3.5, 12.0, plaster, -7.0, 8.75, 0, true);
+  makeWorldBox(14.0, 3.5, 0.24, worldPlaster, 0, 8.75, -6.0, 2.4, true);
+  makeWorldBox(0.24, 3.5, 12.0, worldPlaster, -7.0, 8.75, 0, 2.4, true);
   makeBox(14.0, 1.1, 0.12, glass, 0, 7.55, 6.0, true, false);
   makeBox(0.12, 1.1, 12.0, glass, 7.0, 7.55, 0, true, false);
 
   // מעקה גג
-  makeBox(14.0, 1.05, 0.18, concrete, 0, 11.02, 6.0, true);
-  makeBox(14.0, 1.05, 0.18, concrete, 0, 11.02, -6.0, true);
-  makeBox(0.18, 1.05, 12.0, concrete, -7.0, 11.02, 0, true);
-  makeBox(0.18, 1.05, 12.0, concrete, 7.0, 11.02, 0, true);
+  makeWorldBox(14.0, 1.05, 0.18, worldConcrete, 0, 11.02, 6.0, 2.4, true);
+  makeWorldBox(14.0, 1.05, 0.18, worldConcrete, 0, 11.02, -6.0, 2.4, true);
+  makeWorldBox(0.18, 1.05, 12.0, worldConcrete, -7.0, 11.02, 0, 2.4, true);
+  makeWorldBox(0.18, 1.05, 12.0, worldConcrete, 7.0, 11.02, 0, 2.4, true);
 
   // תאורת חדרים מכוילת ל-Three.js 0.160
   addRoomLight('basement', 1.5, -0.35, 0, 0xbfe0ff, 18, 18);
