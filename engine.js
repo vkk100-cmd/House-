@@ -20,6 +20,7 @@ export const state = {
     crouch: false,
     onGround: true,
     sitting: null,
+    sitData: null,
     speedBoost: 0
   },
   colliders: [],
@@ -159,6 +160,7 @@ export function registerInteractable(mesh, label, onInteract, maxDist = 5.0) {
 export function registerPickable(mesh, name, opts = {}) {
   const item = {
     mesh, name,
+    tag: opts.tag || null,
     vel: new THREE.Vector3(),
     held: false,
     dynamic: false,
@@ -166,10 +168,12 @@ export function registerPickable(mesh, name, opts = {}) {
     isBasketball: !!opts.isBasketball,
     homePos: mesh.position.clone(),
     parentDrawer: opts.parentDrawer || null,
-    localOffset: opts.localOffset ? opts.localOffset.clone() : null
+    localOffset: opts.localOffset ? opts.localOffset.clone() : null,
+    onUse: opts.onUse || null,
+    useLabel: opts.useLabel || null
   };
   state.pickables.push(item);
-  registerInteractable(mesh, () => '✋ הרם ' + name, () => pickUpItem(item), 4.2);
+  registerInteractable(mesh, () => '✋ הרם ' + item.name, () => pickUpItem(item), 4.2);
   return item;
 }
 
@@ -183,7 +187,33 @@ export function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+export function sitPlayer({ seatPos, yaw, pitch = 0, isBed = false, toast = null }) {
+  const p = state.player;
+  const standPos = p.sitData ? p.sitData.standPos.clone() : p.pos.clone();
+  p.sitting = seatPos.clone();
+  p.sitData = {
+    seatPos: seatPos.clone(),
+    standPos,
+    isBed
+  };
+  p.vel.set(0, 0, 0);
+  if (typeof yaw === 'number') p.yaw = yaw;
+  p.pitch = pitch;
+  if (toast) showToast(toast);
+}
+
+export function standUpPlayer() {
+  const p = state.player;
+  if (!p.sitting && !p.sitData) return;
+  if (p.sitData?.standPos) {
+    p.pos.copy(p.sitData.standPos);
+  }
+  p.sitting = null;
+  p.sitData = null;
+  p.vel.set(0, 0, 0);
 }
 
 export function teleportPlayer(x, y, z, yaw = 0) {
@@ -192,6 +222,7 @@ export function teleportPlayer(x, y, z, yaw = 0) {
   state.player.yaw = yaw;
   state.player.pitch = 0;
   state.player.sitting = null;
+  state.player.sitData = null;
 }
 
 export function rescuePlayer() {
@@ -227,10 +258,47 @@ export function setTimeMode(mode) {
   }
 }
 
-// --- הרמה, הנחה וזריקה ---
+// --- עזרי Raycast לקו ראייה אמיתי והנחה חכמה ---
+function isObjectVisible(obj) {
+  let cur = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+function isChildOf(obj, root) {
+  if (!root) return false;
+  let cur = obj;
+  while (cur) {
+    if (cur === root) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function getMainMat(mesh) {
+  return Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+}
+
+function findDrawerInfo(obj) {
+  let cur = obj;
+  for (let i = 0; i < 4 && cur; i++) {
+    if (cur.userData && cur.userData.drawerRef) {
+      return { grp: cur.userData.drawerContainer, ref: cur.userData.drawerRef };
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+
+// --- הרמה, הנחה חכמה, שימוש וזריקה ---
 const arcDots = [];
 let charging = false;
 let chargeVal = 0;
+const placeRaycaster = new THREE.Raycaster();
+placeRaycaster.far = 3.2;
 
 function pickUpItem(item) {
   if (state.heldItem) placeHeldItem();
@@ -247,6 +315,16 @@ function pickUpItem(item) {
   state.heldItem = item;
   document.getElementById('hold-bar').classList.remove('hidden');
   showToast('✋ החזקת: ' + item.name);
+}
+
+export function consumeHeldItem() {
+  const item = state.heldItem;
+  if (!item) return;
+  item.held = false;
+  item.dynamic = false;
+  item.mesh.visible = false;
+  state.heldItem = null;
+  document.getElementById('hold-bar').classList.add('hidden');
 }
 
 function getThrowVelocity(power) {
@@ -275,24 +353,101 @@ function releaseThrow() {
   if (state.onThrowCallback) state.onThrowCallback(item);
 }
 
+function snapMeshBottomToY(mesh, targetY) {
+  mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(mesh);
+  if (isFinite(box.min.y)) {
+    mesh.position.y += (targetY - box.min.y) + 0.004;
+  }
+}
+
 function placeHeldItem() {
   const item = state.heldItem;
   if (!item) return;
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion).normalize();
-  const pos = state.camera.position.clone().addScaledVector(dir, 1.15);
-  pos.y = Math.max(state.player.pos.y + item.radius, pos.y - 0.15);
-  item.mesh.position.copy(pos);
+
+  placeRaycaster.setFromCamera(centerNDC, state.camera);
+  const hits = placeRaycaster.intersectObjects(state.scene.children, true);
+
+  let surfaceHit = null;
+  for (const h of hits) {
+    const obj = h.object;
+    if (!obj.isMesh || !isObjectVisible(obj)) continue;
+    if (obj.userData.ignoreRaycast) continue;
+    if (isChildOf(obj, item.mesh)) continue;
+    const mat = getMainMat(obj);
+    if (!mat || mat.visible === false) continue;
+    if (mat.transparent && mat.opacity < 0.45 && !obj.userData.blocksRaycast) continue;
+    surfaceHit = h;
+    break;
+  }
+
   item.held = false;
-  item.dynamic = true;
-  item.vel.set(0, -0.5, 0);
+  item.vel.set(0, 0, 0);
   state.heldItem = null;
   document.getElementById('hold-bar').classList.add('hidden');
+
+  if (surfaceHit) {
+    const drawerInfo = findDrawerInfo(surfaceHit.object);
+    if (drawerInfo && drawerInfo.ref.isOpen()) {
+      const { grp, ref } = drawerInfo;
+      grp.updateMatrixWorld(true);
+      const localPt = grp.worldToLocal(surfaceHit.point.clone());
+      const halfW = Math.max(0.05, ref.w / 2 - 0.08);
+      const halfD = Math.max(0.05, ref.d / 2 - 0.08);
+      localPt.x = Math.max(-halfW, Math.min(halfW, localPt.x));
+      localPt.z = Math.max(-halfD, Math.min(halfD, localPt.z));
+      localPt.y = ref.floorLocalY + 0.05;
+
+      grp.add(item.mesh);
+      item.mesh.position.copy(localPt);
+      const worldFloor = grp.localToWorld(new THREE.Vector3(localPt.x, ref.floorLocalY, localPt.z));
+      snapMeshBottomToY(item.mesh, worldFloor.y);
+
+      item.parentDrawer = grp;
+      item.dynamic = false;
+      showToast('🗄️ הנחת את ' + item.name + ' במגירה');
+      return;
+    }
+
+    // הנחה מדויקת על משטח אופקי (שיש, שולחן, מדף מקרר, רצפה)
+    const worldNormal = surfaceHit.face
+      ? surfaceHit.face.normal.clone().transformDirection(surfaceHit.object.matrixWorld)
+      : new THREE.Vector3(0, 1, 0);
+
+    if (worldNormal.y > 0.65) {
+      state.scene.add(item.mesh);
+      item.parentDrawer = null;
+      item.mesh.position.copy(surfaceHit.point);
+      snapMeshBottomToY(item.mesh, surfaceHit.point.y);
+      item.dynamic = false;
+      showToast('📍 הנחת את ' + item.name);
+      return;
+    }
+  }
+
+  // ברירת מחדל: שחרור עדין מול השחקן
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion).normalize();
+  const pos = state.camera.position.clone().addScaledVector(dir, 1.05);
+  pos.y = Math.max(state.player.pos.y + item.radius, pos.y - 0.15);
+  state.scene.add(item.mesh);
+  item.parentDrawer = null;
+  item.mesh.position.copy(pos);
+  item.dynamic = true;
+  item.vel.set(0, -0.4, 0);
   showToast('📍 הנחת את ' + item.name);
 }
 
 // --- שליטה (מגע + מקלדת) ---
 let joyX = 0, joyY = 0;
 const keys = {};
+
+function triggerPrimaryAction() {
+  if (state.currentTarget) {
+    state.currentTarget.onInteract();
+  } else if (state.heldItem && state.heldItem.onUse) {
+    state.heldItem.onUse(state.heldItem);
+  }
+}
 
 function setupControls(canvas) {
   const joyZone = document.getElementById('joy-zone');
@@ -375,7 +530,7 @@ function setupControls(canvas) {
 
   document.getElementById('btn-action').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (state.currentTarget) state.currentTarget.onInteract();
+    triggerPrimaryAction();
   });
 
   const btnThrow = document.getElementById('btn-throw');
@@ -395,7 +550,7 @@ function setupControls(canvas) {
 
   document.getElementById('btn-jump').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (state.player.sitting) { state.player.sitting = null; return; }
+    if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
     if (state.player.onGround) {
       state.player.vel.y = state.player.speedBoost > 0 ? 7.6 : 6.1;
       state.player.onGround = false;
@@ -405,6 +560,7 @@ function setupControls(canvas) {
   const btnCrouch = document.getElementById('btn-crouch');
   btnCrouch.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
     state.player.crouch = !state.player.crouch;
     btnCrouch.classList.toggle('on', state.player.crouch);
   });
@@ -419,9 +575,13 @@ function setupControls(canvas) {
 
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
-    if (e.code === 'KeyE' && state.currentTarget) state.currentTarget.onInteract();
-    if (e.code === 'Space' && state.player.onGround && !state.inComputer) {
-      state.player.vel.y = 6.1; state.player.onGround = false;
+    if (e.code === 'KeyE' && !state.inComputer) triggerPrimaryAction();
+    if (e.code === 'Space' && !state.inComputer) {
+      if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
+      if (state.player.onGround) {
+        state.player.vel.y = state.player.speedBoost > 0 ? 7.6 : 6.1;
+        state.player.onGround = false;
+      }
     }
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -468,6 +628,7 @@ export function initEngine(canvas) {
   for (let i = 0; i < 16; i++) {
     const dot = new THREE.Mesh(dotGeo, dotMat);
     dot.visible = false;
+    dot.userData.ignoreRaycast = true;
     scene.add(dot);
     arcDots.push(dot);
   }
@@ -484,6 +645,7 @@ export function initEngine(canvas) {
 
 // --- לולאת פיזיקה ורינדור ---
 const raycaster = new THREE.Raycaster();
+raycaster.far = 5.5;
 const centerNDC = new THREE.Vector2(0, 0);
 
 function getFloorHeight(x, z, curY) {
@@ -546,10 +708,20 @@ function updatePlayer(dt) {
   if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
   if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
 
-  if (p.sitting) {
-    if (Math.hypot(moveX, moveY) > 0.2) p.sitting = null;
-    else {
-      state.camera.position.copy(p.sitting);
+  // תמיכה מלאה גם בהשמה ישירה של state.player.sitting (תאימות לאחור) וגם ב-sitPlayer()
+  if (p.sitting && !p.sitData) {
+    p.sitData = {
+      seatPos: p.sitting.clone(),
+      standPos: p.pos.clone(),
+      isBed: false
+    };
+  }
+
+  if (p.sitData) {
+    if (Math.hypot(moveX, moveY) > 0.25) {
+      standUpPlayer();
+    } else {
+      state.camera.position.lerp(p.sitData.seatPos, Math.min(1, dt * 8));
       state.camera.rotation.order = 'YXZ';
       state.camera.rotation.y = p.yaw;
       state.camera.rotation.x = p.pitch;
@@ -579,7 +751,8 @@ function updatePlayer(dt) {
   }
 
   const eye = p.crouch ? p.eyeCrouch : p.eyeStand;
-  state.camera.position.set(p.pos.x, p.pos.y + eye, p.pos.z);
+  const targetCamPos = new THREE.Vector3(p.pos.x, p.pos.y + eye, p.pos.z);
+  state.camera.position.lerp(targetCamPos, Math.min(1, dt * 18));
   state.camera.rotation.order = 'YXZ';
   state.camera.rotation.y = p.yaw;
   state.camera.rotation.x = p.pitch;
@@ -671,7 +844,8 @@ function updatePickables(dt) {
   }
 }
 
-function updateReticle() {
+let reticleAccum = 0;
+function updateReticle(dt) {
   const ret = document.getElementById('reticle');
   const lbl = document.getElementById('reticle-label');
   const btn = document.getElementById('btn-action');
@@ -682,14 +856,32 @@ function updateReticle() {
     return;
   }
 
+  // אופטימיזציה למובייל: בדיקת קו ראייה מלאה ~20 פעמים בשנייה
+  reticleAccum += dt;
+  if (reticleAccum < 0.05) return;
+  reticleAccum = 0;
+
   raycaster.setFromCamera(centerNDC, state.camera);
-  const hits = raycaster.intersectObjects(state.interactMeshes, false);
+  const hits = raycaster.intersectObjects(state.scene.children, true);
+
   let found = null;
   for (const h of hits) {
-    const item = h.object.userData.interactable;
-    if (!item) continue;
-    if (state.heldItem && state.heldItem.mesh === item.mesh) continue;
-    if (h.distance <= (item.maxDist || 5.0)) { found = item; break; }
+    const obj = h.object;
+    if (!obj.isMesh || !isObjectVisible(obj)) continue;
+    if (obj.userData.ignoreRaycast) continue;
+    if (state.heldItem && isChildOf(obj, state.heldItem.mesh)) continue;
+
+    const item = obj.userData.interactable;
+    if (item) {
+      if (h.distance <= (item.maxDist || 5.0)) found = item;
+      break;
+    }
+
+    // אובייקט אטום שאינו אינטראקטיבי (קיר, דופן מקרר, שיש, דלת סגורה) חוסם קו ראייה!
+    const mat = getMainMat(obj);
+    if (!mat || mat.visible === false) continue;
+    if (mat.transparent && mat.opacity < 0.45 && !obj.userData.blocksRaycast) continue;
+    break;
   }
 
   state.currentTarget = found;
@@ -699,6 +891,14 @@ function updateReticle() {
     lbl.textContent = text;
     lbl.classList.remove('hidden');
     btn.textContent = text;
+    btn.classList.remove('hidden');
+  } else if (state.heldItem && state.heldItem.onUse) {
+    const useTxt = typeof state.heldItem.useLabel === 'function'
+      ? state.heldItem.useLabel()
+      : (state.heldItem.useLabel || ('✨ השתמש ב-' + state.heldItem.name));
+    ret.classList.remove('active');
+    lbl.classList.add('hidden');
+    btn.textContent = useTxt;
     btn.classList.remove('hidden');
   } else {
     ret.classList.remove('active');
@@ -722,7 +922,7 @@ export function startLoop() {
     const elapsed = state.clock.elapsedTime;
     updatePlayer(dt);
     updatePickables(dt);
-    updateReticle();
+    updateReticle(dt);
     for (const fn of state.updaters) fn(dt, elapsed);
     state.renderer.render(state.scene, state.camera);
   }
