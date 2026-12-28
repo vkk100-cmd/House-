@@ -8,7 +8,7 @@ import {
 } from './base.js';
 
 // ==========================================
-// טקסטורות פרוצדורליות לסלון, שטיחים ותמונות
+// טקסטורות פרוצדורליות לסלון, שטיחים, תקליטים ותמונות
 // ==========================================
 
 function createRugTex() {
@@ -99,6 +99,22 @@ function createScandiArtTex(variant) {
   return tex;
 }
 
+function createSleeveTex(bg, accent, title) {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = accent;
+  ctx.beginPath(); ctx.arc(64, 58, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(64, 58, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(title, 64, 112);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createFireGlowTex() {
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 128;
@@ -112,6 +128,267 @@ function createFireGlowTex() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// ==========================================
+// סאונד Web Audio: פטיפון 4 תקליטים, רשרוש מפתחות וגעגוע ברווז
+// ==========================================
+
+let sharedAudioCtx = null;
+function getAudioCtx() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+  if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+  return sharedAudioCtx;
+}
+
+function playKeyJingleSound() {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freqs = [2850, 3420, 4150, 3100, 4680, 3750];
+    freqs.forEach((f, i) => {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.05, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.16);
+    });
+  } catch (_) {}
+}
+
+function playDuckQuackSound() {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.19);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, now);
+    filter.Q.value = 3.5;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.24);
+  } catch (_) {}
+}
+
+const VINYL_RECORDS = [
+  {
+    id: 'lofi',
+    name: 'Lo-Fi שקיעה',
+    short: 'LO-FI',
+    labelColor: 0xd97706,
+    bg: '#1e293b',
+    accent: '#f59e0b',
+    bpmMs: 420,
+    toast: '🌅 מנגן: Lo-Fi שקיעה — אווירה של בית קפה חמים'
+  },
+  {
+    id: 'synth',
+    name: 'Synthwave 84',
+    short: 'SYNTH 84',
+    labelColor: 0xec4899,
+    bg: '#1e1b4b',
+    accent: '#ec4899',
+    bpmMs: 220,
+    toast: '🌆 מנגן: Synthwave 84 — אייטיז ניאון בסלון!'
+  },
+  {
+    id: 'bossa',
+    name: 'Bossa Café',
+    short: 'BOSSA',
+    labelColor: 0x10b981,
+    bg: '#064e3b',
+    accent: '#34d399',
+    bpmMs: 310,
+    toast: '🌴 מנגן: Bossa Café — קצב ברזילאי קליל'
+  },
+  {
+    id: 'disco',
+    name: 'Space Disco',
+    short: 'DISCO',
+    labelColor: 0x38bdf8,
+    bg: '#0c4a6e',
+    accent: '#38bdf8',
+    bpmMs: 245,
+    toast: '🪩 מנגן: Space Disco — הרגליים זזות לבד!'
+  }
+];
+
+function createMultiVinylSynth() {
+  let timer = null;
+  let step = 0;
+  let curTrack = VINYL_RECORDS[0];
+
+  const tone = (ctx, freq, dur, vol, type = 'sine', delay = 0) => {
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.03);
+  };
+
+  const tick = () => {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const s = step++;
+
+    if (curTrack.id === 'lofi') {
+      const chords = [
+        [261.63, 329.63, 392.00, 493.88],
+        [220.00, 261.63, 329.63, 392.00],
+        [174.61, 220.00, 261.63, 329.63],
+        [196.00, 246.94, 293.66, 329.63]
+      ];
+      if (s % 4 === 0) {
+        const ch = chords[Math.floor(s / 4) % chords.length];
+        ch.forEach((f, i) => tone(ctx, f, 1.5, i === 0 ? 0.045 : 0.025, i === 0 ? 'triangle' : 'sine', i * 0.04));
+      }
+      const mel = [523.25, 0, 659.25, 587.33, 493.88, 0, 440, 392];
+      const n = mel[s % mel.length];
+      if (n) tone(ctx, n, 0.35, 0.022, 'sine');
+    } else if (curTrack.id === 'synth') {
+      const bass = [110, 110, 110, 110, 87.31, 87.31, 98, 98];
+      const arp = [220, 261.63, 329.63, 440, 329.63, 261.63, 349.23, 392];
+      tone(ctx, bass[Math.floor(s / 2) % bass.length], 0.19, 0.055, 'sawtooth');
+      tone(ctx, arp[s % arp.length], 0.18, 0.03, 'square');
+      if (s % 4 === 0) tone(ctx, arp[(s + 2) % arp.length] * 2, 0.32, 0.018, 'triangle');
+    } else if (curTrack.id === 'bossa') {
+      const bass = [130.81, 0, 196.00, 146.83, 0, 220.00, 174.61, 196.00];
+      const chordHits = [1, 0, 1, 1, 0, 1, 0, 1];
+      const b = bass[s % bass.length];
+      if (b) tone(ctx, b, 0.28, 0.05, 'triangle');
+      if (chordHits[s % chordHits.length]) {
+        const root = (Math.floor(s / 8) % 2 === 0) ? [261.63, 329.63, 392] : [293.66, 349.23, 440];
+        root.forEach(f => tone(ctx, f, 0.22, 0.024, 'sine'));
+      }
+    } else if (curTrack.id === 'disco') {
+      const bass = [146.83, 293.66, 146.83, 293.66, 130.81, 261.63, 164.81, 329.63];
+      const lead = [587.33, 0, 659.25, 587.33, 523.25, 587.33, 0, 440];
+      tone(ctx, bass[s % bass.length], 0.18, 0.055, 'triangle');
+      if (s % 2 === 1) tone(ctx, 880, 0.05, 0.014, 'square');
+      const l = lead[s % lead.length];
+      if (l) tone(ctx, l, 0.22, 0.028, 'sawtooth');
+    }
+  };
+
+  return {
+    start: (track) => {
+      if (track) curTrack = track;
+      if (timer) clearInterval(timer);
+      step = 0;
+      tick();
+      timer = setInterval(tick, curTrack.bpmMs);
+    },
+    stop: () => {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+  };
+}
+
+// ==========================================
+// יצרני חפצים מפורטים (מפתחות, משקפיים, מעיל, ברווזון)
+// ==========================================
+
+function makeDetailedKeysMesh(chromeMat) {
+  const grp = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0038, 8, 16), chromeMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.014;
+  grp.add(ring);
+
+  // תג עור חום למחזיק המפתחות
+  const fob = makeRoundedBox(0.026, 0.007, 0.052, 0.006, new THREE.MeshStandardMaterial({ color: 0x7c3f1d, roughness: 0.75 }), 0, 0.014, -0.044, { parent: grp });
+  fob.castShadow = false;
+
+  const keySpecs = [
+    { color: 0xd4af37, ang: -0.45, len: 0.068 },
+    { color: 0xdbe4ee, ang: 0.05, len: 0.075 },
+    { color: 0xb87333, ang: 0.52, len: 0.062 }
+  ];
+
+  keySpecs.forEach(({ color, ang, len }) => {
+    const kMat = new THREE.MeshStandardMaterial({ color, metalness: 0.85, roughness: 0.22 });
+    const keyPivot = new THREE.Group();
+    keyPivot.position.set(Math.sin(ang) * 0.02, 0.014, Math.cos(ang) * 0.02);
+    keyPivot.rotation.y = ang;
+    grp.add(keyPivot);
+
+    // ראש מפתח (טבעת שטוחה)
+    const head = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0042, 6, 12), kMat);
+    head.rotation.x = Math.PI / 2;
+    head.position.z = 0.014;
+    keyPivot.add(head);
+
+    // קנה המפתח
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.004, len), kMat);
+    blade.position.z = 0.024 + len / 2;
+    keyPivot.add(blade);
+
+    // שיני מפתח משוננות בקצה
+    for (let t = 0; t < 3; t++) {
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.009 + (t % 2) * 0.004, 0.004, 0.008), kMat);
+      tooth.position.set(0.006, 0, 0.024 + len - 0.012 - t * 0.013);
+      keyPivot.add(tooth);
+    }
+  });
+  return grp;
+}
+
+function makeDetailedSunglassesMesh(matteBlack) {
+  const g = new THREE.Group();
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.65, roughness: 0.12 });
+  for (const sx of [-0.036, 0.036]) {
+    makeRoundedBox(0.056, 0.036, 0.008, 0.008, matteBlack, sx, 0.022, 0, { parent: g });
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.028, 0.01), lensMat);
+    lens.position.set(sx, 0.022, 0.001);
+    g.add(lens);
+  }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.007, 0.008), matteBlack);
+  bridge.position.set(0, 0.028, 0); g.add(bridge);
+  for (const sx of [-0.064, 0.064]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.007, 0.115), matteBlack);
+    arm.position.set(sx, 0.027, -0.056); g.add(arm);
+  }
+  return g;
+}
+
+function makeRubberDuckMesh() {
+  const g = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+  const black = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), yellow);
+  body.scale.set(1.0, 0.78, 1.25); body.position.y = 0.036; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), yellow);
+  head.position.set(0, 0.082, 0.032); g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.024, 8), orange);
+  beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.078, 0.068); g.add(beak);
+  for (const ex of [-0.014, 0.014]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 6, 6), black);
+    eye.position.set(ex, 0.09, 0.056); g.add(eye);
+  }
+  return g;
 }
 
 function buildWallClock(x, y, z, rotY) {
@@ -172,84 +449,25 @@ function buildWallClock(x, y, z, rotY) {
 }
 
 // ==========================================
-// סינתיסייזר Lo-Fi קל ונקי לפטיפון (Web Audio API)
-// ==========================================
-
-function createVinylSynth() {
-  let ctx = null;
-  let timer = null;
-  let step = 0;
-
-  // מהלך אקורדים רגוע (Cmaj7 -> Am7 -> Fmaj7 -> G6)
-  const chords = [
-    [261.63, 329.63, 392.00, 493.88],
-    [220.00, 261.63, 329.63, 392.00],
-    [174.61, 220.00, 261.63, 329.63],
-    [196.00, 246.94, 293.66, 329.63]
-  ];
-
-  const playChord = () => {
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const notes = chords[step % chords.length];
-    step++;
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = idx === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.045);
-      gain.gain.setValueAtTime(0.0001, now + idx * 0.045);
-      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.055 : 0.032, now + idx * 0.045 + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.85);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.045);
-      osc.stop(now + 1.9);
-    });
-  };
-
-  return {
-    start: () => {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        if (!ctx) ctx = new AudioCtx();
-        if (ctx.state === 'suspended') ctx.resume();
-        if (timer) clearInterval(timer);
-        playChord();
-        timer = setInterval(playChord, 1950);
-      } catch (_) {}
-    },
-    stop: () => {
-      if (timer) { clearInterval(timer); timer = null; }
-    }
-  };
-}
-
-// ==========================================
 // בניית החצי המערבי: פינת כניסה, מוזיקה, ספרייה ופינת אוכל
 // ==========================================
 
 function buildWestZones(shared) {
   const {
     oak, darkWood, matteBlack, chrome,
-    sofaFabric, cushionFabric, oliveMat, mustardMat, ceramicMat
+    cushionFabric, oliveMat, mustardMat, ceramicMat
   } = shared;
 
   // --- 1. פינת כניסה (ליד דלת הכניסה, z = 5.5) ---
   const welcomeMat = makeBox(1.12, 0.014, 0.64, new THREE.MeshStandardMaterial({ map: createWelcomeMatTex(), roughness: 0.96 }), 2.0, 0.007, 5.25, false, true);
   welcomeMat.castShadow = false;
 
-  // ספסל כניסה מאלון עם כרית ישיבה + נעלי בית מתחת
   const bench = new THREE.Group();
   bench.position.set(-0.3, 0, 5.56);
   state.scene.add(bench);
 
   makeRoundedBox(1.36, 0.05, 0.42, 0.018, oak, 0, 0.42, 0, { parent: bench });
   const benchCush = makeRoundedBox(1.26, 0.075, 0.36, 0.03, cushionFabric, 0, 0.48, 0, { parent: bench });
-  makeBox(1.22, 0.025, 0.32, oak, 0, 0.14, 0, false, true); // מדף נעליים תחתון (לוקאלי נוסף למטה)
-  // מתקנים למקם בתוך הקבוצה:
-  state.scene.remove(state.scene.children[state.scene.children.length - 1]);
   const shoeShelf = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.025, 0.32), oak);
   shoeShelf.position.set(0, 0.14, 0); bench.add(shoeShelf);
 
@@ -257,7 +475,6 @@ function buildWestZones(shared) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.41, 8), oak);
     leg.position.set(lx, 0.205, lz); leg.castShadow = true; bench.add(leg);
   }
-  // זוג נעלי בית מתחת לספסל
   const slipperMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
   for (const sx of [-0.26, -0.11]) {
     makeRoundedBox(0.095, 0.045, 0.23, 0.022, slipperMat, sx, 0.175, 0.02, { parent: bench });
@@ -269,107 +486,194 @@ function buildWestZones(shared) {
       seatPos: new THREE.Vector3(-0.3, 1.15, 5.42),
       yaw: 0,
       pitch: 0,
-      toast: '👟 יושב בפינת הכניסה'
+      toast: '👟 מתארגנים ליציאה...'
     });
   }, 4.2);
 
-  // עציץ ירוק בין הספסל לדלת הכניסה
   buildPottedPlant(0.76, 0, 5.56, 0.98);
 
-  // מראה עגולה, מדף מפתחות ומתלה מעילים (x = -2.15, z = 5.84)
+  // מראה עגולה ומדף מפתחות (x = -2.15, z = 5.84)
   const mirrorRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.028, 10, 28), oak);
-  mirrorRim.position.set(-2.15, 1.72, 5.85);
-  state.scene.add(mirrorRim);
+  mirrorRim.position.set(-2.15, 1.72, 5.85); state.scene.add(mirrorRim);
   const mirrorGlass = new THREE.Mesh(
     new THREE.CircleGeometry(0.40, 28),
     new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.9, roughness: 0.08 })
   );
-  mirrorGlass.position.set(-2.15, 1.72, 5.84);
-  mirrorGlass.rotation.y = Math.PI;
+  mirrorGlass.position.set(-2.15, 1.72, 5.84); mirrorGlass.rotation.y = Math.PI;
   state.scene.add(mirrorGlass);
 
-  // מדף כניסה צר מתחת למראה + קערת מפתחות
   makeRoundedBox(0.92, 0.04, 0.22, 0.015, oak, -2.15, 1.08, 5.75);
   makeLathe([[0, 0], [0.05, 0], [0.08, 0.025], [0.072, 0.028], [0.045, 0.008], [0, 0.008]], ceramicMat, -2.35, 1.10, 5.73, { segments: 14 });
 
-  // צרור מפתחות הבית (pickable)
-  const keysGrp = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
-  const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.003, 6, 12), chrome);
-  keyRing.rotation.x = Math.PI / 2; keyRing.position.y = 0.012; keysGrp.add(keyRing);
-  for (const ang of [-0.4, 0.3]) {
-    const k = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.005, 0.055), goldMat);
-    k.position.set(Math.sin(ang) * 0.032, 0.012, Math.cos(ang) * 0.032);
-    k.rotation.y = ang; keysGrp.add(k);
-  }
+  // צרור מפתחות מפורט + אנימציית רשרוש וסאונד
+  const keysGrp = makeDetailedKeysMesh(chrome);
   keysGrp.position.set(-2.35, 1.11, 5.73);
   state.scene.add(keysGrp);
+
+  let jingleTimer = 0;
+  let keyMsgIdx = 0;
+  const keyQuips = [
+    '🔑 צלינג צלינג! מרגיש כמו אב בית מקצועי',
+    '🔑 מפתח לכל דלת... חוץ מזו שמתחבאת במרתף',
+    '🔑 צליל של מפתחות תמיד גורם לך להיראות עסוק',
+    '🔑 אל תאבד אותם, אין לנו מנעולן בסימולציה'
+  ];
+
   registerPickable(keysGrp, 'צרור מפתחות', {
     radius: 0.06,
-    useLabel: '🔑 נער מפתחות',
-    onUse: () => showToast('🔑 צלינג צלינג! מפתחות הבית בידיים שלך')
-  });
-
-  // משקפי שמש (pickable — אפשר להרכיב ולהוריד!)
-  const shadesGrp = new THREE.Group();
-  const lensMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.15 });
-  for (const sx of [-0.034, 0.034]) {
-    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.032, 0.008), lensMat);
-    lens.position.set(sx, 0.018, 0); shadesGrp.add(lens);
-  }
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.008), matteBlack);
-  bridge.position.set(0, 0.024, 0); shadesGrp.add(bridge);
-  for (const sx of [-0.06, 0.06]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.007, 0.11), matteBlack);
-    arm.position.set(sx, 0.024, -0.055); shadesGrp.add(arm);
-  }
-  shadesGrp.position.set(-1.92, 1.10, 5.73);
-  state.scene.add(shadesGrp);
-
-  const shadesOverlay = document.createElement('div');
-  shadesOverlay.style.cssText = 'position:fixed;inset:0;z-index:11;pointer-events:none;opacity:0;transition:opacity 0.25s;background:rgba(30,22,12,0.28);';
-  document.body.appendChild(shadesOverlay);
-  let wearingShades = false;
-
-  registerPickable(shadesGrp, 'משקפי שמש', {
-    radius: 0.07,
-    useLabel: () => (wearingShades ? '🕶️ הורד משקפי שמש' : '🕶️ הרכב משקפי שמש'),
+    useLabel: '🔑 רשרש במפתחות',
     onUse: () => {
-      wearingShades = !wearingShades;
-      shadesOverlay.style.opacity = wearingShades ? '1' : '0';
-      showToast(wearingShades ? '🕶️ סטייל! העולם נראה קול יותר' : '👀 הורדת את משקפי השמש');
+      jingleTimer = 0.85;
+      playKeyJingleSound();
+      showToast(keyQuips[keyMsgIdx % keyQuips.length]);
+      keyMsgIdx++;
     }
   });
 
-  // מתלה מעילים קיר ליד הספסל (x = -0.3, z = 5.86)
-  makeBox(0.95, 0.09, 0.03, oak, -0.3, 1.66, 5.86, false, true);
+  addUpdater((dt, t) => {
+    if (jingleTimer > 0) {
+      jingleTimer = Math.max(0, jingleTimer - dt);
+      keysGrp.rotation.z = Math.sin(t * 48) * 0.52;
+      keysGrp.rotation.x = Math.cos(t * 38) * 0.32;
+      if (jingleTimer === 0) {
+        keysGrp.rotation.set(0, 0, 0);
+      }
+    }
+  });
+
+  // משקפי שמש — נעלמים מהיד כשמרכיבים אותם, עם כפתור הסרה ייעודי!
+  const shadesHome = new THREE.Vector3(-1.92, 1.10, 5.73);
+  const shadesGrp = makeDetailedSunglassesMesh(matteBlack);
+  shadesGrp.position.copy(shadesHome);
+  state.scene.add(shadesGrp);
+
+  const shadesOverlay = document.createElement('div');
+  shadesOverlay.style.cssText = 'position:fixed;inset:0;z-index:11;pointer-events:none;opacity:0;transition:opacity 0.25s;background:rgba(28,20,10,0.32);';
+  document.body.appendChild(shadesOverlay);
+
+  const btnRemoveShades = document.createElement('button');
+  btnRemoveShades.className = 'pill-btn hidden';
+  btnRemoveShades.textContent = '🕶️ הורד משקפיים';
+  btnRemoveShades.style.background = 'rgba(30, 41, 59, 0.9)';
+  const topActions = document.querySelector('.top-actions');
+  if (topActions) topActions.insertBefore(btnRemoveShades, topActions.firstChild);
+
+  let wearingShades = false;
+  let shadeMsgIdx = 0;
+  const shadeOnQuips = [
+    '🕶️ רמת הסטייל עלתה ב-400%',
+    '🕶️ העתיד כל כך בהיר שצריך משקפי שמש בתוך הבית',
+    '🕶️ מוד סוכן חשאי הופעל'
+  ];
+
+  const shadesItem = registerPickable(shadesGrp, 'משקפי שמש', {
+    radius: 0.07,
+    useLabel: '🕶️ הרכב משקפי שמש',
+    onUse: () => {
+      wearingShades = true;
+      shadesItem.held = false;
+      shadesItem.dynamic = false;
+      state.heldItem = null;
+      document.getElementById('hold-bar').classList.add('hidden');
+      shadesGrp.visible = false;
+      shadesOverlay.style.opacity = '1';
+      btnRemoveShades.classList.remove('hidden');
+      showToast(shadeOnQuips[shadeMsgIdx % shadeOnQuips.length]);
+      shadeMsgIdx++;
+    }
+  });
+
+  btnRemoveShades.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!wearingShades) return;
+    wearingShades = false;
+    shadesOverlay.style.opacity = '0';
+    btnRemoveShades.classList.add('hidden');
+    shadesGrp.visible = true;
+    if (!state.heldItem) {
+      shadesItem.held = true;
+      shadesItem.dynamic = false;
+      state.heldItem = shadesItem;
+      document.getElementById('hold-bar').classList.remove('hidden');
+      showToast('👀 הורדת את משקפי השמש');
+    } else {
+      state.scene.add(shadesGrp);
+      shadesItem.parentDrawer = null;
+      shadesGrp.position.copy(shadesHome);
+      showToast('👀 משקפי השמש הוחזרו למדף הכניסה');
+    }
+  });
+
+  // מתלה מעילים ברור ומעוצב (מעיל עם שרוולים וצווארון, כובע מצחייה, צעיף ומעמד מטריות)
+  makeBox(1.06, 0.09, 0.03, oak, -0.3, 1.72, 5.86, false, true);
   for (let i = 0; i < 4; i++) {
-    const hx = -0.66 + i * 0.24;
-    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 8), matteBlack);
-    peg.rotation.x = Math.PI / 2; peg.position.set(hx, 1.66, 5.81);
+    const hx = -0.70 + i * 0.27;
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.075, 8), matteBlack);
+    peg.rotation.x = Math.PI / 2; peg.position.set(hx, 1.72, 5.81);
     state.scene.add(peg);
   }
-  // מעיל תלוי + כובע
-  makeRoundedBox(0.32, 0.72, 0.10, 0.04, oliveMat, -0.66, 1.24, 5.78);
-  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.014, 14), mustardMat);
-  hatBrim.rotation.x = Math.PI / 2 - 0.2; hatBrim.position.set(0.06, 1.72, 5.78); state.scene.add(hatBrim);
-  const hatTop = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mustardMat);
-  hatTop.rotation.x = -Math.PI / 2 + 0.2; hatTop.position.set(0.06, 1.72, 5.77); state.scene.add(hatTop);
 
-  // --- 2. פינת מוזיקה וקריאה (דרום-מערב: x = -5.4, z = 3.8..5.6) ---
+  // 1) ז׳קט/מעיל ברור עם כתפיים, שרוולים, צווארון ורוכסן (תלוי על וו שמאלי)
+  const coatGrp = new THREE.Group();
+  coatGrp.position.set(-0.70, 1.66, 5.77);
+  state.scene.add(coatGrp);
+  const coatMat = new THREE.MeshStandardMaterial({ color: 0x3f5242, roughness: 0.9 });
+  const coatLining = new THREE.MeshStandardMaterial({ color: 0x263228, roughness: 0.95 });
+  // קולב משולש עליון
+  const hanger = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.07, 3), oak);
+  hanger.rotation.y = Math.PI / 2; hanger.scale.z = 0.25; hanger.position.y = 0.01; coatGrp.add(hanger);
+  // גוף המעיל + כתפיים מעוגלות
+  makeRoundedBox(0.36, 0.62, 0.08, 0.05, coatMat, 0, -0.32, 0, { parent: coatGrp });
+  // צווארון
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.022, 8, 14), coatLining);
+  collar.rotation.x = Math.PI / 2; collar.position.y = -0.01; coatGrp.add(collar);
+  // פס רוכסן קדמי (פונה לתוך החדר, -Z)
+  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.56, 0.012), chrome);
+  zipper.position.set(0, -0.33, -0.042); coatGrp.add(zipper);
+  // 2 שרוולים תלויים לצדדים
+  for (const sx of [-0.20, 0.20]) {
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.042, 0.54, 10), coatMat);
+    sleeve.position.set(sx, -0.30, -0.005);
+    sleeve.rotation.z = sx < 0 ? -0.12 : 0.12;
+    coatGrp.add(sleeve);
+  }
+
+  // 2) צעיף סרוג תלוי על הוו השני
+  const scarfMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.95 });
+  makeRoundedBox(0.10, 0.52, 0.045, 0.02, scarfMat, -0.45, 1.44, 5.77, { rotZ: 0.05 });
+  makeRoundedBox(0.095, 0.44, 0.04, 0.02, scarfMat, -0.39, 1.48, 5.74, { rotZ: -0.07 });
+
+  // 3) כובע מצחייה (Baseball Cap) ברור על הוו הרביעי
+  const capGrp = new THREE.Group();
+  capGrp.position.set(0.11, 1.72, 5.77);
+  state.scene.add(capGrp);
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.85 });
+  const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  capDome.rotation.x = -Math.PI / 2 + 0.25; capGrp.add(capDome);
+  const capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.012, 14, 1, false, -Math.PI * 0.45, Math.PI * 0.9), capMat);
+  capVisor.position.set(0, -0.07, -0.055);
+  capVisor.rotation.x = 0.35; capGrp.add(capVisor);
+
+  // 4) מעמד מטריות על הרצפה ליד הספסל + מטרייה כחולה מקופלת
+  const umbStand = makeLathe([[0, 0], [0.10, 0], [0.11, 0.44], [0.10, 0.44], [0.09, 0.02], [0, 0.02]], ceramicMat, -1.24, 0, 5.56, { segments: 14 });
+  umbStand.castShadow = true;
+  const umbBody = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.014, 0.66, 10), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 }));
+  umbBody.position.set(-1.24, 0.36, 5.56); umbBody.rotation.z = 0.08; state.scene.add(umbBody);
+  makeTube([[0, 0, 0], [0, 0.09, 0], [0.04, 0.13, 0], [0.08, 0.09, 0]], 0.009, oak, { x: -1.27, y: 0.68, z: 5.56, tubularSegments: 10, radialSegments: 6 });
+
+  // --- 2. פינת מוזיקה וקריאה עם פטיפון ו-4 תקליטים להחלפה ---
   const credX = -5.35, credZ = 5.56;
-  makeRoundedBox(1.42, 0.56, 0.46, 0.025, darkWood, credX, 0.44, credZ, { col: true });
-  for (const [lx, lz] of [[-0.6, -0.16], [0.6, -0.16], [-0.6, 0.16], [0.6, 0.16]]) {
+  makeRoundedBox(1.56, 0.56, 0.46, 0.025, darkWood, credX, 0.44, credZ, { col: true });
+  for (const [lx, lz] of [[-0.66, -0.16], [0.66, -0.16], [-0.66, 0.16], [0.66, 0.16]]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.18, 8), matteBlack);
     leg.position.set(credX + lx, 0.09, credZ + lz); state.scene.add(leg);
   }
 
-  // פטיפון ויניל עובד (Web Audio API)
   const ttGrp = new THREE.Group();
-  ttGrp.position.set(credX - 0.18, 0.72, credZ - 0.02);
+  ttGrp.position.set(credX - 0.34, 0.72, credZ - 0.02);
   state.scene.add(ttGrp);
 
-  const ttBase = makeRoundedBox(0.46, 0.065, 0.38, 0.015, oak, 0, 0.032, 0, { parent: ttGrp });
+  makeRoundedBox(0.46, 0.065, 0.38, 0.015, oak, 0, 0.032, 0, { parent: ttGrp });
   const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.014, 24), matteBlack);
   platter.position.set(-0.04, 0.072, 0); ttGrp.add(platter);
 
@@ -381,12 +685,10 @@ function buildWestZones(shared) {
     new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.25, metalness: 0.35 })
   );
   vinylGrp.add(vinylDisc);
-  const vinylLabel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.048, 0.048, 0.007, 16),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 })
-  );
+
+  const vinylLabelMat = new THREE.MeshStandardMaterial({ color: VINYL_RECORDS[0].labelColor, roughness: 0.5 });
+  const vinylLabel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.007, 16), vinylLabelMat);
   vinylGrp.add(vinylLabel);
-  // פס לבן עדין על התווית כדי שיראו היטב את הסיבוב
   const labelDot = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.008, 0.008), ceramicMat);
   labelDot.position.x = 0.02; vinylGrp.add(labelDot);
 
@@ -398,26 +700,115 @@ function buildWestZones(shared) {
   const armHead = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.032), matteBlack);
   armHead.position.set(0, -0.004, -0.23); armPivot.add(armHead);
 
-  // רמקול מדף קטן + ארגז תקליטים ליד הפטיפון
-  makeRoundedBox(0.22, 0.30, 0.20, 0.015, matteBlack, credX + 0.44, 0.87, credZ - 0.02);
-  const spkCone = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.055, 0.012, 16), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-  spkCone.rotation.x = Math.PI / 2; spkCone.position.set(credX + 0.44, 0.83, credZ - 0.122); state.scene.add(spkCone);
-  const spkTweet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 12), mustardMat);
-  spkTweet.rotation.x = Math.PI / 2; spkTweet.position.set(credX + 0.44, 0.94, credZ - 0.122); state.scene.add(spkTweet);
+  // רמקול מדף
+  makeRoundedBox(0.20, 0.30, 0.20, 0.015, matteBlack, credX + 0.58, 0.87, credZ - 0.02);
+  const spkCone = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.052, 0.012, 16), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+  spkCone.rotation.x = Math.PI / 2; spkCone.position.set(credX + 0.58, 0.83, credZ - 0.122); state.scene.add(spkCone);
+  const spkTweet = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12), mustardMat);
+  spkTweet.rotation.x = Math.PI / 2; spkTweet.position.set(credX + 0.58, 0.94, credZ - 0.122); state.scene.add(spkTweet);
 
-  const synth = createVinylSynth();
+  // ארגז תקליטים מעץ + תקליטים פיזיים להרמה והחלפה!
+  const crateX = credX + 0.18, crateZ = credZ - 0.01;
+  const crateGrp = new THREE.Group();
+  crateGrp.position.set(crateX, 0.72, crateZ);
+  state.scene.add(crateGrp);
+  const crateBase = makeRoundedBox(0.38, 0.18, 0.34, 0.01, oak, 0, 0.09, 0, { parent: crateGrp });
+
+  const synth = createMultiVinylSynth();
+  let curRecordIdx = 0;
   let vinylPlaying = false;
   let armAngle = 0;
 
+  // שומרים רפרנסים לעטיפות התקליטים הפיזיים שבארגז
+  const sleeveSlots = [
+    new THREE.Vector3(crateX - 0.10, 0.88, crateZ),
+    new THREE.Vector3(crateX, 0.88, crateZ),
+    new THREE.Vector3(crateX + 0.10, 0.88, crateZ)
+  ];
+  const recordItems = [];
+
+  const selectRecord = (idx, autoPlay = true) => {
+    curRecordIdx = idx;
+    const rec = VINYL_RECORDS[idx];
+    vinylLabelMat.color.setHex(rec.labelColor);
+
+    // מחזירים את שאר התקליטים לארגז ומסתירים את זה שעל הפטיפון
+    let slot = 0;
+    recordItems.forEach((ri) => {
+      if (ri.recIdx === idx) {
+        if (ri.item.held) {
+          ri.item.held = false;
+          state.heldItem = null;
+          document.getElementById('hold-bar').classList.add('hidden');
+        }
+        ri.item.dynamic = false;
+        ri.mesh.visible = false;
+      } else {
+        if (!ri.item.held) {
+          ri.mesh.visible = true;
+          state.scene.add(ri.mesh);
+          ri.item.parentDrawer = null;
+          ri.item.dynamic = false;
+          ri.mesh.position.copy(sleeveSlots[slot % sleeveSlots.length]);
+          ri.mesh.rotation.set(0, 0, 0);
+        }
+        slot++;
+      }
+    });
+
+    if (autoPlay && state.powerOn) {
+      vinylPlaying = true;
+      synth.start(rec);
+      showToast(rec.toast);
+    } else if (!state.powerOn) {
+      showToast('💿 התקליט הונח, אבל אין חשמל לפטיפון');
+    }
+  };
+
+  VINYL_RECORDS.forEach((rec, idx) => {
+    const sleeve = new THREE.Group();
+    const cover = new THREE.Mesh(
+      new THREE.BoxGeometry(0.016, 0.24, 0.24),
+      new THREE.MeshStandardMaterial({ map: createSleeveTex(rec.bg, rec.accent, rec.short), roughness: 0.6 })
+    );
+    sleeve.add(cover);
+    const peekDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.10, 0.10, 0.005, 18),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 })
+    );
+    peekDisc.rotation.z = Math.PI / 2;
+    peekDisc.position.set(0, 0.04, 0);
+    sleeve.add(peekDisc);
+
+    state.scene.add(sleeve);
+    const item = registerPickable(sleeve, `תקליט ${rec.name}`, { radius: 0.1, tag: 'vinyl' });
+    item.recIdx = idx;
+    recordItems.push({ recIdx: idx, mesh: sleeve, item });
+  });
+
+  // אתחול: תקליט 0 על הפטיפון, 1-3 עומדים בארגז
+  selectRecord(0, false);
+
   registerInteractable(
     ttGrp,
-    () => (vinylPlaying ? '🎵 עצור פטיפון' : '🎵 נגן תקליט ויניל'),
     () => {
+      if (state.heldItem?.tag === 'vinyl') {
+        const rec = VINYL_RECORDS[state.heldItem.recIdx];
+        return `💿 שים תקליט: ${rec.name}`;
+      }
+      const cur = VINYL_RECORDS[curRecordIdx];
+      return vinylPlaying ? `⏸️ עצור (${cur.name})` : `🎵 נגן (${cur.name})`;
+    },
+    () => {
+      if (state.heldItem?.tag === 'vinyl') {
+        selectRecord(state.heldItem.recIdx, true);
+        return;
+      }
       if (!state.powerOn) { showToast('🔌 אין חשמל לפטיפון'); return; }
       vinylPlaying = !vinylPlaying;
       if (vinylPlaying) {
-        synth.start();
-        showToast('🎵 Lo-Fi בוויניל ממלא את הסלון');
+        synth.start(VINYL_RECORDS[curRecordIdx]);
+        showToast(VINYL_RECORDS[curRecordIdx].toast);
       } else {
         synth.stop();
         showToast('⏸️ הפטיפון נעצר');
@@ -425,6 +816,12 @@ function buildWestZones(shared) {
     },
     4.5
   );
+
+  // דרך מהירה נוספת: לחיצה על הארגז עצמו מעבירה מיד לתקליט הבא
+  registerInteractable(crateBase, '📀 החלף לתקליט הבא', () => {
+    const nextIdx = (curRecordIdx + 1) % VINYL_RECORDS.length;
+    selectRecord(nextIdx, true);
+  }, 4.5);
 
   addUpdater((dt) => {
     if (vinylPlaying && !state.powerOn) {
@@ -437,14 +834,12 @@ function buildWestZones(shared) {
     if (vinylPlaying) vinylGrp.rotation.y -= dt * 3.4;
   });
 
-  // שטיח עגול + כורסת קריאה מפנקת
+  // שטיח עגול + כורסת קריאה
   const roundRug = new THREE.Mesh(
     new THREE.CylinderGeometry(1.08, 1.08, 0.014, 28),
     new THREE.MeshStandardMaterial({ color: 0xe2d9cb, roughness: 0.96 })
   );
-  roundRug.position.set(-5.45, 0.007, 3.85);
-  roundRug.receiveShadow = true;
-  state.scene.add(roundRug);
+  roundRug.position.set(-5.45, 0.007, 3.85); roundRug.receiveShadow = true; state.scene.add(roundRug);
 
   const readChair = new THREE.Group();
   readChair.position.set(-5.45, 0, 3.85);
@@ -466,30 +861,28 @@ function buildWestZones(shared) {
       seatPos: new THREE.Vector3(-5.42, 1.15, 3.88),
       yaw: Math.PI,
       pitch: 0,
-      toast: '📖 פינת קריאה ומוזיקה'
+      toast: '📖 זמן למוזיקה טובה וספר'
     });
   }, 4.2);
 
-  // --- 3. ספרייה סקנדינבית לאורך הקיר המערבי (x = -6.62, z = 0.6) ---
+  // --- 3. ספרייה סקנדינבית + יומן הבית + איסטר אג (ברווזון גומי!) ---
   const bsX = -6.64, bsZ = 0.6;
   const bsW = 2.08, bsH = 2.15, bsD = 0.36;
   addCollider(bsX, bsH / 2, bsZ, bsD, bsH, bsW);
 
-  // עמודי מתכת שחורים + 5 מדפי עץ אלון
   for (const sz of [-bsW / 2 + 0.04, 0, bsW / 2 - 0.04]) {
     makeBox(0.03, bsH, 0.03, matteBlack, bsX - bsD / 2 + 0.04, bsH / 2, bsZ + sz, false, true);
     makeBox(0.03, bsH, 0.03, matteBlack, bsX + bsD / 2 - 0.04, bsH / 2, bsZ + sz, false, true);
   }
-  const shelfYs = [0.22, 0.70, 1.18, 1.66, 2.12];
-  shelfYs.forEach(sy => {
+  [0.22, 0.70, 1.18, 1.66, 2.12].forEach(sy => {
     makeBox(bsD, 0.036, bsW, oak, bsX, sy, bsZ, false, true);
   });
 
-  // ספרים צבעוניים מסודרים על המדפים + אגרטל קרמי
   const bookPalette = [0x3b4d3b, 0x9a3412, 0x1e3a5f, 0xd4a03e, 0x5c4033, 0x475569, 0x7c2d12];
   [0.24, 0.72, 1.20, 1.68].forEach((by, rowIdx) => {
     for (let i = 0; i < 9; i++) {
-      if (rowIdx === 2 && i === 4) continue; // מקום פנוי ליומן הבית
+      if (rowIdx === 2 && i === 4) continue;
+      if (rowIdx === 3 && i === 1) continue; // מקום לברווזון הגומי!
       const bh = 0.22 + ((i * 7 + rowIdx * 3) % 5) * 0.025;
       const bw = 0.038 + (i % 3) * 0.01;
       const bz = bsZ - 0.86 + i * 0.21 + (rowIdx % 2) * 0.04;
@@ -498,12 +891,34 @@ function buildWestZones(shared) {
   });
   makeLathe([[0, 0], [0.05, 0], [0.085, 0.08], [0.055, 0.22], [0.062, 0.25]], ceramicMat, bsX + 0.02, 1.68, bsZ + 0.84, { segments: 14 });
 
-  // יומן הבית המסתורי (אינטראקציה עם רמזים עדינים לסודות הבית)
+  // איסטר אג: ברווזון דיבאגינג קטן על המדף העליון
+  const duck = makeRubberDuckMesh();
+  duck.position.set(bsX + 0.04, 1.68, bsZ - 0.62);
+  duck.rotation.y = Math.PI / 2;
+  state.scene.add(duck);
+  let duckIdx = 0;
+  const duckQuips = [
+    '🦆 קוועק! מצאת את ברווז הדיבאגינג הסודי',
+    '🦆 קוועק! (הוא אומר שהקוד שלך נראה מעולה)',
+    '🦆 קוועק! אולי תיקח אותי לשחות בג׳קוזי על הגג?'
+  ];
+  registerPickable(duck, 'ברווזון גומי', {
+    radius: 0.06,
+    useLabel: '🦆 לחץ על הברווזון',
+    onUse: () => {
+      playDuckQuackSound();
+      showToast(duckQuips[duckIdx % duckQuips.length]);
+      duckIdx++;
+    }
+  });
+
+  // יומן הבית
   const journal = makeRoundedBox(0.24, 0.28, 0.055, 0.01, new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.55 }), bsX + 0.06, 1.34, bsZ - 0.02);
   const journalEntries = [
-    '📖 יומן הבית: "שמועות אומרות שבמרתף יש ספר אחד שלא דומה לאחרים..."',
-    '📖 יומן הבית: "מהטלסקופ בקומה 3 רואים לפעמים דברים מוזרים מרחפים באופק..."',
-    '📖 יומן הבית: "הבריסטה במטבח מתעקש על ספל נקי — אחרת אל תנסו אפילו."'
+    '📖 "שמועות אומרות שבמרתף יש ספר אחד שלא דומה לאחרים..."',
+    '📖 "מהטלסקופ בקומה 3 רואים לפעמים דברים מוזרים מרחפים באופק..."',
+    '📖 "הזהרה: לא לאכול גלידה מהמקפיא מהר מדי."',
+    '📖 "המרק במטבח אוהב פפריקה וערבוב טוב על אש חיה."'
   ];
   let entryIdx = 0;
   registerInteractable(journal, '📖 עיין ביומן הבית', () => {
@@ -513,14 +928,13 @@ function buildWestZones(shared) {
 
   buildPottedPlant(-6.45, 0, -1.15, 1.05);
 
-  // --- 4. פינת אוכל סקנדינבית (צפון-מערב, ליד המטבח: x = -1.4, z = -4.4) ---
+  // --- 4. פינת אוכל סקנדינבית (x = -1.4, z = -4.4) ---
   const dtX = -1.4, dtZ = -4.4;
   makeRoundedBox(1.56, 0.055, 0.92, 0.08, oak, dtX, 0.76, dtZ, { col: true });
   for (const [lx, lz] of [[-0.64, -0.34], [0.64, -0.34], [-0.64, 0.34], [0.64, 0.34]]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 0.74, 8), oak);
     leg.position.set(dtX + lx, 0.37, dtZ + lz); leg.castShadow = true; state.scene.add(leg);
   }
-  // ראנר פשתן ואגרטל מרכזי על שולחן האוכל
   makeBox(1.36, 0.006, 0.28, cushionFabric, dtX, 0.79, dtZ, false, false);
   makeLathe([[0, 0], [0.05, 0], [0.08, 0.07], [0.06, 0.17], [0.04, 0.22], [0.05, 0.25]], ceramicMat, dtX, 0.795, dtZ, { segments: 14 });
   for (let i = 0; i < 4; i++) {
@@ -534,8 +948,7 @@ function buildWestZones(shared) {
     state.scene.add(bud);
   }
 
-  // 4 כיסאות אוכל מעוגלים הניתנים לישיבה
-  const buildDiningChair = (cx, cz, rotY, sitYaw, idx) => {
+  const buildDiningChair = (cx, cz, rotY, sitYaw) => {
     const ch = new THREE.Group();
     ch.position.set(cx, 0, cz);
     ch.rotation.y = rotY;
@@ -547,7 +960,7 @@ function buildWestZones(shared) {
     const seat = makeRoundedBox(0.44, 0.05, 0.44, 0.035, cushionFabric, 0, 0.46, 0, { parent: ch });
     makeRoundedBox(0.42, 0.38, 0.05, 0.035, oak, 0, 0.68, -0.20, { parent: ch });
     addCollider(cx, 0.42, cz, 0.46, 0.85, 0.46);
-    registerInteractable(seat, `🪑 שב בשולחן האוכל`, () => {
+    registerInteractable(seat, '🪑 שב בשולחן האוכל', () => {
       sitPlayer({
         seatPos: new THREE.Vector3(cx, 1.16, cz),
         yaw: sitYaw,
@@ -557,12 +970,11 @@ function buildWestZones(shared) {
     }, 4.0);
   };
 
-  buildDiningChair(dtX - 0.42, dtZ - 0.62, 0, Math.PI, 1);
-  buildDiningChair(dtX + 0.42, dtZ - 0.62, 0, Math.PI, 2);
-  buildDiningChair(dtX - 0.42, dtZ + 0.62, Math.PI, 0, 3);
-  buildDiningChair(dtX + 0.42, dtZ + 0.62, Math.PI, 0, 4);
+  buildDiningChair(dtX - 0.42, dtZ - 0.62, 0, Math.PI);
+  buildDiningChair(dtX + 0.42, dtZ - 0.62, 0, Math.PI);
+  buildDiningChair(dtX - 0.42, dtZ + 0.62, Math.PI, 0);
+  buildDiningChair(dtX + 0.42, dtZ + 0.62, Math.PI, 0);
 
-  // טריפטיך 3 תמונות סקנדינביות ממוסגרות על הקיר הצפוני מעל פינת האוכל
   for (let i = 0; i < 3; i++) {
     const px = dtX + (i - 1) * 0.74;
     makeBox(0.58, 0.82, 0.035, oak, px, 1.85, -5.85, false, true);
@@ -586,7 +998,6 @@ export function buildLivingRoom() {
   const stoneDark = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.82 });
   const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xf4efe8, roughness: 0.45, side: THREE.DoubleSide });
 
-  // בניית החצי המערבי (כניסה, מוזיקה וקריאה, ספרייה ופינת אוכל)
   buildWestZones({
     oak, darkWood, matteBlack, chrome,
     sofaFabric, cushionFabric, oliveMat, mustardMat, ceramicMat
@@ -780,7 +1191,7 @@ export function buildLivingRoom() {
   );
 
   // ==========================================
-  // 4. ספה סקנדינבית מעוגלת (מחוברת ל-sitPlayer)
+  // 4. ספה סקנדינבית מעוגלת
   // ==========================================
   const sofa = new THREE.Group();
   sofa.position.set(3.38, 0, tvZ);
@@ -811,13 +1222,20 @@ export function buildLivingRoom() {
   makeRoundedBox(0.045, 0.42, 0.52, 0.02, throwMat, -1.29, 0.52, 0.04, { parent: sofa });
 
   addCollider(3.38, 0.48, tvZ, 0.96, 0.96, 2.58);
+  let sofaMsgIdx = 0;
+  const sofaQuips = [
+    '🛋️ הכי נוח בבית. איפה השלט?',
+    '🛋️ ישיבה של שבת אחר הצהריים',
+    '🛋️ רק עוד חמש דקות ואז קמים...'
+  ];
   registerInteractable(sBase, '🛋️ שב על הספה', () => {
     sitPlayer({
       seatPos: new THREE.Vector3(3.48, 1.16, tvZ),
       yaw: -Math.PI / 2,
       pitch: 0,
-      toast: '🛋️ יושב בסלון'
+      toast: sofaQuips[sofaMsgIdx % sofaQuips.length]
     });
+    sofaMsgIdx++;
   });
 
   // ==========================================
@@ -855,7 +1273,7 @@ export function buildLivingRoom() {
       seatPos: new THREE.Vector3(4.38, 1.15, 0.85),
       yaw: -Math.PI * 0.38,
       pitch: 0,
-      toast: '🔥 יושב מול הקמין'
+      toast: '🔥 חמים ונעים מול האש'
     });
   });
 
