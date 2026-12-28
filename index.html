@@ -11,7 +11,6 @@
   <title>House Sim 3D</title>
   <link id="main-css" rel="stylesheet" href="./style.css" />
   <script>
-    // מנגנון רענון גרסאות אוטומטי (מונע קאש ישן ב-Chrome במובייל בלי גלישה בסתר)
     const v = Date.now();
     const css = document.getElementById('main-css');
     if (css) css.href = './style.css?v=' + v;
@@ -24,6 +23,7 @@
       './rooms/living.js',
       './rooms/kitchen.js',
       './rooms/floor2.js',
+      './rooms/floor3.js',
       './rooms/special_yard.js',
       './rooms/basement_games.js',
       './rooms/basement_props.js',
@@ -46,10 +46,8 @@
 <body>
   <canvas id="c"></canvas>
 
-  <!-- מסך שגיאות גלוי למניעת מסך ריק -->
   <div id="err-box" class="hidden"></div>
 
-  <!-- סרגל עליון -->
   <div id="top-bar">
     <div id="loc-badge">🏠 קומה 1 · סלון</div>
     <div class="top-actions">
@@ -59,24 +57,20 @@
     </div>
   </div>
 
-  <!-- כוונת מרכזית + תווית -->
   <div id="reticle"></div>
   <div id="reticle-label" class="hidden"></div>
   <div id="toast" class="hidden"></div>
 
-  <!-- מד טעינת זריקה -->
   <div id="charge-wrap" class="hidden">
     <div id="charge-fill"></div>
   </div>
 
-  <!-- ג'ויסטיק תנועה (שמאל) -->
   <div id="joy-zone">
     <div id="joy-base">
       <div id="joy-knob"></div>
     </div>
   </div>
 
-  <!-- כפתורי שליטה ופעולה (ימין) -->
   <div id="right-controls">
     <button id="btn-action" class="act-btn hidden">👆 הפעל</button>
     <div id="hold-bar" class="hidden">
@@ -89,7 +83,6 @@
     </div>
   </div>
 
-  <!-- מסך טלסקופ -->
   <div id="scope-ui" class="hidden">
     <div class="scope-ring"></div>
     <div class="scope-cross-h"></div>
@@ -101,7 +94,6 @@
     </div>
   </div>
 
-  <!-- מסך מחשב HouseOS -->
   <div id="os-modal" class="hidden">
     <div class="os-window">
       <div class="os-header">
