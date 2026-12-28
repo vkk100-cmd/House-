@@ -3,7 +3,7 @@ import {
   addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import {
-  getMats, makeBox, makeRoundedBox, buildPottedPlant
+  getMats, makeBox, makeRoundedBox
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
@@ -34,46 +34,9 @@ export function buildUpperAndYard() {
   const { oak, darkWood, concrete, tile, metal, matteBlack, chrome } = getMats();
   const oliveMat = new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.88 });
   const linenMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.92 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.18 });
 
   // ==========================================
-  // 1. קומה 3 (y = 7.0): מרפסת תצפית + טלסקופ
-  // ==========================================
-  const scopeGrp = new THREE.Group(); scopeGrp.position.set(4.5, 7.0, 3.8); state.scene.add(scopeGrp);
-  for (let i = 0; i < 3; i++) {
-    const ang = (i * Math.PI * 2) / 3;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, 1.38, 8), matteBlack);
-    leg.position.set(Math.cos(ang) * 0.25, 0.65, Math.sin(ang) * 0.25);
-    leg.rotation.z = Math.cos(ang) * 0.34; leg.rotation.x = -Math.sin(ang) * 0.34; scopeGrp.add(leg);
-  }
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.058, 1.15, 18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.2 }));
-  tube.position.set(0, 1.44, 0); tube.rotation.x = Math.PI / 2 - 0.28; scopeGrp.add(tube);
-  const scopeRim = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.01, 8, 18), goldMat);
-  scopeRim.position.set(0, 1.60, 0.54); scopeRim.rotation.x = -0.28; scopeGrp.add(scopeRim);
-  state.refs.telescope = scopeGrp;
-
-  const obsSofa = makeRoundedBox(2.2, 0.34, 0.84, 0.06, linenMat, 3.8, 7.26, -4.65, { col: true });
-  makeRoundedBox(2.2, 0.46, 0.18, 0.06, linenMat, 3.8, 7.58, -5.00);
-  makeRoundedBox(1.1, 0.05, 0.62, 0.04, oak, 3.8, 7.42, -3.55, { col: true });
-  for (const [lx, lz] of [[-0.45, -0.22], [0.45, -0.22], [-0.45, 0.22], [0.45, 0.22]]) makeBox(0.035, 0.40, 0.035, matteBlack, 3.8 + lx, 7.20, -3.55 + lz);
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.85 }));
-  lantern.position.set(3.8, 7.53, -3.55); state.scene.add(lantern);
-
-  registerInteractable(obsSofa, '🔭 שב במרפסת התצפית', () => {
-    sitPlayer({ seatPos: new THREE.Vector3(3.8, 8.15, -4.55), yaw: Math.PI, pitch: 0.12, toast: '🌌 נוף פנורמי מדהים מקומה 3' });
-  }, 4.5);
-
-  const bulbGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe8a3 });
-  for (let i = 0; i < 9; i++) {
-    const bx = 0.2 + i * 0.78, by = 9.75 - Math.sin((i / 8) * Math.PI) * 0.28;
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bulbGlowMat);
-    b.position.set(bx, by, -5.82); state.scene.add(b);
-  }
-  buildPottedPlant(6.1, 7.0, -4.8, 1.15);
-  buildPottedPlant(1.2, 7.0, -4.8, 1.05);
-
-  // ==========================================
-  // 2. גג (y = 10.5): ג׳קוזי ספא + פרגולה + מיטות שיזוף
+  // 1. גג (y = 10.5): ג׳קוזי ספא + פרגולה + מיטות שיזוף
   // ==========================================
   makeRoundedBox(2.96, 0.88, 2.96, 0.04, darkWood, 3.6, 10.94, -1.8, { col: true });
   makeRoundedBox(1.24, 0.34, 0.50, 0.02, oak, 1.98, 10.67, -1.8, { col: true });
@@ -114,7 +77,7 @@ export function buildUpperAndYard() {
   registerInteractable(drinkGrp, '🍹 לגום שייק טרופי', () => { playSimpleTone(420, 620, 0.16, 0.07); showToast('🍹 מנגו-פסיפלורה קר על הגג! החיים הטובים'); }, 4.2);
 
   // ==========================================
-  // 3. חצר מגודרת, בריכה, מנגל וטרמפולינה
+  // 2. חצר מגודרת, בריכה, מנגל וטרמפולינה
   // ==========================================
   const grassMat = new THREE.MeshStandardMaterial({ map: createTex('grass', 1, 1), roughness: 0.95 });
   const addGrassRect = (x1, x2, z1, z2) => {
