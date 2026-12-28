@@ -8,7 +8,7 @@ import {
 } from './base.js';
 
 // ==========================================
-// סאונד Web Audio למרתף, אגרוף, חצים ועמדת ה-DJ
+// סאונד Web Audio למרתף, דפדוף, אגרוף, חצים ועמדת ה-DJ
 // ==========================================
 
 let syAudioCtx = null;
@@ -40,6 +40,240 @@ function playSimpleTone(f1, f2, dur, vol = 0.08, type = 'triangle', delay = 0) {
     osc.connect(g); g.connect(ctx.destination);
     osc.start(now); osc.stop(now + dur + 0.03);
   } catch (_) {}
+}
+
+function playPageFlipSound() {
+  const ctx = getSyAudio();
+  if (!ctx) return;
+  try {
+    const len = Math.floor(ctx.sampleRate * 0.12);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI) * 0.18;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1600, ctx.currentTime);
+    filter.Q.value = 1.2;
+    src.connect(filter);
+    filter.connect(ctx.destination);
+    src.start();
+  } catch (_) {}
+}
+
+// ==========================================
+// ספריית המרתף: 7 ספרים מגוונים וארוכים לקריאה + ממשק קריאה
+// ==========================================
+
+const BASEMENT_BOOKS = [
+  {
+    title: 'המדריך לנימוסי דרקונים',
+    author: 'מאת פרופ׳ אלדרין חרוך-זקן',
+    color: 0x166534,
+    accent: '#166534',
+    row: 1,
+    side: 'N',
+    slot: 2,
+    pages: [
+      'פרק א׳: הפגישה הראשונה\n\nאם נכנסתם למערה ומצאתם בה הר של מטבעות זהב ונוחרת ממנו נשימה בריח גופרית — אל תתעטשו. דרקונים מפרשים עיטוש כהזמנה לדו-קרב או כהעלבה על כמות האבק במערה.\n\nקודו קידה קלה, שמרו על מרחק של שבעה צעדים, ואל תגעו בגביע שנמצא ממש מתחת לאף שלו.',
+      'פרק ב׳: נושאי שיחה בטוחים\n\nדרקונים אוהבים מאוד לדבר על שני נושאים: האוסף שלהם, וכמה שהאבירים של היום כבר לא מה שהיו פעם.\n\nמשפט פתיחה מומלץ: "וואו, זהב מהמאה השישית? הברק שלו פשוט מדהים." לעומת זאת, לעולם אל תשאלו אם הם עשו דיאטה לאחרונה.',
+      'פרק ג׳: אירוח ותה חם\n\nאם דרקון מציע לכם כוס תה, סרבו בנימוס רק אם הכוס עשויה מעץ. דרקונים נוטים להרתיח מים בנשיפה קצרה, וזה בדרך כלל משאיר טעם לוואי קל של אפר ופחם.\n\nעוגיות, לעומת זאת, תמיד יוצאות אצלם פריכות במיוחד.',
+      'פרק ד׳: איך לסיים ביקור בשלום\n\nברגע שהדרקון מתחיל לפהק ולעשן מהנחיריים, זה הסימן הברור שהביקור הסתיים. נסוגו לאט לאחור בלי להפנות את הגב, והחמיאו לו על האקוסטיקה במערה.\n\nטיפ זהב: אם הוא מתעקש ללוות אתכם ליציאה, רוצו — אבל בנימוס.',
+      'נספח: מילון קצר לדרקונית\n\n"גררר" — בוקר טוב, עדיין לא שתיתי קפה.\n"גררררר!" — דרכת לי על מטבע אהוב.\n"פפפף..." — טוב, הפעם אני מוותר לך.\n\nזכרו: נימוס בסיסי מציל יותר אבירים מכל שריון פלדה.'
+    ]
+  },
+  {
+    title: 'תעלומת המטרייה שנעלמה בגשם',
+    author: 'מאת הבלש ארתור גשום',
+    color: 0x1e3a8a,
+    accent: '#1e3a8a',
+    row: 1,
+    side: 'S',
+    slot: 4,
+    pages: [
+      'יומן חקירה, יום שלישי בערב.\n\nהגשם הכה בחלון משרדי כמו מתופף חסר סבלנות. הדלת נפתחה, וגברת ברנשטיין נכנסה עם מעיל רטוב ומבט של מי שאיבדה משהו יקר מפז.\n\n"בלש גשום," היא אמרה בקול רועד, "המטרייה המשובצת שלי נעלמה מתוך בית הקפה. ואפילו לא ירד גשם כשנכנסתי!"',
+      'זירת הפשע הייתה בית הקפה "קרואסון וחצי". חקרתי שלושה חשודים עיקריים:\n\n1. המלצר, שטען שהוא עסוק מדי בלהכין קצף בצורת ברבור.\n2. מר לוי מהשולחן הפינתי, ששתה אספרסו כפול ונראה חשוד באופן כללי.\n3. חתול רחוב אפור שנמנם ליד המעמד.',
+      'הרמז הראשון נמצא ממש מתחת למעמד המטריות: שלולית קטנה, למרות שהרצפה סביבה הייתה יבשה לגמרי.\n\nמישהו לקח מטרייה רטובה והשאיר אחרת? לא — השלולית הייתה בצבע אפור בהיר. אבקת קקאו? לא. זה היה צבע גואש של ילד.',
+      'עקבתי אחרי עקבות כחולים זעירים שהובילו עד לקצה הרחוב, אל חנות הפרחים. שם, ליד הדלת, עמדה המטרייה המשובצת של גברת ברנשטיין — ומתחתיה ישב ילד בן שש שצייר עליה כוכבים כדי "שיהיה לה שמח גם בחורף".\n\nאביו, בעל החנות, החוויר כולו כשהבין שלקח בטעות את המטרייה הלא נכונה.',
+      'סיכום התיק:\n\nהמטרייה הוחזרה לגברת ברנשטיין, שהודתה שהכוכבים הכחולים דווקא משדרגים אותה. אביו של הילד פיצה את כולנו בעוגת תפוחים.\n\nעוד תעלומה נפתרה. וכשיצאתי הביתה? גיליתי ששכחתי את המטרייה שלי במשרד.'
+    ]
+  },
+  {
+    title: 'קפטן זורג נגד פקק התנועה בגלקסיה',
+    author: 'מאת ז. אסטרונומי',
+    color: 0x581c87,
+    accent: '#6b21a8',
+    row: 2,
+    side: 'N',
+    slot: 5,
+    pages: [
+      'שנת 3084, כביש העל-חלל 6.\n\nקפטן זורג הפעיל את מנועי הפלזמה, כיוון את המצפן לכוכב נגה — ובלם בחריקה. לפניו השתרך טור של ארבעת אלפים חלליות, כולן מאותתות ימינה לכיוון מחלף שבתאי.\n\n"המחשב," נהם זורג, "מה קורה פה? פלישה חייזרית?"\n"גרוע מזה, קפטן," ענה המחשב. "עבודות בכביש. מחליפים מנורה בטבעת השלישית."',
+      'זורג סירב לחכות. הוא עבר לנתיב החירום האסטרואידי — בדיוק כמו עוד מאתיים נהגי חלליות חכמולוגים.\n\nמימינו צפר לו יצור ירוק עם ארבע ידיים על ההגה ושתי כוסות קפה בין-גלקטי.\n"תלמד לטוס!" צעק היצור דרך הרמקול החיצוני.\n"אני קפטן זורג!" השיב זורג. "הצלתי את שביל החלב שלוש פעמים!"\n"אז תציל אותנו עכשיו מהפקק הזה!"',
+      'כעבור שעה של זחילה במהירות של אסטרואיד עייף, החליט זורג להפעיל את מצב הקפיצה הממדי.\n\n"קפטן, זה מסוכן!" הזהיר המחשב. "אנחנו עלולים לדלג רק שלוש מכוניות קדימה ולהיכנס למריבה עם נהג משאית ממאדים."\n"שווה את הסיכון," אמר זורג ולחץ על הכפתור האדום.',
+      'הבזק כחול האיר את תא הטייס. כשהאור התפזר, זורג הביט בחלון בחיוך מנצח — עד שהבין שהוא עומד בחניון של סופרמרקט בירח, ליד עגלת קניות מרחפת.\n\n"טוב," נאנח זורג. "אם אנחנו כבר פה, תבדוק אם חסר לנו חלב."',
+      'מסקנת הקפטן בסוף המסע:\n\nאפשר לבנות מנועים מהירים ממהירות האור, אפשר לטלפורט בין גלקסיות, ואפשר לביית חורים שחורים — אבל ברגע שיש שיפוצים במחלף שבתאי ביום חמישי אחר הצהריים, אפילו חוקי הפיזיקה מרימים ידיים.'
+    ]
+  },
+  {
+    title: 'שירים קצרים על דברים קטנים',
+    author: 'מאת י. חרוזון',
+    color: 0x115e59,
+    accent: '#0f766e',
+    row: 2,
+    side: 'S',
+    slot: 2,
+    pages: [
+      'שיר הגרב הבודדת\n\nנכנסו למכונה הן בזוג מאושר,\nיצאה רק אחת — והשנייה? לא נשאר.\nאולי היא בדרך לארץ רחוקה,\nאו סתם מתחבאת מאחורי המגירה.\nומאז בארון מחכה הגרב בצד,\nלאהבת חייה שנעלמה לעד.',
+      'בלדה למטען הטלפון\n\nכשיש לי מאה אחוז — הוא זרוק על הרצפה,\nכשאני בשני אחוז — הוא נעלם בטיסה.\nוברגע שמצאתי וחיברתי לחשמל,\nהכבל קצר מדי ואני שוכב על הספסל.\nהחיים תלויים על חוט של מטר עשרים,\nוגיבורי הדור הם כבלים ארוכים.',
+      'חמשיר על אצבע קטנה ברגל\n\nהולך לו אדם בחשכה בשלווה,\nבטוח שהדרך פנויה וטובה.\nופתאום — פינה של שולחן מחכה,\nוהזרת פוגשת אותה במכה.\nבשנייה אחת נעלמת כל השפה,\nומומצאות מילים חדשות לתדהמה.',
+      'שיר הלל למזגן בקיץ\n\nבחוץ השמש ממיסה אפילו את הכביש,\nבפנים עשרים ושתיים — אוויר קריר ואדיש.\nאבל תמיד בחדר יש ויכוח מובטח:\nלאחד קופאות האצבעות, לשני חם כל כך.\nהשלט עובר מיד ליד בקרב בלי מנצחים,\nעד שכולם נרדמים מתחת לשמיכת פוך וצעיפים.',
+      'סיום קטן\n\nאלה לא שירים על מלכים או קרבות,\nאלא על רגעים קטנים של יומיום ושגרות.\nכי בסוף מה שהופך יום רגיל לסיפור,\nזה למצוא את הצחוק גם בדבר הכי שבור.'
+    ]
+  },
+  {
+    title: 'איך להיות בטלן מקצועי ב-10 צעדים',
+    author: 'מאת ד״ר נוח ספא',
+    color: 0xa16207,
+    accent: '#a16207',
+    row: 3,
+    side: 'N',
+    slot: 3,
+    pages: [
+      'הקדמה\n\nרבים חושבים שלהתבטל זה קל. טעות! בטלנות חובבנית מלווה ברגשות אשם. בטלנות מקצועית היא אמנות עדינה של תכנון מדויק לא לעשות כלום — ולהיראות עסוק מאוד תוך כדי.\n\nהספר הזה נכתב במשך שבע שנים, כי בכל פעם שהמחבר התיישב לכתוב, הוא החליט שיותר דחוף לנמנם.',
+      'צעדים 1 עד 3:\n\n1. הכינו רשימת משימות מרשימה — ואז הוסיפו בראשה "להכין רשימת משימות" וסמנו עליה וי.\n2. אם מישהו שואל מה אתם עושים, אמרו "אני בשלב האסטרטגיה". זה נשמע חשוב ומאפשר לשבת עם קפה.\n3. החזיקו תמיד עט ביד. אדם עם עט לא נחשד במנוחה.',
+      'צעדים 4 עד 6:\n\n4. דחיית מטלות חכמה: אל תדחו למחר את מה שאפשר לדחות ליום ראשון הבא.\n5. אמנות ה"עוד חמש דקות": כוונו ארבעה שעונים מעוררים בהפרש של דקה, כדי להרגיש שאתם מנהלים משא ומתן קשוח עם הבוקר.\n6. מצאו כרית שמבינה אתכם ברמה הרגשית.',
+      'צעדים 7 עד 9:\n\n7. כשאתם צועדים מהר בבית בלי מטרה, כולם בטוחים שאתם באמצע פרויקט קריטי.\n8. לעולם אל תרוצו לאוטובוס — תמיד יבוא עוד אחד, ובזמן הזה אפשר לחשוב על משמעות החיים.\n9. זכרו: גם אריה ישן עשרים שעות ביום, ועדיין קוראים לו מלך החיות.',
+      'צעד 10 (החשוב מכולם):\n\nהייתי אמור לכתוב כאן פרק סיכום מעורר השראה עם גרפים וטבלאות, אבל האמת? כבר מאוחר והספה קוראת לי.\n\nתשלימו את צעד 10 בעצמכם. או מחר. אין לחץ.'
+    ]
+  },
+  {
+    title: 'מסעותיי עם גמל שלא האמין במפות',
+    author: 'מאת הנוסע חובב המדבר',
+    color: 0x7c2d12,
+    accent: '#9a3412',
+    row: 4,
+    side: 'N',
+    slot: 1,
+    pages: [
+      'יום 1 במדבר:\n\nרכשתי גמל בשם שמשון כדי לחצות את הדיונות. המוכר הבטיח לי שהוא "בעל אופי עצמאי". רק אחר כך הבנתי שזה שם קוד לגמל שמתווכח על כל פנייה שמאלה.\n\nפתחתי את המפה העתיקה והצבעתי צפונה. שמשון הביט בי בבוז ופנה בנחישות מזרחה.',
+      'יום 4:\n\nניסיתי להסביר לשמשון שהנווה מדבר נמצא בדיוק לפי המצפן. הוא בתגובה התיישב על החול וסירב לזוז עד שקיבל תמר.\n\nכשהמשכנו בדרך שלו, גיליתי מעיין קטן ומוצל שלא הופיע בשום מפה. שמשון נתן בי מבט של "אמרתי לך" ולעס עלה ברוגע.',
+      'יום 9:\n\nפגשנו שיירת סוחרים ששאלה מאיפה אנחנו מגיעים. שלפתי את המפה והראיתי להם מסלול יפה וישר.\n\nשמשון התקרב מאחוריי, תפס את קצה המפה בשיניים, ואכל חצי מהמדבר הדרומי. ראש השיירה הנהן ואמר: "כן, גם אצלנו ה-GPS לא תמיד קולט כאן."',
+      'יום 14:\n\nהגענו לעיר היעד יומיים לפני הזמן המתוכנן — למרות שלא הלכנו בשום שביל רשמי. שמשון הלך ישר אל דוכן התמרים בשוק כאילו הוא בעל הבית.\n\nהשומרים בשער ביקשו תעודות. שמשון רק פיהק והם פתחו לנו את השער.',
+      'אפילוג:\n\nמאז אותו מסע הפסקתי לקנות מפות יקרות. אם אי פעם תלכו לאיבוד במדבר, אל תסמכו רק על קווים על נייר — לפעמים עדיף פשוט להקשיב לגמל עקשן שיודע איפה יש תמרים טובים.'
+    ]
+  },
+  {
+    title: 'למה התור לידך תמיד זז מהר יותר',
+    author: 'מאת ד״ר למדא מיואש',
+    color: 0x334155,
+    accent: '#334155',
+    row: 4,
+    side: 'S',
+    slot: 4,
+    pages: [
+      'פרק א׳: חוק הטבע האכזרי\n\nאתם נכנסים לסופרמרקט עם שלושה מוצרים בלבד. לפניכם שתי קופות: קופה א׳ עם אדם אחד, וקופה ב׳ עם ארבעה.\n\nאתם בוחרים בגאווה בקופה א׳ — ומיד מגלים שהאדם שלפניכם שכח לשקול את העגבניות, משלם במטבעות של עשר אגורות ויש לו שאלה על מבצע משנת 2019.',
+      'פרק ב׳: מלכודת המעבר\n\nברגע שאתם נשברים ועוברים לקופה ב׳, קורה נס מדעי: הקופאית בקופה א׳ פותרת את הבעיה תוך שנייה וחצי, וכל התור שם נעלם.\n\nבינתיים בקופה ב׳, הגליל של הנייר בקופה נגמר בדיוק כשהגיע תורכם. המתמטיקאים קוראים לזה "תורת התורים". אנשים רגילים קוראים לזה "נו באמת".',
+      'פרק ג׳: אשליית הזיכרון\n\nהאמת המדעית מפתיעה: אם יש שלוש קופות, יש סיכוי של שני שליש שהקופה שבחרתם לא תהיה הכי מהירה.\n\nועדיין, המוח שלנו שוכח מיד את הפעמים שעברנו מהר, וזוכר לפרטי פרטים את הפעם ההיא שנתקענו מאחורי עגלה עם שישים קופסאות טונה.',
+      'פרק ד׳: הפתרון הגאוני\n\nמחקרים הוכיחו ששיטת "תור אחד מרכזי שמתפצל לכל הקופות" היא הכי הוגנת ומונעת תסכול.\n\nאלא שאז מגיע הדוד שתמיד בטוח שהתור הזה הוא "סתם התקהלות" ומנסה לעקוף את כולם עם חיוך תמים ומשפט הפתיחה "אני רק שאלה".',
+      'סיכום מעשי:\n\nהדרך היחידה לנצח את התור היא להביא ספר טוב או אוזניות. ברגע שתשקעו בפרק מעניין — הקופאית מיד תקרא לכם לגשת. זה החוק השני של מרפי.'
+    ]
+  }
+];
+
+let basementReaderApi = null;
+function getBasementBookReader() {
+  if (basementReaderApi) return basementReaderApi;
+
+  const modal = document.createElement('div');
+  modal.id = 'basement-book-modal';
+  modal.className = 'hidden';
+  modal.style.cssText = [
+    'position:fixed', 'inset:0', 'z-index:65',
+    'background:rgba(10, 14, 24, 0.78)', 'backdrop-filter:blur(6px)',
+    'display:flex', 'align-items:center', 'justify-content:center',
+    'padding:16px', 'touch-action:auto'
+  ].join(';');
+
+  const card = document.createElement('div');
+  card.style.cssText = [
+    'width:min(440px, 94vw)', 'max-height:84dvh',
+    'background:#fdf8ef', 'color:#292524', 'border-radius:16px', 'overflow:hidden',
+    'box-shadow:0 24px 60px rgba(0,0,0,0.65), inset 8px 0 18px rgba(120,90,50,0.14)',
+    'border:2px solid #d6c7b2', 'display:flex', 'flex-direction:column', 'touch-action:auto'
+  ].join(';');
+
+  const header = document.createElement('div');
+  header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:14px 16px;color:#fff;touch-action:auto;';
+  const titleWrap = document.createElement('div');
+  const titleEl = document.createElement('div');
+  titleEl.style.cssText = 'font-size:17px;font-weight:800;line-height:1.25;';
+  const authorEl = document.createElement('div');
+  authorEl.style.cssText = 'font-size:12px;opacity:0.88;margin-top:2px;';
+  titleWrap.appendChild(titleEl); titleWrap.appendChild(authorEl);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.textContent = '✖';
+  closeBtn.style.cssText = 'background:rgba(0,0,0,0.28);color:#fff;border:none;border-radius:10px;width:34px;height:34px;font-size:16px;font-weight:700;cursor:pointer;touch-action:auto;';
+  header.appendChild(titleWrap); header.appendChild(closeBtn);
+
+  const bodyEl = document.createElement('div');
+  bodyEl.style.cssText = [
+    'padding:20px 22px', 'flex:1', 'overflow-y:auto', 'font-size:15.5px', 'line-height:1.75',
+    'white-space:pre-line', 'min-height:220px', 'font-family:Georgia, "Times New Roman", serif', 'touch-action:auto'
+  ].join(';');
+
+  const footer = document.createElement('div');
+  footer.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#f3eadb;border-top:1px solid #dfd3c0;touch-action:auto;';
+  const prevBtn = document.createElement('button');
+  prevBtn.textContent = '➡️ הקודם';
+  prevBtn.style.cssText = 'background:#44403c;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer;touch-action:auto;';
+  const pageNumEl = document.createElement('div');
+  pageNumEl.style.cssText = 'font-size:13px;font-weight:700;color:#57534e;';
+  const nextBtn = document.createElement('button');
+  nextBtn.textContent = 'הבא ⬅️';
+  nextBtn.style.cssText = 'background:#44403c;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer;touch-action:auto;';
+  footer.appendChild(prevBtn); footer.appendChild(pageNumEl); footer.appendChild(nextBtn);
+
+  card.appendChild(header); card.appendChild(bodyEl); card.appendChild(footer);
+  modal.appendChild(card); document.body.appendChild(modal);
+
+  let curBook = null, pageIdx = 0;
+  const renderPage = () => {
+    if (!curBook) return;
+    header.style.background = curBook.accent;
+    titleEl.textContent = '📖 ' + curBook.title;
+    authorEl.textContent = curBook.author;
+    bodyEl.textContent = curBook.pages[pageIdx];
+    bodyEl.scrollTop = 0;
+    pageNumEl.textContent = `עמוד ${pageIdx + 1} מתוך ${curBook.pages.length}`;
+    prevBtn.style.opacity = pageIdx === 0 ? '0.4' : '1';
+    prevBtn.disabled = pageIdx === 0;
+    nextBtn.textContent = pageIdx === curBook.pages.length - 1 ? 'סגור ספר ✓' : 'הבא ⬅️';
+  };
+  const close = () => { modal.classList.add('hidden'); state.inComputer = false; curBook = null; };
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  prevBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (pageIdx > 0) { pageIdx--; playPageFlipSound(); renderPage(); }
+  });
+  nextBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!curBook) return;
+    if (pageIdx < curBook.pages.length - 1) { pageIdx++; playPageFlipSound(); renderPage(); }
+    else close();
+  });
+
+  basementReaderApi = {
+    open: (book) => {
+      curBook = book; pageIdx = 0; state.inComputer = true;
+      playPageFlipSound(); renderPage(); modal.classList.remove('hidden');
+    }
+  };
+  return basementReaderApi;
 }
 
 function createDjAudioEngine() {
@@ -158,23 +392,18 @@ function createCardboardBoxTex(label) {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 192;
   const ctx = cv.getContext('2d');
-  // קרטון גלי חום בהיר
   ctx.fillStyle = '#b98b5a'; ctx.fillRect(0, 0, 256, 192);
   for (let i = 0; i < 450; i++) {
     ctx.fillStyle = i % 2 ? 'rgba(90,55,20,0.08)' : 'rgba(255,235,200,0.08)';
     ctx.fillRect(Math.random() * 256, Math.random() * 192, 6, 2);
   }
-  // מסגרת קצוות קרטון
   ctx.strokeStyle = '#8c6239'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 186);
-  // פס מסקינגטייפ במרכז העליון
   ctx.fillStyle = '#d7ba8c'; ctx.fillRect(0, 18, 256, 22);
-  // מדבקת תווית לבנה עם טקסט ברור
   ctx.fillStyle = '#f8f5ef'; ctx.fillRect(36, 68, 184, 72);
   ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.strokeRect(36, 68, 184, 72);
   ctx.fillStyle = '#1e293b'; ctx.font = 'bold 24px sans-serif';
   ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(label, 128, 104);
-  // אייקון "למעלה" קטן בפינה
   ctx.fillStyle = '#451a03'; ctx.font = 'bold 18px sans-serif';
   ctx.direction = 'ltr'; ctx.fillText('▲▲', 226, 168);
   const tex = new THREE.CanvasTexture(cv);
@@ -188,15 +417,12 @@ function createWasherPanelTex(isDryer = false) {
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#eef2f6'; ctx.fillRect(0, 0, 256, 64);
   ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 58, 256, 6);
-  // מגירת סבון משמאל (במכונת כביסה) או תא מים (במייבש)
   ctx.fillStyle = '#e2e8f0'; ctx.fillRect(10, 8, 66, 44);
   ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.strokeRect(10, 8, 66, 44);
   ctx.fillStyle = '#94a3b8'; ctx.fillRect(26, 26, 34, 6);
-  // חוגת תוכניות במרכז
   ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(128, 30, 18, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#ffffff'; ctx.fillRect(126, 15, 4, 12);
-  // צג דיגיטלי מימין
   ctx.fillStyle = '#090d16'; ctx.fillRect(164, 12, 78, 36);
   ctx.fillStyle = isDryer ? '#fb923c' : '#38bdf8';
   ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -345,16 +571,14 @@ export function buildSpecialAndYard() {
     showToast(state.powerOn ? '⚡ החשמל חזר בכל הבית!' : '🔌 הפקק קפץ! הבית והמעלית כבו.');
   });
 
-  // ===== פינת כביסה משודרגת (מכונה + מייבש + משטח קיפול + חומרי ניקוי + סל קלוע) =====
+  // ===== פינת כביסה משודרגת =====
   const washGrp = new THREE.Group();
   washGrp.position.set(0.75, -3.5, -5.42);
   state.scene.add(washGrp);
   const wmBody = makeRoundedBox(0.70, 0.88, 0.64, 0.02, ceramic, 0, 0.44, 0, { parent: washGrp });
   addCollider(0.75, -3.06, -5.42, 0.70, 0.88, 0.64);
-  // פאנל הפעלה מודפס בחלק העליון
   const wmPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.16), new THREE.MeshBasicMaterial({ map: createWasherPanelTex(false) }));
   wmPanel.position.set(0, 0.77, 0.324); washGrp.add(wmPanel);
-  // דלת עגולה שקועה עם אטם גומי כהה וכרום
   const wmGasket = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.024, 10, 22), matteBlack);
   wmGasket.position.set(0, 0.38, 0.318); washGrp.add(wmGasket);
   const wmRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.024, 10, 22), chrome);
@@ -370,7 +594,6 @@ export function buildSpecialAndYard() {
   const wmLed = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), new THREE.MeshBasicMaterial({ color: 0x475569 }));
   wmLed.position.set(0.27, 0.77, 0.328); washGrp.add(wmLed);
 
-  // מייבש כביסה תואם ופעיל ליד המכונה
   const dryGrp = new THREE.Group();
   dryGrp.position.set(1.52, -3.5, -5.42);
   state.scene.add(dryGrp);
@@ -391,13 +614,11 @@ export function buildSpecialAndYard() {
   const drLed = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), new THREE.MeshBasicMaterial({ color: 0x475569 }));
   drLed.position.set(0.27, 0.77, 0.328); dryGrp.add(drLed);
 
-  // משטח עץ אלון לקיפול כביסה מעל המכונות + ערימת מגבות נקיות
   makeRoundedBox(1.56, 0.045, 0.68, 0.015, oak, 1.135, -2.595, -5.42);
   [linenMat, oliveMat, ceramic].forEach((mat, i) => {
     makeRoundedBox(0.36, 0.065, 0.28, 0.02, mat, 1.56, -2.54 + i * 0.068, -5.42);
   });
 
-  // מדף עליון עם ג׳ל כביסה ומרכך מסומנים בבירור
   makeBox(1.54, 0.04, 0.28, oak, 1.135, -1.86, -5.72);
   for (const bx of [0.55, 1.72]) makeBox(0.03, 0.18, 0.22, matteBlack, bx, -1.96, -5.74, false, false);
 
@@ -415,7 +636,6 @@ export function buildSpecialAndYard() {
   softener.position.set(1.02, -1.73, -5.70); state.scene.add(softener);
   makeBox(0.045, 0.04, 0.045, ceramic, 1.02, -1.60, -5.70, false, false);
 
-  // סל כביסה קלוע מלא בגדים צבעוניים ליד המייבש
   const wickerMat = new THREE.MeshStandardMaterial({ map: createWickerTex(), roughness: 0.88, side: THREE.DoubleSide });
   makeLathe([[0, 0], [0.18, 0], [0.24, 0.48], [0.22, 0.48], [0.17, 0.02], [0, 0.02]], wickerMat, 2.28, -3.5, -5.42, { segments: 16 });
   [[0, 0.04, 0x3b82f6], [-0.08, -0.05, 0xef4444], [0.09, -0.04, 0xfef08a]].forEach(([ox, oz, col]) => {
@@ -453,34 +673,26 @@ export function buildSpecialAndYard() {
     }
   });
 
-  // ===== אזור שולחן העבודה והכספת (שדרוג ויזואלי מלא!) =====
+  // ===== אזור שולחן העבודה והכספת =====
   const wbX = 4.55, wbZ = -5.42;
-  // משטח עבודה עבה מאלון + שלד פלדה + מדף תחתון
   makeRoundedBox(2.18, 0.07, 0.84, 0.015, oak, wbX, -2.62, wbZ, { col: true });
   makeBox(2.06, 0.035, 0.72, darkWood, wbX, -3.26, wbZ);
   for (const [lx, lz] of [[-1.0, -0.35], [1.0, -0.35], [-1.0, 0.35], [1.0, 0.35]]) {
     makeBox(0.065, 0.86, 0.065, matteBlack, wbX + lx, -3.07, wbZ + lz);
   }
-  // לוח כלים מחורר (Pegboard) + כלים תלויים (מפתח שוודי, מברג, מסור)
   const pegMesh = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.84, 0.035), new THREE.MeshStandardMaterial({ map: createPegboardTex(), roughness: 0.7 }));
   pegMesh.position.set(wbX, -1.96, -5.85); state.scene.add(pegMesh);
-  // גוף תאורת עבודה מתכתי + פס אור חם מעל הסדנה
   makeBox(1.55, 0.06, 0.14, matteBlack, wbX, -1.46, -5.68);
   makeBox(1.44, 0.018, 0.08, new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), wbX, -1.495, -5.68, false, false);
 
-  // כלים תלויים על ה-Pegboard בצד שמאל של הכספת
-  // 1) מפתח שוודי
   makeBox(0.03, 0.24, 0.015, chrome, 3.82, -1.95, -5.82, false, false);
   const wrHead = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.012, 6, 12, Math.PI * 1.4), chrome);
   wrHead.position.set(3.82, -1.81, -5.82); state.scene.add(wrHead);
-  // 2) מברג עם ידית אדומה
   makeBox(0.025, 0.09, 0.025, new THREE.MeshStandardMaterial({ color: 0xdc2626 }), 4.02, -1.86, -5.82, false, false);
   makeBox(0.008, 0.15, 0.008, chrome, 4.02, -1.98, -5.82, false, false);
-  // 3) מסור ידני
   makeBox(0.04, 0.11, 0.022, new THREE.MeshStandardMaterial({ color: 0xd97706 }), 5.28, -1.85, -5.82, false, false);
   makeBox(0.075, 0.34, 0.006, chrome, 5.28, -2.06, -5.82, false, false);
 
-  // פטיש פיזי להרמה על שולחן העבודה
   const hammerGrp = new THREE.Group();
   const hHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.28, 8), oak);
   hHandle.rotation.z = Math.PI / 2; hHandle.position.set(0, 0.022, 0); hammerGrp.add(hHandle);
@@ -494,7 +706,6 @@ export function buildSpecialAndYard() {
     onUse: () => { playSimpleTone(220, 90, 0.1, 0.1, 'square'); showToast('🔨 בום! כל בעיה נראית כמו מסמר כשיש פטיש ביד'); }
   });
 
-  // כספת פלדה כבדה ומפורטת (צירים, גלגל כספת, לוחית זהב וריפוד קטיפה אדום בפנים!)
   const safeX = 4.66, safeZ = -5.42;
   const safeGrp = new THREE.Group();
   safeGrp.position.set(safeX, -2.585, safeZ);
@@ -507,7 +718,6 @@ export function buildSpecialAndYard() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), mat);
     m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; safeGrp.add(m);
   };
-  // רגלי גומי קטנות מתחת לכספת
   for (const [fx, fz] of [[-0.25, -0.18], [0.25, -0.18], [-0.25, 0.18], [0.25, 0.18]]) {
     addSafePart(0.07, 0.025, 0.07, fx, 0.012, fz, matteBlack);
   }
@@ -517,25 +727,20 @@ export function buildSpecialAndYard() {
   addSafePart(sW, st, sD, 0, baseOff + sH - st / 2, 0);
   addSafePart(st, sH, sD, -sW / 2 + st / 2, baseOff + sH / 2, 0);
   addSafePart(st, sH, sD, sW / 2 - st / 2, baseOff + sH / 2, 0);
-  // ריפוד קטיפה אדום מלכותי בתחתית הפנימית של הכספת
   addSafePart(sW - st * 2, 0.018, sD - st * 2, 0, baseOff + st + 0.008, -0.01, velvetRed);
 
-  // 2 צירים מתכתיים כבדים בצד שמאל של הכספת
   for (const hy of [0.16, 0.40]) {
     const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.08, 10), chrome);
     hinge.position.set(-sW / 2 - 0.005, hy, sD / 2 - 0.01); safeGrp.add(hinge);
   }
 
-  // דלת הכספת עם גלגל פתיחה (4 זרועות) ולוחית מנעול מוזהבת
   const safeDoorPivot = new THREE.Group();
   safeDoorPivot.position.set(-sW / 2 + 0.02, baseOff + sH / 2, sD / 2);
   safeGrp.add(safeDoorPivot);
   const safeDoor = makeRoundedBox(sW - 0.04, sH - 0.04, 0.045, 0.015, safeSteel, (sW - 0.04) / 2, 0, 0, { parent: safeDoorPivot });
-  // מסגרת שקועה קדמית על הדלת
   const doorBezel = new THREE.Mesh(new THREE.BoxGeometry(sW - 0.14, sH - 0.14, 0.012), safeTrim);
   doorBezel.position.set((sW - 0.04) / 2, 0, 0.024); safeDoorPivot.add(doorBezel);
 
-  // גלגל פתיחה (Vault Wheel) שמסתובב בפתיחה!
   const wheelGrp = new THREE.Group();
   wheelGrp.position.set(sW * 0.34, 0, 0.045);
   safeDoorPivot.add(wheelGrp);
@@ -547,13 +752,11 @@ export function buildSpecialAndYard() {
     sp.rotation.z = (i * Math.PI) / 4; wheelGrp.add(sp);
   }
 
-  // לוחית מנעול מוזהבת (רמז ויזואלי ברור למפתח הזהב!)
   const lockPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 16), goldMat);
   lockPlate.rotation.x = Math.PI / 2; lockPlate.position.set(sW * 0.72, 0, 0.032); safeDoorPivot.add(lockPlate);
   const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.032, 0.024), matteBlack);
   keyhole.position.set(sW * 0.72, -0.004, 0.034); safeDoorPivot.add(keyhole);
 
-  // כתר המלך שיושב על כרית הקטיפה האדומה בתוך הכספת
   const crownGrp = new THREE.Group();
   const cBand = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.06, 16, 1, true), goldMat);
   cBand.position.y = 0.03; crownGrp.add(cBand);
@@ -611,14 +814,13 @@ export function buildSpecialAndYard() {
     safeDoorPivot.rotation.y = safeAng;
   });
 
-  // ===== מדף מחסן ברור ליד המדרגות (ארגזי קרטון מתויגים + ארגז כלים + פחי צבע) =====
+  // ===== מדף מחסן ברור ליד המדרגות =====
   const rackX = -6.42, rackZ = 4.15;
   addCollider(rackX, -2.5, rackZ, 0.64, 2.0, 1.85);
   for (const [rx, rz] of [[-0.27, -0.86], [0.27, -0.86], [-0.27, 0.86], [0.27, 0.86]]) {
     makeBox(0.045, 2.02, 0.045, metal, rackX + rx, -2.49, rackZ + rz);
   }
-  const rackYs = [-3.30, -2.62, -1.94, -1.50];
-  rackYs.forEach(sy => makeBox(0.58, 0.035, 1.78, oak, rackX, sy, rackZ));
+  [-3.30, -2.62, -1.94, -1.50].forEach(sy => makeBox(0.58, 0.035, 1.78, oak, rackX, sy, rackZ));
 
   const addLabeledBox = (label, w, h, d, yBase, zPos, rotY = 0) => {
     const m = new THREE.Mesh(
@@ -626,19 +828,14 @@ export function buildSpecialAndYard() {
       new THREE.MeshStandardMaterial({ map: createCardboardBoxTex(label), roughness: 0.88 })
     );
     m.position.set(rackX + 0.02, yBase + h / 2 + 0.018, zPos);
-    m.rotation.y = rotY;
-    m.castShadow = true; m.receiveShadow = true;
-    state.scene.add(m);
+    m.rotation.y = rotY; m.castShadow = true; m.receiveShadow = true; state.scene.add(m);
   };
-  // מדף תחתון: 2 ארגזי קרטון גדולים וברורים
   addLabeledBox('ציוד טיולים', 0.44, 0.36, 0.56, -3.30, rackZ - 0.44, 0.04);
   addLabeledBox('קישוטי חג', 0.44, 0.34, 0.54, -3.30, rackZ + 0.36, -0.05);
-  // מדף אמצעי: ארגז ספרים + ארגז כלים אדום עם ידית
   addLabeledBox('ספרים ישנים', 0.42, 0.32, 0.50, -2.62, rackZ - 0.42, -0.03);
   const tbRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.4 });
   makeRoundedBox(0.28, 0.22, 0.48, 0.02, tbRed, rackX + 0.04, -2.49, rackZ + 0.34);
   makeBox(0.03, 0.06, 0.16, matteBlack, rackX + 0.04, -2.36, rackZ + 0.34, false, false);
-  // מדף עליון: ארגז שביר + 2 פחי צבע מתכתיים
   addLabeledBox('שביר!', 0.38, 0.28, 0.44, -1.94, rackZ + 0.38, 0.06);
   [[rackZ - 0.28, 0x38bdf8], [rackZ - 0.58, 0xfef08a]].forEach(([pz, col]) => {
     const can = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 14), chrome);
@@ -647,11 +844,10 @@ export function buildSpecialAndYard() {
     band.position.set(rackX + 0.03, -1.79, pz); state.scene.add(band);
   });
 
-  // ===== שק אגרוף תלוי (בלי מונה חבטות!) =====
+  // ===== שק אגרוף תלוי =====
   const bagPivot = new THREE.Group();
   bagPivot.position.set(-0.6, -0.24, 4.15);
   state.scene.add(bagPivot);
-  // תושבת מתכת בתקרה + שרשרת + 4 רצועות עור לשק
   const ceilMount = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.04, 12), matteBlack);
   ceilMount.position.y = -0.02; bagPivot.add(ceilMount);
   const bagChain = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.78, 8), chrome);
@@ -771,7 +967,7 @@ export function buildSpecialAndYard() {
   }, 6.0);
 
   // ==========================================
-  // 2. כוננית הספרים הסודית המשודרגת + חדר הדיסקו הסודי
+  // 2. כוננית הספרים הסודית (7 ספרים קריאים ארוכים + הספר האדום המוסווה!)
   // ==========================================
   const neonWall = new THREE.MeshStandardMaterial({ color: 0x16123a, roughness: 0.68 });
   makeBox(4.2, 0.24, 5.2, neonWall, 9.1, -3.62, 0, true);
@@ -780,7 +976,6 @@ export function buildSpecialAndYard() {
   makeBox(4.2, 3.5, 0.24, neonWall, 9.1, -1.75, 2.6, true);
   makeBox(0.24, 3.5, 5.2, neonWall, 11.2, -1.75, 0, true);
 
-  // כוננית עץ קלאסית חלולה ומפורטת באמת (מחליפה את הקופסה האטומה!)
   const bookPivot = new THREE.Group();
   bookPivot.position.set(6.85, -3.5, -1.0);
   state.scene.add(bookPivot);
@@ -791,49 +986,81 @@ export function buildSpecialAndYard() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), mat);
     m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; bookPivot.add(m);
   };
-  // גב אטום מאחור (סוגר הרמטית את הפתח לחדר הסודי), דפנות צד, צוקל וכותרת עליונה
-  addBc(0.05, 2.48, 2.02, 0.14, 1.24, 1.0);          // גב
-  addBc(0.40, 0.12, 2.02, -0.04, 0.06, 1.0, bcTrim); // צוקל תחתון
-  addBc(0.46, 0.10, 2.10, -0.06, 2.44, 1.0, bcTrim); // כותרת עליונה (Crown)
-  addBc(0.40, 2.46, 0.07, -0.04, 1.23, 0.035);       // דופן צפונית
-  addBc(0.40, 2.46, 0.07, -0.04, 1.23, 1.965);       // דופן דרומית
-  addBc(0.36, 2.26, 0.04, -0.02, 1.24, 1.0, bcTrim); // מחיצה אמצעית אנכית
+  addBc(0.05, 2.48, 2.02, 0.14, 1.24, 1.0);
+  addBc(0.40, 0.12, 2.02, -0.04, 0.06, 1.0, bcTrim);
+  addBc(0.46, 0.10, 2.10, -0.06, 2.44, 1.0, bcTrim);
+  addBc(0.40, 2.46, 0.07, -0.04, 1.23, 0.035);
+  addBc(0.40, 2.46, 0.07, -0.04, 1.23, 1.965);
+  addBc(0.36, 2.26, 0.04, -0.02, 1.24, 1.0, bcTrim);
 
-  // 5 מדפים אמיתיים עמוקים מלאים בספרים מגוונים ופרטים
-  const bcShelfYs = [0.54, 0.98, 1.42, 1.86];
-  bcShelfYs.forEach(sy => addBc(0.38, 0.035, 1.90, -0.03, sy, 1.0));
+  [0.54, 0.98, 1.42, 1.86].forEach(sy => addBc(0.38, 0.035, 1.90, -0.03, sy, 1.0));
 
   const bookColors = [0x1e3a5f, 0x3b4d3b, 0x7c2d12, 0x4c1d95, 0x92400e, 0x334155, 0x155e75, 0x5c4033];
   const shelfStarts = [0.12, 0.56, 1.00, 1.44, 1.88];
   const pageMat = new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.9 });
+  const reader = getBasementBookReader();
+
+  // פונקציה שבונה ספר "מיוחד" (זהה ויזואלית לכל הספרים הקריאים וגם לספר האדום הסודי!)
+  const makeFeatureBook = (colorHex, by, zCenter) => {
+    const piv = new THREE.Group();
+    piv.position.set(-0.07, by, zCenter);
+    bookPivot.add(piv);
+    const cover = makeRoundedBox(
+      0.28, 0.30, 0.064, 0.008,
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.48 }),
+      0, 0.15, 0, { parent: piv }
+    );
+    const pagesBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.048), pageMat);
+    pagesBlock.position.set(0.008, 0.15, 0);
+    piv.add(pagesBlock);
+    for (const gy of [0.07, 0.23]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.015, 0.067), goldMat);
+      band.position.set(-0.14, gy, 0);
+      piv.add(band);
+    }
+    return { piv, cover };
+  };
+
+  let redBookPivot = null;
+  let redBookCover = null;
 
   shelfStarts.forEach((by, rIdx) => {
-    // חצי צפוני (z: 0.10..0.94) וחצי דרומי (z: 1.06..1.90)
-    for (const [zMin, zMax] of [[0.11, 0.94], [1.06, 1.89]]) {
+    for (const [side, zMin, zMax] of [['N', 0.11, 0.94], ['S', 1.06, 1.89]]) {
       let curZ = zMin;
       let idx = 0;
       while (curZ < zMax - 0.08) {
-        const bw = 0.045 + ((idx * 7 + rIdx * 3) % 4) * 0.012;
-        if (curZ + bw > zMax) break;
+        const isSecretSlot = (rIdx === 3 && side === 'S' && idx === 5);
+        const readable = BASEMENT_BOOKS.find(b => b.row === rIdx && b.side === side && b.slot === idx);
 
-        // משאירים מיקום ייעודי לספר האדום בשורה 3 (by = 1.44), בצד הדרומי
-        if (rIdx === 3 && zMin > 1.0 && idx === 5) {
-          curZ += 0.085;
+        if (isSecretSlot || readable) {
+          const bw = 0.068;
+          if (curZ + bw > zMax) break;
+          const zCenter = curZ + bw / 2;
+          if (isSecretSlot) {
+            const fb = makeFeatureBook(0x991b1b, by, zCenter);
+            redBookPivot = fb.piv;
+            redBookCover = fb.cover;
+          } else {
+            const fb = makeFeatureBook(readable.color, by, zCenter);
+            registerInteractable(fb.cover, `📖 קרא: ${readable.title}`, () => reader.open(readable), 4.2);
+          }
+          curZ += bw + 0.008;
           idx++;
           continue;
         }
-        // מדי פעם מרווח טבעי קטן בין קבוצות ספרים
-        if ((idx + rIdx) % 6 === 4) { curZ += 0.07; idx++; continue; }
 
-        const bh = 0.24 + ((idx * 5 + rIdx * 2) % 5) * 0.028;
-        const bd = 0.24 + (idx % 3) * 0.025;
+        const bw = 0.044 + ((idx * 7 + rIdx * 3) % 4) * 0.011;
+        if (curZ + bw > zMax) break;
+        if ((idx + rIdx) % 7 === 5) { curZ += 0.055; idx++; continue; }
+
+        const bh = 0.24 + ((idx * 5 + rIdx * 2) % 5) * 0.026;
+        const bd = 0.24 + (idx % 3) * 0.022;
         const bCol = bookColors[(idx * 3 + rIdx * 2) % bookColors.length];
         const bk = new THREE.Mesh(new THREE.BoxGeometry(bd, bh, bw), new THREE.MeshStandardMaterial({ color: bCol, roughness: 0.72 }));
         bk.position.set(-0.03 + (0.28 - bd) / 2, by + bh / 2, curZ + bw / 2);
         bk.castShadow = true;
         bookPivot.add(bk);
 
-        // דפים בהירים קלים למעלה כדי שיראה כמו ספר אמיתי
         const topP = new THREE.Mesh(new THREE.BoxGeometry(bd - 0.02, 0.008, bw - 0.01), pageMat);
         topP.position.set(bk.position.x, by + bh + 0.002, bk.position.z);
         bookPivot.add(topP);
@@ -844,30 +1071,28 @@ export function buildSpecialAndYard() {
     }
   });
 
-  // קישוט קטן (אגרטל קרמי) על המדף העליון של הכוננית
-  makeLathe([[0, 0], [0.045, 0], [0.075, 0.07], [0.045, 0.20], [0.052, 0.24]], ceramic, -0.02, 1.88, 0.52, { parent: bookPivot, segments: 12 });
+  // אגרטל דקורטיבי בראש הכוננית
+  makeLathe([[0, 0], [0.045, 0], [0.075, 0.07], [0.045, 0.20], [0.052, 0.24]], ceramic, -0.02, 2.49, 0.48, { parent: bookPivot, segments: 12 });
 
-  // הספר האדום הסודי — משולב בטבעיות בין הספרים, בולט מעט עם פסי זהב על השדרה!
-  const redBookPivot = new THREE.Group();
-  redBookPivot.position.set(-0.08, 1.44, 1.46);
-  bookPivot.add(redBookPivot);
-  const redBook = makeRoundedBox(0.28, 0.30, 0.065, 0.008, new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 }), 0, 0.15, 0, { parent: redBookPivot });
-  for (const gy of [0.07, 0.23]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.016, 0.068), goldMat);
-    band.position.set(-0.14, gy, 0); redBookPivot.add(band);
-  }
-
+  // אינטראקציית הספר האדום ("כרוניקות הארגמן") — מוסווה לגמרי כמו ספר רגיל!
   const secretCol = addCollider(6.85, -2.25, 0, 0.45, 2.5, 2.0);
   let secretOpen = false, secretAng = 0, redBookTilt = 0;
-  registerInteractable(redBook, () => (secretOpen ? '📕 סגור כוננית סודית' : '📕 משוך ספר אדום'), () => {
-    secretOpen = !secretOpen;
-    secretCol.active = !secretOpen;
-    playSimpleTone(secretOpen ? 220 : 380, secretOpen ? 440 : 180, 0.35, 0.08, 'triangle');
-    showToast(secretOpen ? '✨ קליק! הכוננית זזה וחושפת את חדר הדיסקו הסודי!' : '📕 הכוננית נסגרה');
-  });
+  if (redBookCover) {
+    registerInteractable(
+      redBookCover,
+      () => (secretOpen ? '📕 סגור כוננית סודית' : '📖 קרא: כרוניקות הארגמן'),
+      () => {
+        secretOpen = !secretOpen;
+        secretCol.active = !secretOpen;
+        playSimpleTone(secretOpen ? 220 : 380, secretOpen ? 440 : 180, 0.35, 0.08, 'triangle');
+        showToast(secretOpen ? '✨ הספר הזה תקוע — רגע, כל הכוננית זזה!' : '📕 הכוננית נסגרה');
+      },
+      4.2
+    );
+  }
   addUpdater((dt) => {
     redBookTilt += ((secretOpen ? 0.32 : 0) - redBookTilt) * Math.min(1, dt * 10);
-    redBookPivot.rotation.z = redBookTilt;
+    if (redBookPivot) redBookPivot.rotation.z = redBookTilt;
     secretAng += ((secretOpen ? -Math.PI * 0.48 : 0) - secretAng) * Math.min(1, dt * 4.8);
     bookPivot.rotation.y = secretAng;
   });
