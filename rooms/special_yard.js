@@ -143,14 +143,30 @@ export function buildSpecialAndYard() {
   }
 
   // ===== 4. חצר מגודרת, עצים, בריכה, מנגל וטרמפולינה =====
-  const grass = new THREE.Mesh(
-    new THREE.PlaneGeometry(34, 34),
-    new THREE.MeshStandardMaterial({ map: createTex('grass', 10, 10), roughness: 0.95 })
-  );
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.02;
-  grass.receiveShadow = true;
-  state.scene.add(grass);
+  // דשא מפוצל ל-4 מלבנים סביב מעטפת הבית (x: -7..7, z: -6..6) כדי לא לחתוך את הירידה למרתף
+  const grassMat = new THREE.MeshStandardMaterial({ map: createTex('grass', 1, 1), roughness: 0.95 });
+  const addGrassRect = (x1, x2, z1, z2) => {
+    const w = x2 - x1, d = z2 - z1;
+    const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+    const geo = new THREE.PlaneGeometry(w, d);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = cx + pos.getX(i);
+      const wz = cz - pos.getY(i);
+      uv.setXY(i, wx / 3.4, wz / 3.4);
+    }
+    uv.needsUpdate = true;
+    const mesh = new THREE.Mesh(geo, grassMat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(cx, -0.02, cz);
+    mesh.receiveShadow = true;
+    state.scene.add(mesh);
+  };
+  addGrassRect(-17, 17, 6.0, 17);
+  addGrassRect(-17, 17, -17, -6.0);
+  addGrassRect(-17, -7.0, -6.0, 6.0);
+  addGrassRect(7.0, 17, -6.0, 6.0);
 
   const fenceSides = [
     [0, 16, 32, 0.35], [0, -16, 32, 0.35],
