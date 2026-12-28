@@ -7,7 +7,7 @@ import { FLOORS, toggleRoomLight } from './house.js';
 const FLOOR_NAMES = ['B', '1', '2', '3', 'R'];
 
 // ==========================================
-// 1. מעלית זכוכית פנורמית (מתוקנת לחלוטין!)
+// 1. מעלית זכוכית פנורמית
 // ==========================================
 function initElevator() {
   const cx = -5.6, cz = -4.6;
@@ -19,13 +19,11 @@ function initElevator() {
   const floorMat = new THREE.MeshStandardMaterial({ map: createTex('marble', 1, 1), roughness: 0.3 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.28 });
 
-  // רצפה ותקרת התא
   const cFloor = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.14, 1.94), floorMat);
   cFloor.position.y = -0.07; cab.add(cFloor);
   const cCeil = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.14, 1.94), frameMat);
   cCeil.position.y = 2.65; cab.add(cCeil);
 
-  // קירות זכוכית (אחורי ושני צדדים)
   const backW = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.6, 0.06), glassMat);
   backW.position.set(0, 1.3, -0.94); cab.add(backW);
   for (const s of [-0.94, 0.94]) {
@@ -33,14 +31,12 @@ function initElevator() {
     sw.position.set(s, 1.3, 0); cab.add(sw);
   }
 
-  // דלתות הזזה כפולות בחזית (+Z)
   const doorMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.25, transparent: true, opacity: 0.75 });
   const dLeft = new THREE.Mesh(new THREE.BoxGeometry(0.94, 2.45, 0.06), doorMat);
   dLeft.position.set(-0.47, 1.25, 0.94); cab.add(dLeft);
   const dRight = new THREE.Mesh(new THREE.BoxGeometry(0.94, 2.45, 0.06), doorMat);
   dRight.position.set(0.47, 1.25, 0.94); cab.add(dRight);
 
-  // צג דיגיטלי חי בתוך המעלית
   const dispCv = document.createElement('canvas');
   dispCv.width = 128; dispCv.height = 64;
   const dctx = dispCv.getContext('2d');
@@ -59,14 +55,9 @@ function initElevator() {
   };
   drawDisp('1');
 
-  // רצפה פיזיקלית נעה לתא המעלית
   const cabFloorCol = addCollider(cx, -0.07, cz, 1.96, 0.16, 1.96, 'elev_floor');
 
-  let curFloorIdx = 1;
-  let targetY = FLOORS[1];
-  let curY = FLOORS[1];
-  let doorOpen = 1; // 1 = פתוח, 0 = סגור
-  let moving = false;
+  let curFloorIdx = 1, targetY = FLOORS[1], curY = FLOORS[1], doorOpen = 1, moving = false;
 
   const goToFloor = (idx) => {
     if (!state.powerOn) { showToast('🔌 אין חשמל! הרם את הפקק במרתף'); return; }
@@ -76,10 +67,8 @@ function initElevator() {
     showToast(`🛗 המעלית בדרך לקומה ${FLOOR_NAMES[idx]}`);
   };
 
-  // פאנל כפתורים פיזי מואר בתוך התא (קיר ימני)
   const panelBg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.36), frameMat);
-  panelBg.position.set(0.89, 1.32, 0.52);
-  cab.add(panelBg);
+  panelBg.position.set(0.89, 1.32, 0.52); cab.add(panelBg);
 
   FLOOR_NAMES.forEach((name, idx) => {
     const bCv = document.createElement('canvas');
@@ -99,7 +88,6 @@ function initElevator() {
     registerInteractable(btn, `🛗 סע לקומה ${name}`, () => goToFloor(idx), 4.0);
   });
 
-  // כפתור הזמנה פיזי על הקיר מחוץ למעלית בכל קומה
   FLOORS.forEach((fy, idx) => {
     const callBtn = new THREE.Mesh(
       new THREE.BoxGeometry(0.18, 0.24, 0.08),
@@ -113,16 +101,13 @@ function initElevator() {
   addUpdater((dt) => {
     const prevY = curY;
     if (moving) {
-      // סגור דלתות לפני תנועה
       if (doorOpen > 0.02) {
         doorOpen = Math.max(0, doorOpen - dt * 2.5);
       } else {
         const diff = targetY - curY;
         const speed = 2.8;
         if (Math.abs(diff) <= speed * dt) {
-          curY = targetY;
-          moving = false;
-          drawDisp(FLOOR_NAMES[curFloorIdx]);
+          curY = targetY; moving = false; drawDisp(FLOOR_NAMES[curFloorIdx]);
         } else {
           curY += Math.sign(diff) * speed * dt;
           drawDisp((diff > 0 ? '▲' : '▼') + FLOOR_NAMES[curFloorIdx]);
@@ -138,23 +123,19 @@ function initElevator() {
     cabFloorCol.minY = curY - 0.16;
     cabFloorCol.maxY = curY;
 
-    // הסע את השחקן בצורה חלקה יחד עם המעלית
     const p = state.player.pos;
     const inside = p.x > cx - 1.0 && p.x < cx + 1.0 && p.z > cz - 1.0 && p.z < cz + 1.0;
-    if (inside && Math.abs(p.y - prevY) < 0.6) {
-      p.y += (curY - prevY);
-    }
+    if (inside && Math.abs(p.y - prevY) < 0.6) p.y += (curY - prevY);
   });
 }
 
 // ==========================================
-// 2. מגרש כדורסל משודרג בתוך החצר המגודרת
+// 2. מגרש כדורסל בתוך החצר המגודרת
 // ==========================================
 function initBasketball() {
   const hoopX = 11.2, hoopZ = 13.6;
   const rimY = 3.05, rimZ = hoopZ - 0.62, rimR = 0.28;
 
-  // משטח מגרש + קשת שלוש
   const court = new THREE.Mesh(
     new THREE.BoxGeometry(7.6, 0.05, 8.2),
     new THREE.MeshStandardMaterial({ map: createTex('court', 2, 2), roughness: 0.8 })
@@ -171,45 +152,36 @@ function initBasketball() {
   arcLine.position.set(hoopX, 0.045, rimZ);
   state.scene.add(arcLine);
 
-  // עמוד, לוח שקוף, טבעת ורשת
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.6, 12), poleMat);
-  pole.position.set(hoopX, 1.8, hoopZ + 0.15);
-  state.scene.add(pole);
+  pole.position.set(hoopX, 1.8, hoopZ + 0.15); state.scene.add(pole);
   addCollider(hoopX, 1.8, hoopZ + 0.15, 0.25, 3.6, 0.25);
 
   const board = new THREE.Mesh(
     new THREE.BoxGeometry(1.8, 1.1, 0.06),
     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 })
   );
-  board.position.set(hoopX, rimY + 0.35, hoopZ - 0.25);
-  state.scene.add(board);
+  board.position.set(hoopX, rimY + 0.35, hoopZ - 0.25); state.scene.add(board);
   addCollider(hoopX, rimY + 0.35, hoopZ - 0.25, 1.8, 1.1, 0.12);
 
   const rim = new THREE.Mesh(
     new THREE.TorusGeometry(rimR, 0.026, 10, 24),
     new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6 })
   );
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(hoopX, rimY, rimZ);
-  state.scene.add(rim);
+  rim.rotation.x = Math.PI / 2; rim.position.set(hoopX, rimY, rimZ); state.scene.add(rim);
 
   const net = new THREE.Mesh(
     new THREE.CylinderGeometry(rimR, rimR * 0.6, 0.45, 12, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true })
   );
-  net.position.set(hoopX, rimY - 0.24, rimZ);
-  state.scene.add(net);
+  net.position.set(hoopX, rimY - 0.24, rimZ); state.scene.add(net);
 
-  // לוח תוצאות LED
   const sbCv = document.createElement('canvas');
   sbCv.width = 256; sbCv.height = 128;
   const sctx = sbCv.getContext('2d');
   const sbTex = new THREE.CanvasTexture(sbCv);
   const sb = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshBasicMaterial({ map: sbTex }));
-  sb.position.set(hoopX, rimY + 1.45, hoopZ - 0.2);
-  sb.rotation.y = Math.PI;
-  state.scene.add(sb);
+  sb.position.set(hoopX, rimY + 1.45, hoopZ - 0.2); sb.rotation.y = Math.PI; state.scene.add(sb);
 
   let score = 0, streak = 0, best = Number(localStorage.getItem('hs_bb_best') || 0);
   const drawScore = () => {
@@ -223,7 +195,6 @@ function initBasketball() {
   };
   drawScore();
 
-  // יצירת 2 כדורי כדורסל
   const bCv = document.createElement('canvas');
   bCv.width = 128; bCv.height = 128;
   const bctx = bCv.getContext('2d');
@@ -236,23 +207,17 @@ function initBasketball() {
   const spawnPos = [new THREE.Vector3(hoopX, 0.16, hoopZ - 3.4), new THREE.Vector3(hoopX - 1.4, 0.16, hoopZ - 2.6)];
   spawnPos.forEach((pos, idx) => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.6 }));
-    mesh.position.copy(pos);
-    mesh.castShadow = true;
-    state.scene.add(mesh);
+    mesh.position.copy(pos); mesh.castShadow = true; state.scene.add(mesh);
     const item = registerPickable(mesh, `🏀 כדורסל ${idx + 1}`, { radius: 0.145, isBasketball: true });
-    item.prevY = pos.y;
-    item.throwDist = 0;
-    item.scoredLock = 0;
+    item.prevY = pos.y; item.throwDist = 0; item.scoredLock = 0;
     balls.push(item);
   });
 
-  // כפתור החזרת כדורים על העמוד
   const retBtn = new THREE.Mesh(
     new THREE.BoxGeometry(0.28, 0.28, 0.12),
     new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.5 })
   );
-  retBtn.position.set(hoopX, 1.35, hoopZ - 0.02);
-  state.scene.add(retBtn);
+  retBtn.position.set(hoopX, 1.35, hoopZ - 0.02); state.scene.add(retBtn);
   registerInteractable(retBtn, '🏀 החזר כדורים לקו', () => {
     balls.forEach((b, i) => {
       b.held = false; b.dynamic = false; b.vel.set(0, 0, 0);
@@ -265,7 +230,6 @@ function initBasketball() {
     showToast('🏀 הכדורים הוחזרו למגרש!');
   });
 
-  // עזרת כיוון עדינה בזריקה לכיוון הסל
   state.onThrowCallback = (item) => {
     if (!item.isBasketball) return;
     const p = item.mesh.position;
@@ -273,7 +237,6 @@ function initBasketball() {
     const toRim = new THREE.Vector3(hoopX - p.x, 0, rimZ - p.z).normalize();
     const velH = new THREE.Vector3(item.vel.x, 0, item.vel.z);
     if (velH.length() > 2 && toRim.dot(velH.clone().normalize()) > 0.78) {
-      // תיקון כיוון עדין לשיפור הנוחות בטלפון
       const spd = velH.length();
       item.vel.x = THREE.MathUtils.lerp(item.vel.x, toRim.x * spd, 0.35);
       item.vel.z = THREE.MathUtils.lerp(item.vel.z, toRim.z * spd, 0.35);
@@ -289,17 +252,13 @@ function initBasketball() {
     for (const b of balls) {
       if (b.scoredLock > 0) b.scoredLock -= dt;
       const p = b.mesh.position;
-      // זיהוי סל מדויק: הכדור יורד דרך גובה הטבעת בתוך רדיוס הטבעת
       if (b.dynamic && b.vel.y < 0 && b.prevY >= rimY - 0.04 && p.y < rimY - 0.04 && b.scoredLock <= 0) {
         const dist = Math.hypot(p.x - hoopX, p.z - rimZ);
         if (dist < rimR + 0.14) {
           const pts = b.throwDist >= 4.15 ? 3 : 2;
-          score += pts;
-          streak += 1;
+          score += pts; streak += 1;
           if (score > best) { best = score; localStorage.setItem('hs_bb_best', best); }
-          b.scoredLock = 1.5;
-          netBounce = 1.0;
-          drawScore();
+          b.scoredLock = 1.5; netBounce = 1.0; drawScore();
           showToast(pts === 3 ? `🔥 שלשה מטורפת! +3 (רצף ${streak})` : `🏀 סל! +2 (רצף ${streak})`);
         }
       }
@@ -312,7 +271,6 @@ function initBasketball() {
 // 3. טלסקופ + שמיים חיים (ירח, שבתאי, עב״ם!)
 // ==========================================
 function initTelescopeAndSky() {
-  // ירח עם מכתשים
   const mCv = document.createElement('canvas');
   mCv.width = 256; mCv.height = 128;
   const mctx = mCv.getContext('2d');
@@ -322,34 +280,26 @@ function initTelescopeAndSky() {
     mctx.beginPath(); mctx.arc(Math.random() * 256, Math.random() * 128, 4 + Math.random() * 14, 0, Math.PI * 2); mctx.fill();
   }
   const moon = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mCv) }));
-  moon.position.set(42, 34, 82);
-  state.scene.add(moon);
+  moon.position.set(42, 34, 82); state.scene.add(moon);
 
-  // שבתאי עם טבעות
-  const saturn = new THREE.Group();
-  saturn.position.set(16, 26, 95);
+  const saturn = new THREE.Group(); saturn.position.set(16, 26, 95);
   saturn.add(new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 20), new THREE.MeshBasicMaterial({ color: 0xfde68a })));
   const sRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 6.6, 32), new THREE.MeshBasicMaterial({ color: 0xd97706, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
-  sRing.rotation.x = Math.PI * 0.42; sRing.rotation.y = 0.25;
-  saturn.add(sRing);
+  sRing.rotation.x = Math.PI * 0.42; sRing.rotation.y = 0.25; saturn.add(sRing);
   state.scene.add(saturn);
 
-  // עב״ם שמרחף באופק!
   const ufo = new THREE.Group();
   ufo.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 2.2, 0.6, 16), new THREE.MeshBasicMaterial({ color: 0x94a3b8 })));
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 14), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
   dome.position.y = 0.3; ufo.add(dome);
   const glow = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.14, 8, 16), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
   glow.rotation.x = Math.PI / 2; ufo.add(glow);
-  ufo.position.set(28, 22, 72);
-  state.scene.add(ufo);
+  ufo.position.set(28, 22, 72); state.scene.add(ufo);
 
-  // קו רקיע רחוק של עיר מוארת
   for (let i = 0; i < 16; i++) {
     const bh = 8 + (i % 5) * 4;
     const b = new THREE.Mesh(new THREE.BoxGeometry(4, bh, 4), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
-    b.position.set(-40 + i * 7, bh / 2 - 1, 95);
-    state.scene.add(b);
+    b.position.set(-40 + i * 7, bh / 2 - 1, 95); state.scene.add(b);
   }
 
   let savedYaw = 0, savedPitch = 0, fov = 18;
@@ -358,34 +308,25 @@ function initTelescopeAndSky() {
   const exitScope = () => {
     state.inTelescope = false;
     state.refs.telescope.visible = true;
-    state.camera.fov = 68;
-    state.camera.updateProjectionMatrix();
-    state.player.yaw = savedYaw;
-    state.player.pitch = savedPitch;
+    state.camera.fov = 68; state.camera.updateProjectionMatrix();
+    state.player.yaw = savedYaw; state.player.pitch = savedPitch;
     scopeUI.classList.add('hidden');
   };
 
   registerInteractable(state.refs.telescope, '🔭 הבט בטלסקופ', () => {
-    savedYaw = state.player.yaw;
-    savedPitch = state.player.pitch;
-    state.inTelescope = true;
-    state.refs.telescope.visible = false; // מסתיר את גוף הטלסקופ!
-    state.player.yaw = Math.PI - 0.25;
-    state.player.pitch = 0.22;
-    fov = 18;
-    state.camera.fov = fov;
-    state.camera.updateProjectionMatrix();
+    savedYaw = state.player.yaw; savedPitch = state.player.pitch;
+    state.inTelescope = true; state.refs.telescope.visible = false;
+    state.player.yaw = Math.PI - 0.25; state.player.pitch = 0.22;
+    fov = 18; state.camera.fov = fov; state.camera.updateProjectionMatrix();
     scopeUI.classList.remove('hidden');
     showToast('🔭 גרור להזיז מבט — חפש את הירח, שבתאי והעב״ם!');
   });
 
   document.getElementById('scope-in').addEventListener('click', () => {
-    fov = Math.max(6, fov - 5);
-    state.camera.fov = fov; state.camera.updateProjectionMatrix();
+    fov = Math.max(6, fov - 5); state.camera.fov = fov; state.camera.updateProjectionMatrix();
   });
   document.getElementById('scope-out').addEventListener('click', () => {
-    fov = Math.min(40, fov + 5);
-    state.camera.fov = fov; state.camera.updateProjectionMatrix();
+    fov = Math.min(40, fov + 5); state.camera.fov = fov; state.camera.updateProjectionMatrix();
   });
   document.getElementById('scope-exit').addEventListener('click', exitScope);
 
@@ -406,7 +347,7 @@ function initTelescopeAndSky() {
 }
 
 // ==========================================
-// 4. מחשב HouseOS 2.0 (בית חכם, סנייק, פתקים, טלפורט)
+// 4. מחשב HouseOS 2.0
 // ==========================================
 function initHouseOS() {
   const modal = document.getElementById('os-modal');
@@ -414,11 +355,7 @@ function initHouseOS() {
   let snakeTimer = null;
 
   const stopSnake = () => { if (snakeTimer) { clearInterval(snakeTimer); snakeTimer = null; } };
-  const closeOS = () => {
-    stopSnake();
-    state.inComputer = false;
-    modal.classList.add('hidden');
-  };
+  const closeOS = () => { stopSnake(); state.inComputer = false; modal.classList.add('hidden'); };
 
   document.getElementById('os-close').addEventListener('click', closeOS);
 
@@ -457,18 +394,14 @@ function initHouseOS() {
           row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:#1e293b;padding:8px 10px;border-radius:8px;';
           row.innerHTML = `<span>${txt}</span><button style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:4px 8px;">🗑️</button>`;
           row.querySelector('button').onclick = () => {
-            saved.splice(i, 1);
-            localStorage.setItem('hs_notes', JSON.stringify(saved));
-            drawNotes();
+            saved.splice(i, 1); localStorage.setItem('hs_notes', JSON.stringify(saved)); drawNotes();
           };
           list.appendChild(row);
         });
         body.querySelector('#note-add').onclick = () => {
           const v = body.querySelector('#note-in').value.trim();
           if (!v) return;
-          saved.unshift(v);
-          localStorage.setItem('hs_notes', JSON.stringify(saved));
-          drawNotes();
+          saved.unshift(v); localStorage.setItem('hs_notes', JSON.stringify(saved)); drawNotes();
         };
       };
       drawNotes();
@@ -533,21 +466,91 @@ function initHouseOS() {
 }
 
 // ==========================================
-// 5. טלוויזיה חיה, רומבה, טרמפולינה, בריכה ואנימציות
+// 5. טלוויזיה חכמה (דורשת שלט! 5 ערוצים + מצב קונסולה), רומבה ואנימציות
 // ==========================================
 function initAmbientSystems() {
-  // טלוויזיה עם 4 ערוצים מונפשים
   const tvCv = document.createElement('canvas');
-  tvCv.width = 256; tvCv.height = 144;
+  tvCv.width = 384; tvCv.height = 216;
   const tctx = tvCv.getContext('2d');
   const tvTex = new THREE.CanvasTexture(tvCv);
+  tvTex.colorSpace = THREE.SRGBColorSpace;
   state.refs.tvMat.map = tvTex;
   state.refs.tvMat.color.setHex(0xffffff);
-  let ch = 1; // 0 = כבוי
 
-  registerInteractable(state.refs.tvScreen, () => (ch === 0 ? '📺 הדלק טלוויזיה' : `📺 החלף ערוץ (ערוץ ${ch})`), () => {
-    ch = (ch + 1) % 5;
-  });
+  const CH_NAMES = [
+    'כבוי',
+    'CH 1 · חדשות הבית',
+    'CH 2 · אקווריום 4K',
+    'CH 3 · ספורט חי',
+    'CH 4 · SYNTHWAVE',
+    'CH 5 · מזג אוויר',
+    'HDMI · קונסולה'
+  ];
+
+  let ch = 1; // 0 = כבוי, 1..5 = ערוצי טלוויזיה, 6 = קונסולה
+  let osdTimer = 0;
+  let noRemoteIdx = 0;
+  const noRemoteQuips = [
+    '📺 הכפתורים בצד הטלוויזיה תקועים — איפה השלט?',
+    '📺 בלי שלט אי אפשר להעביר ערוץ... אולי הוא במזנון?',
+    '📺 ניסית ללחוץ על המסך. זה לא טאץ׳.'
+  ];
+
+  // מצב מיני-משחק קונסולה (ערוץ 6)
+  let gameScore = 0;
+  let gameBest = Number(localStorage.getItem('hs_tv_game') || 0);
+  let laserFlash = 0;
+  let targetX = 280, targetY = 108;
+
+  const tvCtrl = {
+    nextChannel: () => {
+      if (!state.powerOn) { showToast('🔌 אין חשמל לטלוויזיה'); return; }
+      ch = (ch + 1) % 6; // 0..5 בשלט הטלוויזיה
+      osdTimer = 2.4;
+      showToast(ch === 0 ? '📺 הטלוויזיה כובתה' : `📺 ${CH_NAMES[ch]}`);
+    },
+    gameAction: () => {
+      if (!state.powerOn) { showToast('🔌 אין חשמל לקונסולה'); return; }
+      if (ch !== 6) {
+        ch = 6;
+        osdTimer = 2.4;
+        showToast('🎮 מצב קונסולה! לחץ שוב כדי לירות על המטרות');
+        return;
+      }
+      laserFlash = 0.25;
+      gameScore += 100;
+      if (gameScore > gameBest) { gameBest = gameScore; localStorage.setItem('hs_tv_game', gameBest); }
+      targetX = 160 + Math.random() * 180;
+      targetY = 54 + Math.random() * 110;
+      if (gameScore % 500 === 0) showToast(`👾 פגיעה מושלמת! ניקוד: ${gameScore}`);
+    },
+    getChannel: () => ch
+  };
+  state.refs.tvCtrl = tvCtrl;
+
+  registerInteractable(
+    state.refs.tvScreen,
+    () => {
+      if (state.heldItem?.tag === 'tv_remote') {
+        return ch === 0 ? '📺 הדלק טלוויזיה בשלט' : `📺 החלף ערוץ (${CH_NAMES[ch]})`;
+      }
+      if (state.heldItem?.tag === 'gamepad') {
+        return ch === 6 ? '🎮 ירה בלייזר!' : '🎮 הפעל קונסולה על הטלוויזיה';
+      }
+      return '📺 טלוויזיה';
+    },
+    () => {
+      if (state.heldItem?.tag === 'tv_remote') {
+        tvCtrl.nextChannel();
+      } else if (state.heldItem?.tag === 'gamepad') {
+        tvCtrl.gameAction();
+      } else {
+        showToast(noRemoteQuips[noRemoteIdx % noRemoteQuips.length]);
+        noRemoteIdx++;
+      }
+    },
+    6.5
+  );
 
   // שואב אבק רובוטי (רומבה) בקומה 1
   const roomba = new THREE.Mesh(
@@ -559,28 +562,182 @@ function initAmbientSystems() {
   let rDir = new THREE.Vector2(0.8, 0.6).normalize(), roombaOn = true;
   registerInteractable(roomba, () => (roombaOn ? '🤖 עצור רומבה' : '🤖 הפעל רומבה'), () => { roombaOn = !roombaOn; });
 
+  let tvAccum = 0;
+
+  const drawTV = (t) => {
+    const W = 384, H = 216;
+    if (!state.powerOn || ch === 0) {
+      tctx.fillStyle = '#070a10'; tctx.fillRect(0, 0, W, H);
+      // נורית המתנה אדומה זעירה בפינה
+      if (state.powerOn) {
+        tctx.fillStyle = '#ef4444';
+        tctx.beginPath(); tctx.arc(W - 14, H - 12, 3, 0, Math.PI * 2); tctx.fill();
+      }
+      tvTex.needsUpdate = true;
+      return;
+    }
+
+    if (ch === 1) {
+      // CH 1: חדשות הבית
+      const bg = tctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0f172a'); bg.addColorStop(1, '#1e3a8a');
+      tctx.fillStyle = bg; tctx.fillRect(0, 0, W, H);
+      // גלובוס חדשות מסתובב ברקע
+      tctx.strokeStyle = 'rgba(56,189,248,0.35)'; tctx.lineWidth = 2;
+      tctx.beginPath(); tctx.arc(110, 92, 46, 0, Math.PI * 2); tctx.stroke();
+      for (let i = -2; i <= 2; i++) {
+        tctx.beginPath(); tctx.ellipse(110, 92, Math.abs(Math.sin(t + i * 0.6)) * 46, 46, 0, 0, Math.PI * 2); tctx.stroke();
+      }
+      // שדרן חדשות מינימליסטי
+      tctx.fillStyle = '#334155'; tctx.fillRect(210, 118, 120, 48);
+      tctx.fillStyle = '#f1c27d'; tctx.beginPath(); tctx.arc(270, 82, 22, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#1e293b'; tctx.fillRect(244, 104, 52, 40);
+      tctx.fillStyle = '#dc2626'; tctx.fillRect(267, 108, 6, 26);
+      // תגית LIVE
+      tctx.fillStyle = '#dc2626'; tctx.fillRect(16, 14, 62, 24);
+      tctx.fillStyle = '#fff'; tctx.font = 'bold 14px sans-serif'; tctx.fillText('● LIVE', 24, 31);
+      // פס מבזקים רץ
+      tctx.fillStyle = '#b91c1c'; tctx.fillRect(0, H - 38, W, 38);
+      tctx.fillStyle = '#fef08a'; tctx.font = 'bold 16px sans-serif';
+      const ticker = 'BREAKING: ROOMBA HITS TABLE LEG AGAIN  •  BRAIN FREEZE ALERT IN KITCHEN FREEZER  •  UFO SPOTTED FROM FLOOR 3  •  ';
+      const xOff = W - ((t * 58) % 920);
+      tctx.fillText(ticker, xOff, H - 14);
+    } else if (ch === 2) {
+      // CH 2: אקווריום 4K חי
+      const g = tctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#0284c7'); g.addColorStop(1, '#082f49');
+      tctx.fillStyle = g; tctx.fillRect(0, 0, W, H);
+      // אצות מתנדנדות
+      tctx.strokeStyle = '#15803d'; tctx.lineWidth = 6;
+      for (let i = 0; i < 6; i++) {
+        const sx = 35 + i * 64;
+        tctx.beginPath(); tctx.moveTo(sx, H);
+        tctx.quadraticCurveTo(sx + Math.sin(t * 2 + i) * 18, H - 45, sx + Math.cos(t * 1.5 + i) * 14, H - 85);
+        tctx.stroke();
+      }
+      // 4 דגים צבעוניים שוחים
+      const fishColors = ['#f97316', '#facc15', '#f43f5e', '#38bdf8'];
+      fishColors.forEach((col, i) => {
+        const fx = ((t * (38 + i * 11) + i * 110) % (W + 60)) - 30;
+        const fy = 45 + i * 36 + Math.sin(t * 3 + i) * 10;
+        tctx.fillStyle = col;
+        tctx.beginPath(); tctx.ellipse(fx, fy, 18, 9, 0, 0, Math.PI * 2); tctx.fill();
+        tctx.beginPath(); tctx.moveTo(fx - 16, fy); tctx.lineTo(fx - 28, fy - 9); tctx.lineTo(fx - 28, fy + 9); tctx.fill();
+        tctx.fillStyle = '#0f172a'; tctx.beginPath(); tctx.arc(fx + 9, fy - 2, 2.5, 0, Math.PI * 2); tctx.fill();
+      });
+      // בועות עולות
+      tctx.strokeStyle = 'rgba(224,242,254,0.7)'; tctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const bx = 40 + i * 44 + Math.sin(t * 2 + i) * 6;
+        const by = H - ((t * 32 + i * 29) % H);
+        tctx.beginPath(); tctx.arc(bx, by, 3 + (i % 3), 0, Math.PI * 2); tctx.stroke();
+      }
+    } else if (ch === 3) {
+      // CH 3: ערוץ ספורט חי
+      tctx.fillStyle = '#15803d'; tctx.fillRect(0, 0, W, H);
+      tctx.strokeStyle = 'rgba(255,255,255,0.65)'; tctx.lineWidth = 3;
+      tctx.strokeRect(18, 34, W - 36, H - 52);
+      tctx.beginPath(); tctx.moveTo(W / 2, 34); tctx.lineTo(W / 2, H - 18); tctx.stroke();
+      tctx.beginPath(); tctx.arc(W / 2, H / 2 + 8, 28, 0, Math.PI * 2); tctx.stroke();
+      // שחקנים נעים וכדור
+      const bx = W / 2 + Math.sin(t * 2.4) * 125;
+      const by = H / 2 + 8 + Math.cos(t * 3.1) * 58;
+      tctx.fillStyle = '#ef4444'; tctx.beginPath(); tctx.arc(bx - 22, by + 6, 8, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#3b82f6'; tctx.beginPath(); tctx.arc(bx + 26, by - 8, 8, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#ffffff'; tctx.beginPath(); tctx.arc(bx, by, 6, 0, Math.PI * 2); tctx.fill();
+      // לוח תוצאה עליון
+      tctx.fillStyle = '#0f172a'; tctx.fillRect(110, 6, 164, 24);
+      tctx.fillStyle = '#facc15'; tctx.font = 'bold 14px monospace'; tctx.textAlign = 'center';
+      tctx.fillText('HOME 3  -  2 GUEST', W / 2, 23);
+      tctx.textAlign = 'left';
+    } else if (ch === 4) {
+      // CH 4: SYNTHWAVE 84
+      const g = tctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#0f0728'); g.addColorStop(0.55, '#581c87'); g.addColorStop(1, '#1e1b4b');
+      tctx.fillStyle = g; tctx.fillRect(0, 0, W, H);
+      // שמש ניאון עם פסים
+      const sg = tctx.createLinearGradient(0, 38, 0, 126);
+      sg.addColorStop(0, '#fde047'); sg.addColorStop(1, '#ec4899');
+      tctx.fillStyle = sg; tctx.beginPath(); tctx.arc(W / 2, 92, 44, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#4c1d95';
+      for (let sy = 96; sy < 136; sy += 9) tctx.fillRect(W / 2 - 48, sy, 96, 3);
+      // רשת פרספקטיבה נעה
+      tctx.strokeStyle = '#38bdf8'; tctx.lineWidth = 1.5;
+      const horizon = 132;
+      for (let i = -6; i <= 6; i++) {
+        tctx.beginPath(); tctx.moveTo(W / 2 + i * 24, horizon); tctx.lineTo(W / 2 + i * 78, H); tctx.stroke();
+      }
+      for (let j = 0; j < 6; j++) {
+        const y = horizon + (((t * 32 + j * 16) % 84));
+        tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(W, y); tctx.stroke();
+      }
+    } else if (ch === 5) {
+      // CH 5: תחזית מזג אוויר מסונכרנת לשעת היום
+      const isNight = state.timeMode === 'night';
+      const isSunset = state.timeMode === 'sunset';
+      tctx.fillStyle = isNight ? '#0f172a' : (isSunset ? '#9a3412' : '#0284c7');
+      tctx.fillRect(0, 0, W, H);
+      tctx.fillStyle = isNight ? '#e2e8f0' : '#facc15';
+      tctx.beginPath(); tctx.arc(92, 95, 36 + Math.sin(t * 2) * 3, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#ffffff'; tctx.font = 'bold 34px sans-serif';
+      tctx.fillText(isNight ? '19°C' : (isSunset ? '23°C' : '26°C'), 175, 92);
+      tctx.font = 'bold 17px sans-serif'; tctx.fillStyle = '#e0f2fe';
+      tctx.fillText(isNight ? 'CLEAR NIGHT • GREAT FOR TELESCOPE' : (isSunset ? 'GOLDEN SUNSET • COZY FIREPLACE' : 'SUNNY DAY • POOL READY'), 24, 172);
+    } else if (ch === 6) {
+      // CH 6: מיני-משחק חלל רטרו (קונסולה!)
+      tctx.fillStyle = '#020617'; tctx.fillRect(0, 0, W, H);
+      // כוכבים נעים
+      tctx.fillStyle = '#94a3b8';
+      for (let i = 0; i < 20; i++) {
+        const sx = (W - ((t * (50 + i * 7) + i * 41) % W));
+        tctx.fillRect(sx, (i * 19) % H, 2, 2);
+      }
+      // חללית בצד שמאל
+      const shipY = 108 + Math.sin(t * 2.6) * 42;
+      tctx.fillStyle = '#38bdf8';
+      tctx.beginPath(); tctx.moveTo(64, shipY); tctx.lineTo(36, shipY - 14); tctx.lineTo(42, shipY); tctx.lineTo(36, shipY + 14); tctx.closePath(); tctx.fill();
+      // מטרה מרחפת
+      const ty = targetY + Math.sin(t * 4) * 16;
+      tctx.fillStyle = '#22c55e';
+      tctx.beginPath(); tctx.arc(targetX, ty, 16, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#ef4444';
+      tctx.beginPath(); tctx.arc(targetX, ty, 7, 0, Math.PI * 2); tctx.fill();
+      // קרן לייזר בלחיצה
+      if (laserFlash > 0) {
+        tctx.strokeStyle = '#facc15'; tctx.lineWidth = 4;
+        tctx.beginPath(); tctx.moveTo(64, shipY); tctx.lineTo(targetX, ty); tctx.stroke();
+      }
+      tctx.fillStyle = '#facc15'; tctx.font = 'bold 16px monospace';
+      tctx.fillText(`SCORE: ${gameScore}   BEST: ${gameBest}`, 16, 26);
+    }
+
+    // תגית ערוץ זמנית בפינה בעת החלפת ערוץ
+    if (osdTimer > 0) {
+      tctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      tctx.fillRect(W - 196, 12, 184, 30);
+      tctx.fillStyle = '#38bdf8'; tctx.font = 'bold 14px sans-serif';
+      tctx.fillText(CH_NAMES[ch], W - 186, 32);
+    }
+    tvTex.needsUpdate = true;
+  };
+
   addUpdater((dt, t) => {
-    // מאוורר תקרה
     if (state.refs.fan?.on && state.powerOn) state.refs.fan.pivot.rotation.y += dt * 5.2;
 
-    // להבות אח
     if (state.refs.fireplace?.on) {
       state.refs.fireplace.flames.forEach((f, i) => {
         f.scale.y = 0.8 + Math.sin(t * 14 + i * 2) * 0.35;
       });
     }
 
-    // כדור דיסקו בחדר הסודי
     if (state.refs.disco) state.refs.disco.rotation.y += dt * 1.4;
 
-    // בועות ג׳קוזי
     if (state.refs.jacuzziOn) {
       state.refs.jacuzziBubbles.forEach((b, i) => {
         b.position.y = 11.3 + ((t * 0.6 + i * 0.13) % 0.18);
       });
     }
 
-    // טרמפולינה — הקפצה גבוהה לשמיים!
     const tr = state.refs.trampoline;
     const p = state.player.pos;
     if (tr && Math.hypot(p.x - tr.x, p.z - tr.z) < tr.r && p.y < 0.9 && state.player.vel.y <= 0.1) {
@@ -589,13 +746,11 @@ function initAmbientSystems() {
       showToast('🤸‍♂️ בואינג!!');
     }
 
-    // בריכת שחייה — ציפה קלה במים
     const pool = state.refs.pool;
     if (pool && p.x > pool.minX && p.x < pool.maxX && p.z > pool.minZ && p.z < pool.maxZ && p.y < 0.5) {
       if (state.player.vel.y < -1.2) state.player.vel.y *= 0.7;
     }
 
-    // רומבה אוטונומי בקומה 1
     if (roombaOn) {
       roomba.position.x += rDir.x * dt * 0.75;
       roomba.position.z += rDir.y * dt * 0.75;
@@ -603,28 +758,15 @@ function initAmbientSystems() {
       if (roomba.position.z < -2.0 || roomba.position.z > 4.6) rDir.y *= -1;
     }
 
-    // אנימציית טלוויזיה
-    if (!state.powerOn || ch === 0) {
-      tctx.fillStyle = '#090d16'; tctx.fillRect(0, 0, 256, 144);
-    } else if (ch === 1) {
-      tctx.fillStyle = '#0f172a'; tctx.fillRect(0, 0, 256, 144);
-      tctx.fillStyle = '#dc2626'; tctx.fillRect(0, 110, 256, 34);
-      tctx.fillStyle = '#fff'; tctx.font = 'bold 18px sans-serif';
-      tctx.fillText('NEWS LIVE  •  HOUSE SIM 3D', 256 - ((t * 60) % 480), 133);
-      tctx.fillStyle = '#38bdf8'; tctx.beginPath(); tctx.arc(128, 56, 26 + Math.sin(t * 4) * 4, 0, Math.PI * 2); tctx.fill();
-    } else if (ch === 2) {
-      tctx.fillStyle = '#020617'; tctx.fillRect(0, 0, 256, 144);
-      tctx.fillStyle = '#22c55e';
-      for (let i = 0; i < 16; i++) tctx.fillRect(i * 16 + 2, 130 - Math.abs(Math.sin(t * 4 + i)) * 90, 10, 90);
-    } else if (ch === 3) {
-      tctx.fillStyle = '#064e3b'; tctx.fillRect(0, 0, 256, 144);
-      tctx.fillStyle = '#fff'; tctx.beginPath(); tctx.arc(128 + Math.sin(t * 3) * 90, 72 + Math.cos(t * 2) * 40, 10, 0, Math.PI * 2); tctx.fill();
-    } else {
-      tctx.fillStyle = '#1e1b4b'; tctx.fillRect(0, 0, 256, 144);
-      tctx.fillStyle = '#facc15'; tctx.font = 'bold 26px monospace';
-      tctx.fillText('RETRO TV', 64 + Math.sin(t * 2) * 20, 80);
+    if (osdTimer > 0) osdTimer = Math.max(0, osdTimer - dt);
+    if (laserFlash > 0) laserFlash = Math.max(0, laserFlash - dt);
+
+    // עדכון קנבס הטלוויזיה ב-~20fps לשמירה על ביצועי מובייל מצוינים
+    tvAccum += dt;
+    if (tvAccum >= 0.05) {
+      tvAccum = 0;
+      drawTV(t);
     }
-    tvTex.needsUpdate = true;
   });
 }
 
