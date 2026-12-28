@@ -6,21 +6,19 @@ import {
   getMats, makeBox, makeRoundedBox, makeLathe, makeTube, buildDrawer
 } from './base.js';
 
+// ==========================================
+// טקסטורות פרוצדורליות משודרגות למטבח ולחפצים
+// ==========================================
+
 function createFridgeDisplayTex() {
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 64;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#0b111a';
-  ctx.fillRect(0, 0, 128, 64);
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(2, 2, 124, 60);
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 20px monospace';
-  ctx.textAlign = 'center';
+  ctx.fillStyle = '#0b111a'; ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 124, 60);
+  ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
   ctx.fillText('3°C  -18°C', 64, 30);
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
   ctx.fillText('ICE • WATER', 64, 50);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -31,10 +29,8 @@ function createBacksplashTex() {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 128;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#f6f3ee';
-  ctx.fillRect(0, 0, 256, 128);
-  ctx.strokeStyle = '#dcd5ca';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = '#f6f3ee'; ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = '#dcd5ca'; ctx.lineWidth = 2;
   for (let r = 0; r < 4; r++) {
     const y = r * 32;
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
@@ -50,18 +46,90 @@ function createBacksplashTex() {
   return tex;
 }
 
-function createLabelTex(bg, accent, title, sub = '') {
+function createPackageTex(bg, band, title, sub, iconType = 'none') {
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 128;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = accent; ctx.fillRect(0, 16, 128, 36);
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 20px sans-serif';
-  ctx.textAlign = 'center'; ctx.fillText(title, 64, 41);
-  if (sub) {
-    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = band; ctx.fillRect(0, 14, 128, 34);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(0, 48, 128, 4);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(title, 64, 38);
+
+  if (iconType === 'milk') {
+    ctx.fillStyle = '#bae6fd';
+    ctx.beginPath(); ctx.arc(64, 82, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0284c7'; ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(sub, 64, 88);
+  } else if (iconType === 'orange') {
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath(); ctx.arc(64, 82, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffedd5'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath(); ctx.moveTo(64, 82); ctx.lineTo(64 + Math.cos(a) * 20, 82 + Math.sin(a) * 20); ctx.stroke();
+    }
+  } else if (iconType === 'cola') {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, 86); ctx.bezierCurveTo(42, 62, 86, 108, 128, 78); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 15px sans-serif';
     ctx.fillText(sub, 64, 86);
   }
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 124, 124);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createCheeseTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 128, 128);
+  const holes = [[28, 34, 10], [74, 26, 7], [96, 62, 12], [46, 82, 11], [82, 100, 8], [22, 104, 6]];
+  holes.forEach(([x, y, r]) => {
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a16207';
+    ctx.beginPath(); ctx.arc(x + 2, y + 2, r * 0.6, 0, Math.PI * 2); ctx.fill();
+  });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createClothTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#f5f0e6'; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#6b7b59';
+  for (let i = 0; i < 128; i += 16) {
+    ctx.fillRect(i, 0, 4, 128);
+    ctx.fillRect(0, i, 128, 4);
+  }
+  ctx.fillStyle = 'rgba(212, 160, 62, 0.35)';
+  ctx.fillRect(0, 104, 128, 12);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSpillTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  const blobs = [[64, 64, 42], [42, 54, 24], [86, 74, 22], [58, 88, 18], [94, 48, 10]];
+  blobs.forEach(([x, y, r]) => {
+    const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+    g.addColorStop(0, 'rgba(62, 28, 8, 0.92)');
+    g.addColorStop(0.8, 'rgba(78, 36, 12, 0.84)');
+    g.addColorStop(1, 'rgba(78, 36, 12, 0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -74,140 +142,279 @@ function createPizzaBoxTex() {
   ctx.fillStyle = '#f8f4ea'; ctx.fillRect(0, 0, 128, 128);
   ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 6; ctx.strokeRect(6, 6, 116, 116);
   ctx.fillStyle = '#f59e0b';
-  ctx.beginPath(); ctx.arc(64, 68, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(64, 70, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath(); ctx.arc(64, 70, 28, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#dc2626';
-  for (const [px, py] of [[54, 58], [74, 62], [60, 78], [72, 78], [64, 66]]) {
+  for (const [px, py] of [[54, 60], [74, 64], [60, 80], [72, 80], [64, 68]]) {
     ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = '#15803d'; ctx.font = 'bold 15px sans-serif';
-  ctx.textAlign = 'center'; ctx.fillText('PIZZA', 64, 26);
+  ctx.fillStyle = '#15803d'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('FROZEN PIZZA', 64, 26);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 // ==========================================
-// יצרני חפצים מפורטים למטבח
+// יצרני חפצים מפורטים (Lathe / Tube / Extrude)
 // ==========================================
 
-function makeMugMesh(colorHex) {
+function createInteractiveMug(colorHex, baseName) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35 });
-  const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.095, 14), mat);
-  outer.position.y = 0.048; outer.castShadow = true; g.add(outer);
-  const inside = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.037, 0.035, 0.01, 12),
-    new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.8 })
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, side: THREE.DoubleSide });
+
+  // גוף ספל חלול אמיתי ב-LatheGeometry
+  const pts = [
+    [0, 0], [0.036, 0], [0.043, 0.015], [0.045, 0.088],
+    [0.042, 0.095], [0.038, 0.092], [0.037, 0.014], [0, 0.012]
+  ];
+  makeLathe(pts, mat, 0, 0, 0, { parent: g, segments: 18 });
+
+  // ידית מעוגלת חלקה ב-TubeGeometry
+  makeTube([
+    [0.042, 0.076, 0],
+    [0.066, 0.072, 0],
+    [0.068, 0.048, 0],
+    [0.060, 0.026, 0],
+    [0.041, 0.024, 0]
+  ], 0.006, mat, { parent: g, tubularSegments: 12, radialSegments: 7 });
+
+  // נוזל קפה חם עם קצף קרמה עליון
+  const coffeeLiquid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.037, 0.035, 0.008, 14),
+    new THREE.MeshStandardMaterial({ color: 0x6f3b18, roughness: 0.2 })
   );
-  inside.position.y = 0.092; g.add(inside);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12, Math.PI), mat);
-  handle.position.set(0.042, 0.052, 0);
-  handle.rotation.z = -Math.PI / 2;
-  g.add(handle);
-  return g;
+  coffeeLiquid.position.y = 0.078;
+  coffeeLiquid.visible = false;
+  g.add(coffeeLiquid);
+
+  // שאריות קפה חומות כשצריך לשטוף את הספל
+  const dirtyResidue = new THREE.Mesh(
+    new THREE.RingGeometry(0.012, 0.034, 14),
+    new THREE.MeshBasicMaterial({ color: 0x451a03, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  );
+  dirtyResidue.rotation.x = -Math.PI / 2;
+  dirtyResidue.position.y = 0.018;
+  dirtyResidue.visible = false;
+  g.add(dirtyResidue);
+
+  let filled = false;
+  let dirty = false;
+  let itemRef = null;
+
+  const mugApi = {
+    baseName,
+    isFilled: () => filled,
+    isDirty: () => dirty,
+    fill: () => {
+      filled = true;
+      dirty = false;
+      coffeeLiquid.visible = true;
+      dirtyResidue.visible = false;
+      if (itemRef) {
+        itemRef.name = `${baseName} (אספרסו חם)`;
+        itemRef.useLabel = '☕ שתה אספרסו (בוסט!)';
+        itemRef.onUse = () => mugApi.drink();
+      }
+    },
+    drink: () => {
+      if (!filled) return;
+      filled = false;
+      dirty = true;
+      coffeeLiquid.visible = false;
+      dirtyResidue.visible = true;
+      if (itemRef) {
+        itemRef.name = `${baseName} (מלוכלך)`;
+        itemRef.useLabel = null;
+        itemRef.onUse = null;
+      }
+      state.player.speedBoost = 30;
+      showToast('☕ בום! אספרסו מעולה — בוסט מהירות ל-30 שניות! ⚡ (אל תשכח לשטוף את הספל)');
+    },
+    wash: () => {
+      dirty = false;
+      filled = false;
+      coffeeLiquid.visible = false;
+      dirtyResidue.visible = false;
+      if (itemRef) {
+        itemRef.name = baseName;
+        itemRef.useLabel = null;
+        itemRef.onUse = null;
+      }
+      showToast('✨ הספל שטוף ומצוחצח! מוכן לאספרסו הבא');
+    }
+  };
+
+  return {
+    mesh: g,
+    mugApi,
+    bindItem: (it) => { itemRef = it; it.mugApi = mugApi; }
+  };
 }
 
 function makePlateMesh(colorHex = 0xf8f5ef) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.32 });
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.085, 0.018, 16), mat);
-  rim.position.y = 0.009; rim.castShadow = true; g.add(rim);
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.004, 14), new THREE.MeshStandardMaterial({ color: 0xebe6dc, roughness: 0.4 }));
-  inner.position.y = 0.018; g.add(inner);
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, side: THREE.DoubleSide });
+  makeLathe([
+    [0, 0], [0.068, 0], [0.082, 0.008], [0.115, 0.02], [0.112, 0.023], [0.078, 0.011], [0, 0.008]
+  ], mat, 0, 0, 0, { parent: g, segments: 18 });
   return g;
 }
 
 function makeWoodenSpoonMesh(woodMat) {
   const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.21, 8), woodMat);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.21, 8), woodMat);
   handle.rotation.x = Math.PI / 2;
   handle.position.set(0, 0.012, -0.02);
   g.add(handle);
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), woodMat);
-  bowl.scale.set(0.85, 0.32, 1.35);
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.029, 12, 10), woodMat);
+  bowl.scale.set(0.85, 0.34, 1.38);
   bowl.position.set(0, 0.012, 0.105);
   g.add(bowl);
+  const dip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.022, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xb08354, roughness: 0.85 })
+  );
+  dip.scale.set(0.8, 0.22, 1.2);
+  dip.position.set(0, 0.018, 0.105);
+  g.add(dip);
   return g;
 }
 
-function makeSpatulaMesh(woodMat, metalMat) {
+function makeSpatulaMesh(woodMat, chromeMat) {
   const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.13, 8), woodMat);
-  handle.rotation.x = Math.PI / 2;
-  handle.position.set(0, 0.012, -0.06);
-  g.add(handle);
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.005, 0.06), metalMat);
-  neck.position.set(0, 0.012, 0.03);
-  g.add(neck);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.004, 0.085), metalMat);
-  head.position.set(0, 0.01, 0.095);
-  g.add(head);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.13, 10), woodMat);
+  handle.rotation.x = Math.PI / 2; handle.position.set(0, 0.014, -0.06); g.add(handle);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.065), chromeMat);
+  neck.position.set(0, 0.014, 0.032); g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.004, 0.088), chromeMat);
+  head.position.set(0, 0.01, 0.095); g.add(head);
+  for (const sx of [-0.016, 0, 0.016]) {
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.056), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    slot.position.set(sx, 0.01, 0.095); g.add(slot);
+  }
+  return g;
+}
+
+function makeKitchenClothMesh() {
+  const g = new THREE.Group();
+  const clothMat = new THREE.MeshStandardMaterial({ map: createClothTex(), roughness: 0.94 });
+  makeRoundedBox(0.22, 0.018, 0.17, 0.014, clothMat, 0, 0.009, 0, { parent: g });
+  makeRoundedBox(0.20, 0.014, 0.15, 0.012, clothMat, 0.008, 0.022, -0.004, { parent: g, rotY: 0.08 });
   return g;
 }
 
 function makeLemonMesh() {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), mat);
-  body.scale.set(1.32, 0.9, 0.9);
-  body.position.y = 0.038;
-  g.add(body);
-  for (const sx of [-0.054, 0.054]) {
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.018, 8), mat);
-    tip.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    tip.position.set(sx, 0.038, 0);
-    g.add(tip);
-  }
+  const mat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.52 });
+  makeLathe([
+    [0, 0], [0.014, 0.008], [0.036, 0.032], [0.040, 0.056],
+    [0.036, 0.080], [0.014, 0.104], [0, 0.112]
+  ], mat, 0, 0.04, -0.056, { parent: g, rotX: Math.PI / 2, segments: 14 });
+  return g;
+}
+
+function makeAppleMesh() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.32 });
+  makeLathe([
+    [0, 0.008], [0.025, 0], [0.046, 0.022], [0.050, 0.055],
+    [0.044, 0.084], [0.022, 0.094], [0, 0.084]
+  ], mat, 0, 0, 0, { parent: g, segments: 16 });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+  stem.position.y = 0.096; g.add(stem);
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 }));
+  leaf.scale.set(1.4, 0.25, 0.7); leaf.position.set(0.018, 0.102, 0); leaf.rotation.z = 0.35; g.add(leaf);
+  return g;
+}
+
+function makeCheeseWedgeMesh() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.065, -0.045);
+  shape.lineTo(0.075, -0.045);
+  shape.lineTo(-0.065, 0.055);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.052, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 });
+  geo.rotateX(-Math.PI / 2);
+  geo.center();
+  const cheeseMat = new THREE.MeshStandardMaterial({ map: createCheeseTex(), roughness: 0.55 });
+  const m = new THREE.Mesh(geo, cheeseMat);
+  m.position.y = 0.03; m.castShadow = true;
+  g.add(m);
   return g;
 }
 
 function makeSaltShakerMesh(chromeMat, glassMat) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.075, 10), glassMat);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.027, 0.076, 8), glassMat);
   body.position.y = 0.038; g.add(body);
-  const salt = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.023, 0.055, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }));
+  const salt = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.023, 0.056, 8), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }));
   salt.position.y = 0.028; g.add(salt);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.018, 10), chromeMat);
-  cap.position.y = 0.082; g.add(cap);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.02, 12), chromeMat);
+  cap.position.y = 0.084; g.add(cap);
   return g;
 }
 
-function makeSpiceJarMesh(colorHex, glassMat) {
+function makeSpiceJarMesh(colorHex, glassMat, labelTitle = '') {
   const g = new THREE.Group();
-  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.082, 10), glassMat);
-  jar.position.y = 0.041; g.add(jar);
-  const spice = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.062, 10), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.9 }));
-  spice.position.y = 0.032; g.add(spice);
-  const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.020, 0.02, 10), new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }));
-  cork.position.y = 0.088; g.add(cork);
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.085, 12), glassMat);
+  jar.position.y = 0.042; g.add(jar);
+  const spice = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.065, 12), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85 }));
+  spice.position.y = 0.033; g.add(spice);
+  if (labelTitle) {
+    const lbl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.029, 0.029, 0.032, 12, 1, true, -0.9, 1.8),
+      new THREE.MeshStandardMaterial({ map: createPackageTex('#fbf8f3', '#334155', labelTitle, ''), roughness: 0.6 })
+    );
+    lbl.position.y = 0.044; g.add(lbl);
+  }
+  const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.020, 0.022, 10), new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }));
+  cork.position.y = 0.092; g.add(cork);
+  return g;
+}
+
+function makeOliveOilMesh(chromeMat) {
+  const g = new THREE.Group();
+  const glassGreen = new THREE.MeshStandardMaterial({ color: 0x3f6212, transparent: true, opacity: 0.86, roughness: 0.14 });
+  makeLathe([
+    [0, 0], [0.034, 0], [0.036, 0.14], [0.026, 0.175], [0.013, 0.21], [0.014, 0.245], [0.011, 0.245]
+  ], glassGreen, 0, 0, 0, { parent: g, segments: 14 });
+  const lbl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.037, 0.037, 0.07, 14, 1, true, -0.9, 1.8),
+    new THREE.MeshStandardMaterial({ map: createPackageTex('#fefce8', '#4d7c0f', 'OLIVE', 'EXTRA VIRGIN'), roughness: 0.5 })
+  );
+  lbl.position.y = 0.085; g.add(lbl);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.013, 0.026, 8), chromeMat);
+  spout.position.y = 0.258; g.add(spout);
   return g;
 }
 
 function makePopsicleMesh() {
   const g = new THREE.Group();
-  const stick = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.005, 0.08), new THREE.MeshStandardMaterial({ color: 0xd6b084, roughness: 0.8 }));
-  stick.position.set(0, 0.012, -0.055); g.add(stick);
-  const ice = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.024, 0.095), new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 }));
-  ice.position.set(0, 0.016, 0.025); g.add(ice);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.026, 0.028), new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35 }));
-  stripe.position.set(0, 0.016, 0.045); g.add(stripe);
+  const stick = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.005, 0.085), new THREE.MeshStandardMaterial({ color: 0xd6b084, roughness: 0.8 }));
+  stick.position.set(0, 0.014, -0.055); g.add(stick);
+  makeRoundedBox(0.054, 0.024, 0.098, 0.018, new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.3 }), 0, 0.016, 0.025, { parent: g });
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.026, 0.025), new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.3 }));
+  stripe.position.set(0, 0.016, 0.044); g.add(stripe);
   return g;
 }
 
 function makeIceCreamTubMesh() {
   const g = new THREE.Group();
   const tub = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.072, 0.058, 0.11, 14),
-    new THREE.MeshStandardMaterial({ map: createLabelTex('#fef3c7', '#78350f', 'GELATO', 'CHOCO'), roughness: 0.45 })
+    new THREE.CylinderGeometry(0.072, 0.056, 0.11, 16),
+    new THREE.MeshStandardMaterial({ map: createPackageTex('#fef3c7', '#78350f', 'GELATO', 'CHOCOLATE'), roughness: 0.4 })
   );
   tub.position.y = 0.055; g.add(tub);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.018, 14), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4 }));
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.018, 16), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.35 }));
   lid.position.y = 0.115; g.add(lid);
   return g;
 }
 
 // ==========================================
-// ארון עליון נפתח אמיתי על צירים
+// ארון עליון נפתח על צירים
 // ==========================================
 
 function buildUpperCabinet(cx, yBot, zWall, w, h, d, cabMat, handleMat, doorCount, label) {
@@ -216,7 +423,6 @@ function buildUpperCabinet(cx, yBot, zWall, w, h, d, cabMat, handleMat, doorCoun
   state.scene.add(grp);
 
   const t = 0.024;
-  // גב, תחתית, תקרה, דפנות ומדף אמצעי
   const addPart = (pw, ph, pd, px, py, pz) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), cabMat);
     m.position.set(px, py, pz);
@@ -224,12 +430,12 @@ function buildUpperCabinet(cx, yBot, zWall, w, h, d, cabMat, handleMat, doorCoun
     grp.add(m);
     return m;
   };
-  addPart(w, h, t, 0, h / 2, t / 2);                // גב
-  addPart(w, t, d, 0, t / 2, d / 2);                // תחתית
-  addPart(w, t, d, 0, h - t / 2, d / 2);            // תקרה
-  addPart(t, h, d, -w / 2 + t / 2, h / 2, d / 2);   // צד שמאל
-  addPart(t, h, d, w / 2 - t / 2, h / 2, d / 2);    // צד ימין
-  addPart(w - t * 2, 0.02, d - 0.04, 0, h * 0.48, d / 2 - 0.01); // מדף פנימי
+  addPart(w, h, t, 0, h / 2, t / 2);
+  addPart(w, t, d, 0, t / 2, d / 2);
+  addPart(w, t, d, 0, h - t / 2, d / 2);
+  addPart(t, h, d, -w / 2 + t / 2, h / 2, d / 2);
+  addPart(t, h, d, w / 2 - t / 2, h / 2, d / 2);
+  addPart(w - t * 2, 0.02, d - 0.04, 0, h * 0.48, d / 2 - 0.01);
 
   const doors = [];
   if (doorCount === 2) {
@@ -248,7 +454,6 @@ function buildUpperCabinet(cx, yBot, zWall, w, h, d, cabMat, handleMat, doorCoun
       doors.push({ pivot, panel, side });
     }
   } else {
-    // דלת יחידה (ציר ימני נפתח החוצה למטבח)
     const pivot = new THREE.Group();
     pivot.position.set(w / 2 - 0.008, h / 2, d + 0.01);
     grp.add(pivot);
@@ -269,29 +474,25 @@ function buildUpperCabinet(cx, yBot, zWall, w, h, d, cabMat, handleMat, doorCoun
   });
   addUpdater((dt) => {
     ang += ((open ? Math.PI * 0.56 : 0) - ang) * Math.min(1, dt * 7);
-    doors.forEach(dr => {
-      dr.pivot.rotation.y = dr.side * ang;
-    });
+    doors.forEach(dr => { dr.pivot.rotation.y = dr.side * ang; });
   });
 
-  return {
-    shelf1Y: yBot + t,
-    shelf2Y: yBot + h * 0.48 + 0.01
-  };
+  return { shelf1Y: yBot + t, shelf2Y: yBot + h * 0.48 + 0.01 };
 }
 
 export function buildKitchen() {
-  const { wood, oak, marble, metal, matteBlack, chrome, glass } = getMats();
+  const { oak, marble, matteBlack, chrome, glass } = getMats();
 
   const cabCream = new THREE.MeshStandardMaterial({ color: 0xf0ebe1, roughness: 0.52 });
   const cabSage = new THREE.MeshStandardMaterial({ color: 0xd9dfd4, roughness: 0.58 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.78, roughness: 0.24 });
+  const steelDouble = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.78, roughness: 0.24, side: THREE.DoubleSide });
   const steelDark = new THREE.MeshStandardMaterial({ color: 0x7c8796, metalness: 0.82, roughness: 0.28 });
-  const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.4 });
+  const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.35, side: THREE.DoubleSide });
   const backsplashMat = new THREE.MeshStandardMaterial({ map: createBacksplashTex(), roughness: 0.35 });
 
   // ==========================================
-  // 1. חיפוי קיר + ארונות עליונים נפתחים מלאים בכלים
+  // 1. חיפוי קיר + ארונות עליונים נפתחים מלאים בכלים ובספלים לקפה
   // ==========================================
   makeBox(3.96, 0.96, 0.04, backsplashMat, 4.66, 1.4, -5.86, false, false);
 
@@ -299,51 +500,52 @@ export function buildKitchen() {
   const cab2 = buildUpperCabinet(4.61, 1.89, -5.86, 1.24, 0.78, 0.38, cabCream, matteBlack, 2, 'ארון כלים');
   const cab3 = buildUpperCabinet(6.48, 1.89, -5.86, 0.48, 0.78, 0.38, cabCream, matteBlack, 1, 'ארון תה ותבלינים');
 
-  // פס תאורה חם מתחת לארונות העליונים (ללא PointLight)
   makeBox(2.44, 0.015, 0.04, new THREE.MeshBasicMaterial({ color: 0xfff1cc }), 3.98, 1.882, -5.68, false, false);
 
-  // פריטים בתוך הארונות העליונים (נגישים רק כשפותחים את הדלתות!)
   const placeCabItem = (mesh, name, x, y, z, opts = {}) => {
     mesh.position.set(x, y, z);
     state.scene.add(mesh);
     return registerPickable(mesh, name, { radius: 0.075, ...opts });
   };
 
-  // ארון 1: ספלים, צנצנת קפה, צלחות ובקבוק שמן זית
-  placeCabItem(makeMugMesh(0x6b7b59), 'ספל זית', 2.98, cab1.shelf1Y, -5.66);
-  placeCabItem(makeMugMesh(0xd4a03e), 'ספל חרדל', 3.24, cab1.shelf1Y, -5.66);
-  placeCabItem(makeSpiceJarMesh(0x451a03, glass), 'צנצנת פולי קפה', 3.68, cab1.shelf1Y, -5.66);
+  // ארון 1: 3 ספלים (כולל ספל האספרסו הלבן!), צנצנת קפה, צלחות ושמן זית
+  const whiteMug = createInteractiveMug(0xf8f5ef, 'ספל אספרסו לבן');
+  whiteMug.bindItem(placeCabItem(whiteMug.mesh, 'ספל אספרסו לבן', 2.94, cab1.shelf1Y, -5.66, { tag: 'mug' }));
+
+  const oliveMug = createInteractiveMug(0x6b7b59, 'ספל זית');
+  oliveMug.bindItem(placeCabItem(oliveMug.mesh, 'ספל זית', 3.20, cab1.shelf1Y, -5.66, { tag: 'mug' }));
+
+  const mustardMug = createInteractiveMug(0xd4a03e, 'ספל חרדל');
+  mustardMug.bindItem(placeCabItem(mustardMug.mesh, 'ספל חרדל', 3.46, cab1.shelf1Y, -5.66, { tag: 'mug' }));
+
+  placeCabItem(makeSpiceJarMesh(0x451a03, glass, 'COFFEE'), 'צנצנת פולי קפה', 3.74, cab1.shelf1Y, -5.66);
   placeCabItem(makePlateMesh(0xf8f5ef), 'צלחת קרמיקה', 3.12, cab1.shelf2Y, -5.66);
-  placeCabItem(makePlateMesh(0xeae3d6), 'צלחת הגשה', 3.12, cab1.shelf2Y + 0.022, -5.66);
-  const oilBottle = new THREE.Group();
-  const oBody = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0x4d7c0f, transparent: true, opacity: 0.85, roughness: 0.15 }));
-  oBody.position.y = 0.09; oilBottle.add(oBody);
-  const oNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.2 }));
-  oNeck.position.y = 0.21; oilBottle.add(oNeck);
-  placeCabItem(oilBottle, 'שמן זית', 3.68, cab1.shelf2Y, -5.66);
+  placeCabItem(makePlateMesh(0xeae3d6), 'צלחת הגשה', 3.12, cab1.shelf2Y + 0.025, -5.66);
+  placeCabItem(makeOliveOilMesh(chrome), 'שמן זית', 3.68, cab1.shelf2Y, -5.66);
 
   // ארון 2: קערה, כוסות זכוכית, דגני בוקר וצנצנת דבש
-  const bowl = makeLathe([[0.045, 0], [0.08, 0.025], [0.095, 0.075], [0.085, 0.078], [0.07, 0.028]], ceramicMat, 0, 0, 0, { segments: 14 });
+  const bowl = makeLathe([[0, 0], [0.045, 0], [0.082, 0.028], [0.096, 0.076], [0.088, 0.078], [0.072, 0.028], [0, 0.012]], ceramicMat, 0, 0, 0, { segments: 16 });
   placeCabItem(bowl, 'קערת קרמיקה', 4.30, cab2.shelf1Y, -5.66);
   for (const [idx, gx] of [[1, 4.74], [2, 4.94]]) {
-    const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.105, 12), glass);
-    gl.position.y = 0.052;
-    const gg = new THREE.Group(); gg.add(gl);
-    placeCabItem(gg, `כוס זכוכית ${idx}`, gx, cab2.shelf1Y, -5.66);
+    const gl = makeLathe([[0, 0], [0.028, 0], [0.034, 0.105], [0.031, 0.105], [0.025, 0.01], [0, 0.008]], glass, 0, 0, 0, { segments: 14 });
+    placeCabItem(gl, `כוס זכוכית ${idx}`, gx, cab2.shelf1Y, -5.66);
   }
   const cereal = new THREE.Mesh(
     new THREE.BoxGeometry(0.15, 0.22, 0.065),
-    new THREE.MeshStandardMaterial({ map: createLabelTex('#fef08a', '#ea580c', 'CRUNCH', 'OATS'), roughness: 0.6 })
+    new THREE.MeshStandardMaterial({ map: createPackageTex('#fef08a', '#ea580c', 'CRUNCH', 'HONEY OATS'), roughness: 0.55 })
   );
   cereal.position.y = 0.11;
   const cerealGrp = new THREE.Group(); cerealGrp.add(cereal);
-  placeCabItem(cerealGrp, 'דגני בוקר', 4.34, cab2.shelf2Y, -5.66);
-  placeCabItem(makeSpiceJarMesh(0xd97706, glass), 'צנצנת דבש', 4.86, cab2.shelf2Y, -5.66);
+  placeCabItem(cerealGrp, 'דגני בוקר', 4.34, cab2.shelf2Y, -5.66, {
+    useLabel: '🥣 נשנש דגני בוקר',
+    onUse: () => { consumeHeldItem(); showToast('🥣 קראנץ׳! דגני בוקר מתוקים'); }
+  });
+  placeCabItem(makeSpiceJarMesh(0xd97706, glass, 'HONEY'), 'צנצנת דבש', 4.86, cab2.shelf2Y, -5.66);
 
   // ארון 3: קופסת תה
   const teaBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.13, 0.09, 0.08),
-    new THREE.MeshStandardMaterial({ map: createLabelTex('#dcfce7', '#15803d', 'TEA', 'MINT'), roughness: 0.55 })
+    new THREE.MeshStandardMaterial({ map: createPackageTex('#dcfce7', '#15803d', 'MINT TEA', '20 BAGS'), roughness: 0.55 })
   );
   teaBox.position.y = 0.045;
   const teaGrp = new THREE.Group(); teaGrp.add(teaBox);
@@ -363,32 +565,46 @@ export function buildKitchen() {
   makeBox(0.66, topH, 0.28, marble, 4.55, topY, -5.72, false, true);
   makeBox(0.66, topH, 0.22, marble, 4.55, topY, -5.03, false, true);
 
-  // 3 מגירות מלאות בחפצים מפורטים (ניתנים להחזרה והעברה בין מגירות)
+  // 3 מגירות מלאות בחפצים מפורטים
   const kCounter = new THREE.Group();
   kCounter.position.set(4.62, 0, -5.4);
   state.scene.add(kCounter);
 
   buildDrawer(kCounter, -1.35, 0.64, 0.18, 0.94, 0.22, 0.52, 'מגירת מטבח', [
-    { name: 'לימון', make: () => makeLemonMesh() },
-    { name: 'מלחייה', make: () => makeSaltShakerMesh(chrome, glass) }
+    {
+      name: 'לימון', tag: 'lemon', make: () => makeLemonMesh(),
+      useLabel: '🍋 נגוס בלימון',
+      onUse: () => { consumeHeldItem(); showToast('🍋 אווץ׳ חמוץץץ! כל הפרצוף התכווץ!'); }
+    },
+    { name: 'מלחייה', tag: 'salt', make: () => makeSaltShakerMesh(chrome, glass) }
   ]);
   buildDrawer(kCounter, -0.07, 0.44, 0.18, 0.94, 0.22, 0.52, 'מגירת סכו״ם', [
     { name: 'כף עץ', tag: 'spoon', make: () => makeWoodenSpoonMesh(oak) },
-    { name: 'תרווד', make: () => makeSpatulaMesh(oak, chrome) }
-  ]);
-  buildDrawer(kCounter, 1.15, 0.64, 0.18, 0.94, 0.22, 0.52, 'מגירת תבלינים', [
-    { name: 'ספל אדום', make: () => makeMugMesh(0xdc2626) },
-    { name: 'צנצנת פפריקה', make: () => makeSpiceJarMesh(0xb91c1c, glass) }
+    { name: 'תרווד', tag: 'spatula', make: () => makeSpatulaMesh(oak, chrome) }
   ]);
 
+  const redMug = createInteractiveMug(0xdc2626, 'ספל אדום');
+  buildDrawer(kCounter, 1.15, 0.64, 0.18, 0.94, 0.22, 0.52, 'מגירת תבלינים', [
+    { name: 'ספל אדום', tag: 'mug', make: () => redMug.mesh },
+    { name: 'צנצנת פפריקה', tag: 'paprika', make: () => makeSpiceJarMesh(0xb91c1c, glass, 'PAPRIKA') }
+  ]);
+  const redMugItem = state.pickables.find(p => p.mesh === redMug.mesh);
+  if (redMugItem) redMug.bindItem(redMugItem);
+
+  // מטלית מטבח ליד הכיור (לניקוי שלוליות קפה מהשיש!)
+  const clothMesh = makeKitchenClothMesh();
+  clothMesh.position.set(3.82, 0.924, -5.12);
+  state.scene.add(clothMesh);
+  registerPickable(clothMesh, 'מטלית מטבח', { radius: 0.08, tag: 'cloth' });
+
   // ==========================================
-  // 3. כיור נירוסטה שקוע אמיתי (19 ס״מ) + ברז ברבור (TubeGeometry)
+  // 3. כיור נירוסטה שקוע אמיתי + ברז ברבור + שטיפת ספלים מלוכלכים
   // ==========================================
   const sinkX = 4.55, sinkZ = -5.36;
   const basinW = 0.66, basinD = 0.44, basinH = 0.19;
   const basinBotY = 0.92 - basinH;
 
-  makeBox(basinW, 0.02, basinD, steelDark, sinkX, basinBotY, sinkZ, false, true);
+  const basinFloor = makeBox(basinW, 0.02, basinD, steelDark, sinkX, basinBotY, sinkZ, false, true);
   makeBox(basinW, basinH, 0.02, steelMat, sinkX, basinBotY + basinH / 2, sinkZ - basinD / 2 + 0.01, false, false);
   makeBox(basinW, basinH, 0.02, steelMat, sinkX, basinBotY + basinH / 2, sinkZ + basinD / 2 - 0.01, false, false);
   makeBox(0.02, basinH, basinD, steelMat, sinkX - basinW / 2 + 0.01, basinBotY + basinH / 2, sinkZ, false, false);
@@ -422,25 +638,16 @@ export function buildKitchen() {
   state.scene.add(fGroup);
 
   const fBase = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.07, 12), chrome);
-  fBase.position.y = 0.035;
-  fGroup.add(fBase);
+  fBase.position.y = 0.035; fGroup.add(fBase);
 
   makeTube([
-    [0, 0.05, 0],
-    [0, 0.24, 0.01],
-    [0, 0.34, 0.09],
-    [0, 0.33, 0.20],
-    [0, 0.24, 0.25]
+    [0, 0.05, 0], [0, 0.24, 0.01], [0, 0.34, 0.09], [0, 0.33, 0.20], [0, 0.24, 0.25]
   ], 0.013, chrome, { parent: fGroup, tubularSegments: 16, radialSegments: 8 });
 
   const mixerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), chrome);
-  mixerHub.rotation.z = Math.PI / 2;
-  mixerHub.position.set(0.032, 0.055, 0);
-  fGroup.add(mixerHub);
+  mixerHub.rotation.z = Math.PI / 2; mixerHub.position.set(0.032, 0.055, 0); fGroup.add(mixerHub);
   const mixerLever = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.085, 8), chrome);
-  mixerLever.position.set(0.052, 0.085, 0.02);
-  mixerLever.rotation.x = 0.45;
-  fGroup.add(mixerLever);
+  mixerLever.position.set(0.052, 0.085, 0.02); mixerLever.rotation.x = 0.45; fGroup.add(mixerLever);
 
   makeLathe([[0.032, 0], [0.038, 0.03], [0.036, 0.1], [0.018, 0.125], [0.016, 0.145]],
     new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.4 }), 4.98, 0.92, -5.65, { segments: 12 });
@@ -473,6 +680,7 @@ export function buildKitchen() {
       new THREE.SphereGeometry(0.009, 6, 6),
       new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 })
     );
+    drop.userData.ignoreRaycast = true;
     waterGroup.add(drop);
     splashDrops.push(drop);
   }
@@ -480,6 +688,32 @@ export function buildKitchen() {
   registerInteractable(fGroup, () => (waterGroup.visible ? '🚰 סגור ברז מטבח' : '🚰 פתח ברז מטבח'), () => {
     waterGroup.visible = !waterGroup.visible;
   }, 4.5);
+
+  const handleSinkWash = () => {
+    const mugApi = state.heldItem?.mugApi;
+    if (mugApi && mugApi.isDirty()) {
+      if (!waterGroup.visible) {
+        showToast('🚰 פתח קודם את ברז המים כדי לשטוף את הספל!');
+        return;
+      }
+      mugApi.wash();
+    } else if (mugApi && !mugApi.isDirty()) {
+      showToast('✨ הספל הזה כבר נקי לגמרי!');
+    } else {
+      waterGroup.visible = !waterGroup.visible;
+    }
+  };
+
+  const sinkWashLabel = () => {
+    const mugApi = state.heldItem?.mugApi;
+    if (mugApi && mugApi.isDirty()) {
+      return waterGroup.visible ? '🧼 שטוף ספל מלוכלך' : '🚰 פתח קודם ברז לשטיפה';
+    }
+    return waterGroup.visible ? '🚰 סגור ברז מטבח' : '🚰 פתח ברז מטבח';
+  };
+
+  registerInteractable(basinFloor, sinkWashLabel, handleSinkWash, 4.5);
+  registerInteractable(waterStream, sinkWashLabel, handleSinkWash, 4.5);
 
   addUpdater((dt, t) => {
     if (!waterGroup.visible) return;
@@ -497,7 +731,7 @@ export function buildKitchen() {
   });
 
   // ==========================================
-  // 4. כיריים גז + קולט אדים + סיר (ניתן לערבוב עם כף העץ!) + מחבת
+  // 4. כיריים גז + סיר חלול עם מרק אמיתי + אנימציית ערבוב עם הכף + תיבול
   // ==========================================
   const stoveX = 5.75, stoveZ = -5.36;
   const stoveBase = makeRoundedBox(0.78, 0.026, 0.56, 0.015, matteBlack, stoveX, 0.933, stoveZ);
@@ -516,10 +750,8 @@ export function buildKitchen() {
   }
 
   const burnerCoords = [
-    [-0.18, -0.12, 0.055],
-    [0.18, -0.12, 0.048],
-    [-0.18, 0.10, 0.062],
-    [0.18, 0.10, 0.058]
+    [-0.18, -0.12, 0.055], [0.18, -0.12, 0.048],
+    [-0.18, 0.10, 0.062], [0.18, 0.10, 0.058]
   ];
   const flameRings = [];
   const gasFlameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
@@ -527,7 +759,6 @@ export function buildKitchen() {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 0.016, 12), steelDark);
     cap.position.set(stoveX + bx, 0.952, stoveZ + bz);
     state.scene.add(cap);
-
     const flame = new THREE.Mesh(new THREE.TorusGeometry(r * 1.08, 0.01, 6, 16), gasFlameMat);
     flame.rotation.x = Math.PI / 2;
     flame.position.set(stoveX + bx, 0.956, stoveZ + bz);
@@ -536,60 +767,98 @@ export function buildKitchen() {
     flameRings.push(flame);
   });
 
-  // סיר נירוסטה עם מרק פנימי ומכסה זכוכית שמתרומם בערבוב
+  // סיר חלול אמיתי (openEnded: true) כדי שיראו את המרק המבעבע בפנים!
   const potX = stoveX - 0.18, potZ = stoveZ + 0.10;
   const potGrp = new THREE.Group();
   potGrp.position.set(potX, 0.968, potZ);
   state.scene.add(potGrp);
 
-  const potBody = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.13, 16), steelMat);
-  potBody.position.y = 0.065; potBody.castShadow = true; potGrp.add(potBody);
-  for (const sx of [-0.125, 0.125]) {
+  const potWall = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.106, 0.132, 18, 1, true), steelDouble);
+  potWall.position.y = 0.066; potWall.castShadow = true; potGrp.add(potWall);
+  const potBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.012, 18), steelDark);
+  potBottom.position.y = 0.006; potGrp.add(potBottom);
+  const potRim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.005, 6, 18), chrome);
+  potRim.rotation.x = Math.PI / 2; potRim.position.y = 0.132; potGrp.add(potRim);
+
+  for (const sx of [-0.128, 0.128]) {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.007, 6, 10, Math.PI), matteBlack);
     h.position.set(sx, 0.10, 0);
     h.rotation.z = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
     potGrp.add(h);
   }
 
-  // מרק כתום עם עשבי תיבול בתוך הסיר
+  // מרק ירקות עשיר בתוך הסיר (גזר, תפו״א, עשבי תיבול ובועות)
   const soupPivot = new THREE.Group();
-  soupPivot.position.y = 0.115;
+  soupPivot.position.y = 0.098;
   potGrp.add(soupPivot);
-  const soupDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.104, 0.104, 0.012, 16),
-    new THREE.MeshStandardMaterial({ color: 0xea7a26, roughness: 0.25 })
-  );
+  const soupMat = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.22 });
+  const soupDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.106, 0.014, 18), soupMat);
   soupPivot.add(soupDisc);
-  for (let i = 0; i < 6; i++) {
-    const herb = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.006, 0.01), new THREE.MeshStandardMaterial({ color: 0x15803d }));
-    const a = i * 1.05;
-    herb.position.set(Math.cos(a) * 0.055, 0.007, Math.sin(a) * 0.055);
+
+  const carrotMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+  const potatoMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.65 });
+  const herbMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.25;
+    const carrot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.008, 10), carrotMat);
+    carrot.position.set(Math.cos(a) * 0.055, 0.009, Math.sin(a) * 0.055);
+    soupPivot.add(carrot);
+
+    const potat = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.018), potatoMat);
+    potat.position.set(Math.cos(a + 0.6) * 0.036, 0.008, Math.sin(a + 0.6) * 0.036);
+    potat.rotation.y = a;
+    soupPivot.add(potat);
+
+    const herb = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.005, 0.009), herbMat);
+    herb.position.set(Math.cos(a + 1.1) * 0.075, 0.009, Math.sin(a + 1.1) * 0.075);
+    herb.rotation.y = a * 2;
     soupPivot.add(herb);
   }
 
-  const lidPivot = new THREE.Group();
-  lidPivot.position.y = 0.135;
-  potGrp.add(lidPivot);
-  const potLid = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.118, 0.014, 16), glass);
-  lidPivot.add(potLid);
-  const lidKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 0.022, 10), matteBlack);
-  lidKnob.position.y = 0.016;
-  lidPivot.add(lidKnob);
+  const soupBubbles = [];
+  const bubMat = new THREE.MeshStandardMaterial({ color: 0xfba95b, roughness: 0.25 });
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), bubMat);
+    b.position.set(Math.cos(i * 1.6) * 0.04, 0.008, Math.sin(i * 1.6) * 0.04);
+    b.visible = false;
+    soupPivot.add(b);
+    soupBubbles.push(b);
+  }
 
-  // מחבת עם ביצת עין
+  // כף עץ לאנימציית הערבוב בתוך הסיר
+  const stirSpoonPivot = new THREE.Group();
+  stirSpoonPivot.position.y = 0.105;
+  stirSpoonPivot.visible = false;
+  potGrp.add(stirSpoonPivot);
+  const stirSpoon = makeWoodenSpoonMesh(oak);
+  stirSpoon.rotation.x = Math.PI * 0.34;
+  stirSpoon.position.set(0.04, 0.08, -0.02);
+  stirSpoonPivot.add(stirSpoon);
+
+  // מכסה זכוכית שקוף עם שפת נירוסטה
+  const lidPivot = new THREE.Group();
+  lidPivot.position.y = 0.136;
+  potGrp.add(lidPivot);
+  const potLid = new THREE.Mesh(new THREE.CylinderGeometry(0.114, 0.118, 0.01, 18), glass);
+  lidPivot.add(potLid);
+  const lidEdge = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.004, 6, 18), chrome);
+  lidEdge.rotation.x = Math.PI / 2; lidPivot.add(lidEdge);
+  const lidKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 0.022, 10), matteBlack);
+  lidKnob.position.y = 0.016; lidPivot.add(lidKnob);
+
+  // מחבת חלולה ב-LatheGeometry עם ביצת עין
   const panX = stoveX + 0.18, panZ = stoveZ + 0.10;
   const panGrp = new THREE.Group();
   panGrp.position.set(panX, 0.968, panZ);
   state.scene.add(panGrp);
-  const panBody = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.038, 16), matteBlack);
-  panBody.position.y = 0.019; panGrp.add(panBody);
-  const panHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.18, 8), matteBlack);
-  panHandle.rotation.x = Math.PI / 2 - 0.18;
-  panHandle.position.set(0, 0.048, 0.18); panGrp.add(panHandle);
-  const eggWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.008, 12), ceramicMat);
-  eggWhite.position.set(-0.01, 0.026, -0.01); panGrp.add(eggWhite);
-  const eggYolk = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3 }));
-  eggYolk.scale.y = 0.55; eggYolk.position.set(-0.005, 0.032, -0.005); panGrp.add(eggYolk);
+  makeLathe([[0, 0], [0.095, 0], [0.118, 0.036], [0.114, 0.038], [0.092, 0.006], [0, 0.006]],
+    matteBlack, 0, 0, 0, { parent: panGrp, segments: 18 });
+  const panHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.18, 8), matteBlack);
+  panHandle.rotation.x = Math.PI / 2 - 0.18; panHandle.position.set(0, 0.048, 0.18); panGrp.add(panHandle);
+  const eggWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.056, 0.007, 14), ceramicMat);
+  eggWhite.position.set(-0.01, 0.011, -0.01); panGrp.add(eggWhite);
+  const eggYolk = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 8), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25 }));
+  eggYolk.scale.y = 0.55; eggYolk.position.set(-0.005, 0.018, -0.005); panGrp.add(eggYolk);
 
   const steamParticles = [];
   const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false });
@@ -604,11 +873,14 @@ export function buildKitchen() {
   let stoveOn = false;
   let stirTimer = 0;
   let stirCount = 0;
+  let hiddenHeldForStir = null;
+
   const toggleStove = () => {
     stoveOn = !stoveOn;
     flameRings.forEach(f => { f.visible = stoveOn; });
     steamParticles.forEach(sp => { sp.visible = stoveOn; });
-    showToast(stoveOn ? '🔥 כיריים הגז דולקות! אפשר לערבב עם כף עץ' : '🍳 כיריים הגז כובו');
+    soupBubbles.forEach(b => { b.visible = stoveOn; });
+    showToast(stoveOn ? '🔥 כיריים הגז דולקות! המרק מבעבע — אפשר לערבב עם כף עץ' : '🍳 כיריים הגז כובו');
   };
 
   registerInteractable(stoveBase, () => (stoveOn ? '🔥 כבה כיריים גז' : '🔥 הדלק כיריים גז'), toggleStove, 4.5);
@@ -617,22 +889,36 @@ export function buildKitchen() {
   registerInteractable(
     potGrp,
     () => {
-      if (state.heldItem?.tag === 'spoon') {
-        return stoveOn ? '🥄 ערבב את התבשיל בסיר' : '🔥 הדלק קודם את הכיריים';
-      }
+      const tag = state.heldItem?.tag;
+      if (tag === 'spoon') return stoveOn ? '🥄 ערבב את המרק בסיר' : '🔥 הדלק קודם את הכיריים';
+      if (tag === 'salt') return '🧂 הוסף קורט מלח למרק';
+      if (tag === 'paprika') return '🌶️ הוסף פפריקה למרק';
+      if (tag === 'lemon') return '🍋 סחוט לימון לתוך המרק';
       return stoveOn ? '🔥 כבה כיריים גז' : '🔥 הדלק כיריים גז';
     },
     () => {
-      if (state.heldItem?.tag === 'spoon') {
+      const tag = state.heldItem?.tag;
+      if (tag === 'spoon') {
         if (!stoveOn) {
           showToast('🔥 הדלק קודם את הכיריים כדי לבשל ולערבב!');
           return;
         }
-        stirTimer = 2.0;
+        if (stirTimer > 0) return;
+        stirTimer = 2.4;
         stirCount++;
+        stirSpoonPivot.visible = true;
+        hiddenHeldForStir = state.heldItem;
+        hiddenHeldForStir.mesh.visible = false;
         showToast(stirCount === 1
-          ? '🥄 מערבב את המרק כמו שף! הריח ממלא את הבית'
-          : '👨‍🍳 התבשיל מבעבע במושלמות!');
+          ? '🥄 מערבב את מרק הירקות כמו שף! הריח ממלא את המטבח'
+          : '👨‍🍳 המרק מבעבע ומעורבב במושלמות!');
+      } else if (tag === 'salt') {
+        showToast('🧂 הוספת קורט מלח! בדיוק במידה הנכונה');
+      } else if (tag === 'paprika') {
+        soupMat.color.setHex(0xc2410c);
+        showToast('🌶️ הוספת פפריקה! המרק קיבל צבע וטעם פיקנטי');
+      } else if (tag === 'lemon') {
+        showToast('🍋 סחטת כמה טיפות לימון למרק — שדרוג של שפים!');
       } else {
         toggleStove();
       }
@@ -644,10 +930,21 @@ export function buildKitchen() {
     if (stirTimer > 0) {
       stirTimer = Math.max(0, stirTimer - dt);
       soupPivot.rotation.y += dt * 7.5;
-      lidPivot.position.y += (0.24 - lidPivot.position.y) * Math.min(1, dt * 8);
-      lidPivot.rotation.z += (0.35 - lidPivot.rotation.z) * Math.min(1, dt * 8);
+      stirSpoonPivot.rotation.y += dt * 7.5;
+      stirSpoon.position.y = 0.08 + Math.sin(t * 14) * 0.012;
+      lidPivot.position.y += (0.25 - lidPivot.position.y) * Math.min(1, dt * 8);
+      lidPivot.position.x += (-0.12 - lidPivot.position.x) * Math.min(1, dt * 8);
+      lidPivot.rotation.z += (0.42 - lidPivot.rotation.z) * Math.min(1, dt * 8);
+      if (stirTimer === 0) {
+        stirSpoonPivot.visible = false;
+        if (hiddenHeldForStir) {
+          hiddenHeldForStir.mesh.visible = true;
+          hiddenHeldForStir = null;
+        }
+      }
     } else {
-      lidPivot.position.y += (0.135 - lidPivot.position.y) * Math.min(1, dt * 8);
+      lidPivot.position.y += (0.136 - lidPivot.position.y) * Math.min(1, dt * 8);
+      lidPivot.position.x += (0 - lidPivot.position.x) * Math.min(1, dt * 8);
       lidPivot.rotation.z += (0 - lidPivot.rotation.z) * Math.min(1, dt * 8);
     }
 
@@ -655,6 +952,11 @@ export function buildKitchen() {
     flameRings.forEach((f, i) => {
       const s = 0.95 + Math.sin(t * 24 + i * 1.7) * 0.08;
       f.scale.set(s, s, 1);
+    });
+    soupBubbles.forEach((b, i) => {
+      const p = (t * 2.2 + i * 0.25) % 1;
+      b.scale.setScalar(0.4 + Math.sin(p * Math.PI) * 0.9);
+      b.position.y = 0.006 + p * 0.008;
     });
     const steamSpeed = stirTimer > 0 ? 0.72 : 0.42;
     steamParticles.forEach((sp, i) => {
@@ -675,7 +977,7 @@ export function buildKitchen() {
   makeBox(0.68, 0.012, 0.07, new THREE.MeshBasicMaterial({ color: 0xffe8b6 }), stoveX, 1.906, -5.78, false, false);
 
   // ==========================================
-  // 5. מכונת אספרסו — מזיגה לכוס והרמה/שתייה בנפרד!
+  // 5. מכונת אספרסו — עובדת עם כל ספל נקי, שופכת על השיש בלי ספל!
   // ==========================================
   const espPos = new THREE.Vector3(3.16, 0.92, -5.42);
   const esp = new THREE.Group();
@@ -704,78 +1006,110 @@ export function buildKitchen() {
   const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.15, 6), chrome);
   wand.position.set(0.12, 0.17, 0.16); wand.rotation.z = -0.2; esp.add(wand);
 
-  const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.14, 6), new THREE.MeshBasicMaterial({ color: 0x451a03 }));
-  pour.position.set(0, 0.125, 0.17); pour.visible = false; esp.add(pour);
+  const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 6), new THREE.MeshBasicMaterial({ color: 0x451a03 }));
+  pour.position.set(0, 0.115, 0.17); pour.visible = false; esp.add(pour);
 
-  // ספל אספרסו עצמאי שניתן להרים, למלא ולשתות ממנו בנפרד
-  const cupTrayPos = new THREE.Vector3(espPos.x, espPos.y + 0.004, espPos.z + 0.17);
-  const espCup = makeMugMesh(0xf8f5ef);
-  espCup.scale.setScalar(0.82);
-  espCup.position.copy(cupTrayPos);
-  state.scene.add(espCup);
-
-  const coffeeLiquid = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.036, 0.035, 0.012, 12),
-    new THREE.MeshStandardMaterial({ color: 0x5c2c0e, roughness: 0.2 })
+  // שלולית קפה על השיש (מופיעה אם מוזגים בלי ספל!)
+  const spillMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.46, 0.38),
+    new THREE.MeshBasicMaterial({ map: createSpillTex(), transparent: true, depthWrite: false })
   );
-  coffeeLiquid.position.y = 0.088;
-  coffeeLiquid.visible = false;
-  espCup.add(coffeeLiquid);
+  spillMesh.rotation.x = -Math.PI / 2;
+  spillMesh.position.set(espPos.x, 0.924, espPos.z + 0.24);
+  spillMesh.visible = false;
+  state.scene.add(spillMesh);
 
-  let cupFilled = false;
+  registerInteractable(
+    spillMesh,
+    () => (state.heldItem?.tag === 'cloth' ? '🧽 נגב שלולית קפה מהשיש' : '☕ שלולית קפה (צריך מטלית לניקוי)'),
+    () => {
+      if (state.heldItem?.tag === 'cloth') {
+        spillMesh.visible = false;
+        showToast('✨ השיש נקי ומבריק! כל הכבוד');
+      } else {
+        showToast('🧽 אי אפשר לנקות קפה בידיים! קח את מטלית המטבח ליד הכיור');
+      }
+    },
+    4.2
+  );
+
+  const cupTrayPos = new THREE.Vector3(espPos.x, espPos.y + 0.004, espPos.z + 0.17);
   let brewing = false;
-
-  const espCupItem = registerPickable(espCup, 'ספל אספרסו ריק', { radius: 0.06, tag: 'espresso_cup' });
-
-  const drinkEspresso = () => {
-    if (!cupFilled) return;
-    cupFilled = false;
-    coffeeLiquid.visible = false;
-    espCupItem.name = 'ספל אספרסו ריק';
-    espCupItem.onUse = null;
-    espCupItem.useLabel = null;
-    state.player.speedBoost = 30;
-    showToast('☕ אחחח... אספרסו מעולה! בוסט קפאין ל-30 שניות ⚡');
-  };
+  const dirtyQuips = [
+    '🤢 איכס! הספל הזה מלוכלך מהקפה הקודם — שטוף אותו קודם בכיור!',
+    '🤨 למזוג אספרסו טרי לספל מלוכלך? פתח את הברז בכיור ושטוף אותו!',
+    '🧼 הבריסטה מסרב לעבוד עם ספל לא שטוף! קפוץ לכיור לשטיפה זריזה'
+  ];
+  let quipIdx = 0;
 
   registerInteractable(
     espBody,
-    () => (brewing ? '☕ מוזג אספרסו...' : '☕ מזוג אספרסו לספל'),
+    () => {
+      if (brewing) return '☕ מוזג אספרסו...';
+      if (state.heldItem?.tag === 'mug') {
+        const api = state.heldItem.mugApi;
+        if (api.isDirty()) return '☕ מזוג אספרסו (ספל מלוכלך!)';
+        if (api.isFilled()) return '☕ הספל כבר מלא';
+        return '☕ שים ספל ומזוג אספרסו';
+      }
+      return '☕ הפעל מכונת אספרסו (אין ספל!)';
+    },
     () => {
       if (brewing) return;
-      if (espCupItem.held) {
-        espCupItem.held = false;
-        state.heldItem = null;
-        document.getElementById('hold-bar').classList.add('hidden');
+      const held = state.heldItem;
+
+      // מקרה 1: מוזגים בלי ספל ביד -> השיש מתלכלך!
+      if (!held || held.tag !== 'mug') {
+        brewing = true;
+        pour.visible = true;
+        showToast('😱 אופס! הפעלת את המכונה בלי ספל — הקפה נשפך על השיש!');
+        setTimeout(() => {
+          pour.visible = false;
+          brewing = false;
+          spillMesh.visible = true;
+          showToast('🧽 קח את מטלית המטבח ליד הכיור כדי לנקות את השיש');
+        }, 1400);
+        return;
       }
-      if (espCupItem.parentDrawer) {
-        state.scene.add(espCup);
-        espCupItem.parentDrawer = null;
+
+      const api = held.mugApi;
+      // מקרה 2: ספל מלוכלך -> הודעה משעשעת
+      if (api.isDirty()) {
+        showToast(dirtyQuips[quipIdx % dirtyQuips.length]);
+        quipIdx++;
+        return;
       }
-      espCupItem.dynamic = false;
-      espCupItem.vel.set(0, 0, 0);
-      espCup.position.copy(cupTrayPos);
-      espCup.visible = true;
+      // מקרה 3: ספל כבר מלא
+      if (api.isFilled()) {
+        showToast('☕ הספל כבר מלא בקפה חם! תשתה אותו קודם');
+        return;
+      }
+
+      // מקרה 4: ספל נקי וריק -> מניחים על המכונה ומוזגים!
+      held.held = false;
+      held.dynamic = false;
+      held.vel.set(0, 0, 0);
+      state.heldItem = null;
+      document.getElementById('hold-bar').classList.add('hidden');
+      state.scene.add(held.mesh);
+      held.parentDrawer = null;
+      held.mesh.position.copy(cupTrayPos);
 
       brewing = true;
       pour.visible = true;
-      showToast('☕ מוזג אספרסו טרי...');
+      showToast('☕ מוזג אספרסו טרי לתוך ' + api.baseName + '...');
       setTimeout(() => {
         pour.visible = false;
         brewing = false;
-        cupFilled = true;
-        coffeeLiquid.visible = true;
-        espCupItem.name = 'ספל אספרסו חם';
-        espCupItem.useLabel = '☕ שתה אספרסו (בוסט!)';
-        espCupItem.onUse = drinkEspresso;
-        showToast('☕ האספרסו מוכן! הרם את הספל ושתה');
+        api.fill();
+        showToast('☕ האספרסו מוכן! הרם את הספל ושתה לבוסט מהירות');
       }, 1500);
     },
     4.5
   );
 
   // ==========================================
-  // 6. מקרר French Door + מקפיא חלול מלא בפריטים
+  // 6. מקרר French Door (ניתן להחזיר חפצים למדפים!) + מקפיא מלא
   // ==========================================
   const frX = 6.44, frZ = -4.05;
   const fridge = new THREE.Group();
@@ -810,15 +1144,20 @@ export function buildKitchen() {
     sideInt.position.set(sx * 0.92, 1.38, -0.01); fridge.add(sideInt);
   }
 
+  // מדפי זכוכית עם blocksRaycast = true כדי שאפשר יהיה להניח חפצים חזרה במקרר!
   for (const sy of [1.02, 1.36, 1.70]) {
     const shelfG = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.022, 0.56), glass);
-    shelfG.position.set(0, sy, -0.02); fridge.add(shelfG);
+    shelfG.position.set(0, sy, -0.02);
+    shelfG.userData.blocksRaycast = true;
+    fridge.add(shelfG);
     const shelfTrim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.026, 0.022), fIntMat);
     shelfTrim.position.set(0, sy, 0.26); fridge.add(shelfTrim);
   }
 
   const crisper = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.20, 0.52), binMat);
-  crisper.position.set(0, 0.83, -0.02); fridge.add(crisper);
+  crisper.position.set(0, 0.83, -0.02);
+  crisper.userData.blocksRaycast = true;
+  fridge.add(crisper);
   [0x22c55e, 0xef4444, 0xf97316, 0x84cc16].forEach((col, i) => {
     const v = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
     v.position.set(-0.24 + i * 0.16, 0.80, 0.04); fridge.add(v);
@@ -846,10 +1185,7 @@ export function buildKitchen() {
     const doorPanel = makeRoundedBox(0.47, 1.30, 0.06, 0.015, fExtMat, -side * 0.24, 0, 0, { parent: pivot });
     const hx = -side * 0.42;
     makeTube([
-      [hx, 0.34, 0.03],
-      [hx, 0.32, 0.075],
-      [hx, -0.32, 0.075],
-      [hx, -0.34, 0.03]
+      [hx, 0.34, 0.03], [hx, 0.32, 0.075], [hx, -0.32, 0.075], [hx, -0.34, 0.03]
     ], 0.012, chrome, { parent: pivot, tubularSegments: 12, radialSegments: 7 });
 
     for (const by of [-0.36, 0.08]) {
@@ -882,7 +1218,7 @@ export function buildKitchen() {
   registerInteractable(leftDoor.doorPanel, () => (fOpen ? '🧊 סגור מקרר' : '🧊 פתח מקרר French Door'), toggleFridge, 4.5);
   registerInteractable(rightDoor.doorPanel, () => (fOpen ? '🧊 סגור מקרר' : '🧊 פתח מקרר French Door'), toggleFridge, 4.5);
 
-  // מגירת מקפיא תחתונה חלולה עם פריטים קפואים (ותומכת בהחזרת חפצים!)
+  // מגירת מקפיא תחתונה חלולה עם פריטים קפואים
   const freezerGrp = new THREE.Group();
   freezerGrp.position.set(0, 0.38, 0.35);
   fridge.add(freezerGrp);
@@ -892,10 +1228,7 @@ export function buildKitchen() {
 
   const freezerFront = makeRoundedBox(0.95, 0.58, 0.06, 0.015, fExtMat, 0, 0, 0, { parent: freezerGrp });
   makeTube([
-    [-0.28, 0.20, 0.03],
-    [-0.26, 0.20, 0.075],
-    [0.26, 0.20, 0.075],
-    [0.28, 0.20, 0.03]
+    [-0.28, 0.20, 0.03], [-0.26, 0.20, 0.075], [0.26, 0.20, 0.075], [0.28, 0.20, 0.03]
   ], 0.012, chrome, { parent: freezerGrp, tubularSegments: 12, radialSegments: 7 });
 
   const frzBot = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.025, 0.50), fIntMat);
@@ -910,7 +1243,6 @@ export function buildKitchen() {
     frzSide.position.set(sx, -0.08, -0.28); freezerGrp.add(frzSide);
   }
 
-  // פריטים בתוך המקפיא (זזים יחד עם המגירה)
   const addFreezerItem = (mesh, name, lx, lz, opts = {}) => {
     mesh.position.set(lx, -0.205, lz);
     freezerGrp.add(mesh);
@@ -918,8 +1250,8 @@ export function buildKitchen() {
   };
 
   addFreezerItem(makeIceCreamTubMesh(), 'גלידת שוקולד', -0.24, -0.25, {
-    useLabel: '🍨 אכול כף גלידה',
-    onUse: () => { consumeHeldItem(); showToast('🍨 יאמי! גלידה קפואה ומתוקה'); }
+    useLabel: '🍨 אכול גלידת שוקולד',
+    onUse: () => { consumeHeldItem(); showToast('🍨 יאמי! גלידת שוקולד קפואה ומתוקה'); }
   });
   addFreezerItem(makePopsicleMesh(), 'ארטיק תות', 0.0, -0.18, {
     useLabel: '🍦 אכול ארטיק תות',
@@ -931,7 +1263,10 @@ export function buildKitchen() {
   );
   pizzaBox.position.y = 0.018;
   const pizzaGrp = new THREE.Group(); pizzaGrp.add(pizzaBox);
-  addFreezerItem(pizzaGrp, 'פיצה קפואה', 0.20, -0.32);
+  addFreezerItem(pizzaGrp, 'פיצה קפואה', 0.20, -0.32, {
+    useLabel: '🍕 נסה לאכול פיצה קפואה',
+    onUse: () => { showToast('🥶 אווץ׳! השיניים! הפיצה קפואה כמו אבן!'); }
+  });
 
   const iceTrayGrp = new THREE.Group();
   const trayBase = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.025, 0.11), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 }));
@@ -957,15 +1292,15 @@ export function buildKitchen() {
     freezerGrp.position.z = frzZ;
   });
 
-  // 6 פריטי אוכל משודרגים על מדפי המקרר
+  // 6 פריטי אוכל משודרגים על מדפי המקרר (כולם עם אכילה/שתייה!)
   const makeMilkCarton = () => {
     const g = new THREE.Group();
     const b = new THREE.Mesh(
       new THREE.BoxGeometry(0.085, 0.18, 0.085),
-      new THREE.MeshStandardMaterial({ map: createLabelTex('#f8fafc', '#0284c7', 'MILK', '3%'), roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ map: createPackageTex('#f8fafc', '#0284c7', 'MILK', '3%', 'milk'), roughness: 0.38 })
     );
     b.position.y = 0.09; g.add(b);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.05, 4), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.052, 4), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 }));
     roof.rotation.y = Math.PI / 4; roof.position.y = 0.205; g.add(roof);
     return g;
   };
@@ -973,65 +1308,58 @@ export function buildKitchen() {
     const g = new THREE.Group();
     const b = new THREE.Mesh(
       new THREE.BoxGeometry(0.085, 0.20, 0.085),
-      new THREE.MeshStandardMaterial({ map: createLabelTex('#ffedd5', '#ea580c', 'ORANGE', '100%'), roughness: 0.45 })
+      new THREE.MeshStandardMaterial({ map: createPackageTex('#ffedd5', '#ea580c', 'ORANGE', '100%', 'orange'), roughness: 0.42 })
     );
     b.position.y = 0.10; g.add(b);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8), ceramicMat);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 10), ceramicMat);
     cap.position.set(0, 0.21, 0.015); g.add(cap);
-    return g;
-  };
-  const makeApple = () => {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.38 }));
-    body.scale.y = 0.92; body.position.y = 0.048; g.add(body);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-    stem.position.y = 0.102; g.add(stem);
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), new THREE.MeshStandardMaterial({ color: 0x15803d }));
-    leaf.scale.set(1.4, 0.3, 0.7); leaf.position.set(0.016, 0.104, 0); g.add(leaf);
     return g;
   };
   const makeSodaCan = () => {
     const g = new THREE.Group();
     const c = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.034, 0.034, 0.125, 14),
-      new THREE.MeshStandardMaterial({ map: createLabelTex('#dc2626', '#991b1b', 'COLA', 'ICE'), metalness: 0.35, roughness: 0.3 })
+      new THREE.CylinderGeometry(0.034, 0.034, 0.125, 16),
+      new THREE.MeshStandardMaterial({ map: createPackageTex('#dc2626', '#991b1b', 'COLA', 'ICE', 'cola'), metalness: 0.38, roughness: 0.26 })
     );
     c.position.y = 0.062; g.add(c);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.034, 0.008, 14), chrome);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.034, 0.008, 16), chrome);
     top.position.y = 0.126; g.add(top);
-    return g;
-  };
-  const makeCheeseWedge = () => {
-    const g = new THREE.Group();
-    const wedge = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.052, 3), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }));
-    wedge.position.y = 0.026; g.add(wedge);
     return g;
   };
   const makeYogurt = () => {
     const g = new THREE.Group();
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.085, 12), new THREE.MeshStandardMaterial({ color: 0xfce7f3, roughness: 0.4 }));
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.085, 14), new THREE.MeshStandardMaterial({ color: 0xfce7f3, roughness: 0.38 }));
     cup.position.y = 0.043; g.add(cup);
-    const foil = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 12), new THREE.MeshStandardMaterial({ color: 0xec4899, metalness: 0.5, roughness: 0.3 }));
+    const foil = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 14), new THREE.MeshStandardMaterial({ color: 0xec4899, metalness: 0.5, roughness: 0.3 }));
     foil.position.y = 0.088; g.add(foil);
     return g;
   };
 
   const fridgeItems = [
-    ['קרטון חלב', frX - 0.02, 1.38, frZ - 0.22, makeMilkCarton, {}],
-    ['מיץ תפוזים', frX - 0.02, 1.38, frZ + 0.20, makeJuiceCarton, {}],
+    ['קרטון חלב', frX - 0.02, 1.38, frZ - 0.22, makeMilkCarton, {
+      useLabel: '🥛 שתה חלב קר',
+      onUse: () => { consumeHeldItem(); showToast('🥛 חלב קר וטרי! טוב לעצמות'); }
+    }],
+    ['מיץ תפוזים', frX - 0.02, 1.38, frZ + 0.20, makeJuiceCarton, {
+      useLabel: '🍊 שתה מיץ תפוזים',
+      onUse: () => { consumeHeldItem(); showToast('🍊 מיץ תפוזים סחוט! טעון בוויטמין C'); }
+    }],
     ['יוגורט תות', frX - 0.02, 1.38, frZ, makeYogurt, {
-      useLabel: '🥄 אכול יוגורט',
+      useLabel: '🥄 אכול יוגורט תות',
       onUse: () => { consumeHeldItem(); showToast('🍓 יוגורט תות טעים ובריא!'); }
     }],
     ['פחית קולה', frX - 0.02, 1.04, frZ - 0.24, makeSodaCan, {
       useLabel: '🥤 שתה קולה קרה',
       onUse: () => { consumeHeldItem(); showToast('🥤 פסססט! קולה קרה ומרעננת'); }
     }],
-    ['תפוח ירוק', frX - 0.02, 1.04, frZ, makeApple, {
+    ['תפוח ירוק', frX - 0.02, 1.04, frZ, makeAppleMesh, {
       useLabel: '🍏 נגוס בתפוח',
       onUse: () => { consumeHeldItem(); showToast('🍏 קראנץ׳! תפוח ירוק עסיסי'); }
     }],
-    ['גבינה צהובה', frX - 0.02, 1.04, frZ + 0.22, makeCheeseWedge, {}]
+    ['גבינה צהובה', frX - 0.02, 1.04, frZ + 0.22, makeCheeseWedgeMesh, {
+      useLabel: '🧀 אכול גבינה צהובה',
+      onUse: () => { consumeHeldItem(); showToast('🧀 מממ... גבינה שווייצרית איכותית!'); }
+    }]
   ];
   fridgeItems.forEach(([name, ix, iy, iz, make, opts]) => {
     const m = make();
@@ -1048,10 +1376,10 @@ export function buildKitchen() {
   makeRoundedBox(2.50, 0.055, 0.56, 0.02, oak, 5.61, 0.91, penZ, { col: true });
   makeRoundedBox(0.055, 0.91, 0.56, 0.015, oak, 4.38, 0.455, penZ, { col: true });
 
-  makeLathe([[0.07, 0], [0.13, 0.03], [0.15, 0.09], [0.135, 0.092], [0.11, 0.035]], ceramicMat, 6.22, 0.94, penZ, { segments: 16 });
-  const fruit1 = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 }));
+  makeLathe([[0, 0], [0.07, 0], [0.13, 0.03], [0.15, 0.09], [0.138, 0.092], [0.11, 0.035], [0, 0.015]], ceramicMat, 6.22, 0.94, penZ, { segments: 16 });
+  const fruit1 = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 }));
   fruit1.position.set(6.18, 0.99, penZ - 0.03); state.scene.add(fruit1);
-  const fruit2 = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.5 }));
+  const fruit2 = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.5 }));
   fruit2.position.set(6.27, 0.99, penZ + 0.03); state.scene.add(fruit2);
 
   const buildBarStool = (sx, sz, idx) => {
@@ -1068,14 +1396,10 @@ export function buildKitchen() {
       stool.add(leg);
     }
     const footRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.008, 6, 16), matteBlack);
-    footRing.rotation.x = Math.PI / 2;
-    footRing.position.y = 0.24;
-    stool.add(footRing);
+    footRing.rotation.x = Math.PI / 2; footRing.position.y = 0.24; stool.add(footRing);
 
     const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.045, 16), oak);
-    seat.position.y = 0.67;
-    seat.castShadow = true;
-    stool.add(seat);
+    seat.position.y = 0.67; seat.castShadow = true; stool.add(seat);
     makeRoundedBox(0.32, 0.14, 0.04, 0.02, oak, 0, 0.79, 0.15, { parent: stool });
 
     addCollider(sx, 0.38, sz, 0.38, 0.76, 0.38);
