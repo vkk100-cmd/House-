@@ -178,7 +178,7 @@ export function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
 }
 
 let btnStandEl = null;
@@ -312,7 +312,7 @@ const arcDots = [];
 let charging = false;
 let chargeVal = 0;
 const placeRaycaster = new THREE.Raycaster();
-placeRaycaster.far = 3.2;
+placeRaycaster.far = 3.4;
 
 function pickUpItem(item) {
   if (state.heldItem) placeHeldItem();
@@ -462,7 +462,6 @@ function triggerPrimaryAction() {
 }
 
 function setupControls(canvas) {
-  // כפתור קימה ייעודי (מופיע אוטומטית בישיבה או בשכיבה)
   btnStandEl = document.createElement('button');
   btnStandEl.id = 'btn-stand';
   btnStandEl.className = 'act-btn hidden';
@@ -578,7 +577,7 @@ function setupControls(canvas) {
     e.stopPropagation();
     if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
     if (state.player.onGround) {
-      state.player.vel.y = state.player.speedBoost > 0 ? 7.6 : 6.1;
+      state.player.vel.y = state.player.speedBoost > 0 ? 7.8 : 6.1;
       state.player.onGround = false;
     }
   });
@@ -605,7 +604,7 @@ function setupControls(canvas) {
     if (e.code === 'Space' && !state.inComputer) {
       if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
       if (state.player.onGround) {
-        state.player.vel.y = state.player.speedBoost > 0 ? 7.6 : 6.1;
+        state.player.vel.y = state.player.speedBoost > 0 ? 7.8 : 6.1;
         state.player.onGround = false;
       }
     }
@@ -727,7 +726,13 @@ function updatePlayer(dt, elapsed) {
   if (p.speedBoost > 0) p.speedBoost = Math.max(0, p.speedBoost - dt);
   if (state.inTelescope || state.inComputer) return;
 
-  // תמיכה אוטומטית גם בהשמה ישירה של state.player.sitting מכל החדרים
+  // התרחבות עדינה של שדה הראייה (FOV) בזמן בוסט קפאין כדי להרגיש את המהירות
+  const targetFov = p.speedBoost > 0 ? 77 : 68;
+  if (Math.abs(state.camera.fov - targetFov) > 0.05) {
+    state.camera.fov += (targetFov - state.camera.fov) * Math.min(1, dt * 6);
+    state.camera.updateProjectionMatrix();
+  }
+
   if (p.sitting && !p.sitData) {
     p.sitData = {
       seatPos: p.sitting.clone(),
@@ -738,13 +743,11 @@ function updatePlayer(dt, elapsed) {
     updateStandButton();
   }
 
-  // מצב ישיבה / שכיבה: התנועה נעולה לחלוטין עד לחיצה על כפתור "קום"
   if (p.sitData) {
     const targetPos = p.sitData.seatPos.clone();
     let targetRoll = 0;
 
     if (p.sitData.isBed) {
-      // תחושת שכיבה על הגב: נשימה עדינה, הטיה רכה של הראש, והגבלת זווית צוואר ריאלית
       targetPos.y += Math.sin(elapsed * 1.4) * 0.012;
       targetRoll = 0.06;
       p.pitch = Math.max(-0.22, Math.min(1.42, p.pitch));
@@ -768,7 +771,8 @@ function updatePlayer(dt, elapsed) {
   if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
   if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
 
-  const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.5 : 1);
+  // בוסט קפאין מורגש: x1.85 מהירות
+  const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.85 : 1);
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const vx = (-sin * moveY + cos * moveX) * speed;
   const vz = (-cos * moveY - sin * moveX) * speed;
@@ -804,12 +808,17 @@ function updatePlayer(dt, elapsed) {
   const badge = document.getElementById('loc-badge');
   const y = p.pos.y;
   const outside = Math.abs(p.pos.x) > 7.1 || Math.abs(p.pos.z) > 6.1;
-  if (outside && y < 1.5) badge.textContent = '🌳 חצר ומגרש';
-  else if (y < -1.5) badge.textContent = '🕳️ מרתף (B)';
-  else if (y < 2.5) badge.textContent = '🛋️ קומה 1 · סלון ומטבח';
-  else if (y < 6.0) badge.textContent = '🛏️ קומה 2 · שינה ומשרד';
-  else if (y < 9.5) badge.textContent = '🔭 קומה 3 · מרפסת תצפית';
-  else badge.textContent = '♨️ גג · ג׳קוזי';
+  let locText = '';
+  if (outside && y < 1.5) locText = '🌳 חצר ומגרש';
+  else if (y < -1.5) locText = '🕳️ מרתף (B)';
+  else if (y < 2.5) locText = '🛋️ קומה 1 · סלון ומטבח';
+  else if (y < 6.0) locText = '🛏️ קומה 2 · שינה ומשרד';
+  else if (y < 9.5) locText = '🔭 קומה 3 · מרפסת תצפית';
+  else locText = '♨️ גג · ג׳קוזי';
+
+  badge.textContent = p.speedBoost > 0
+    ? `${locText} · ⚡ ${Math.ceil(p.speedBoost)}s`
+    : locText;
 }
 
 function updatePickables(dt) {
