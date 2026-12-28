@@ -21,7 +21,8 @@ export const state = {
     onGround: true,
     sitting: null,
     sitData: null,
-    speedBoost: 0
+    speedBoost: 0,
+    brainFreeze: 0
   },
   colliders: [],
   ramps: [],
@@ -182,6 +183,10 @@ export function showToast(msg) {
 }
 
 let btnStandEl = null;
+let boostHudEl = null;
+let boostTxtEl = null;
+let boostBarEl = null;
+let freezeFxEl = null;
 let standTransition = 0;
 
 function updateStandButton() {
@@ -328,7 +333,7 @@ function pickUpItem(item) {
   item.vel.set(0, 0, 0);
   state.heldItem = item;
   document.getElementById('hold-bar').classList.remove('hidden');
-  showToast('✋ החזקת: ' + item.name);
+  showToast('✋ ' + item.name);
 }
 
 export function consumeHeldItem() {
@@ -419,7 +424,7 @@ function placeHeldItem() {
 
       item.parentDrawer = grp;
       item.dynamic = false;
-      showToast('🗄️ הנחת את ' + item.name + ' במגירה');
+      showToast('🗄️ הנחת במגירה');
       return;
     }
 
@@ -433,7 +438,6 @@ function placeHeldItem() {
       item.mesh.position.copy(surfaceHit.point);
       snapMeshBottomToY(item.mesh, surfaceHit.point.y);
       item.dynamic = false;
-      showToast('📍 הנחת את ' + item.name);
       return;
     }
   }
@@ -446,7 +450,6 @@ function placeHeldItem() {
   item.mesh.position.copy(pos);
   item.dynamic = true;
   item.vel.set(0, -0.4, 0);
-  showToast('📍 הנחת את ' + item.name);
 }
 
 // --- שליטה (מגע + מקלדת) ---
@@ -461,7 +464,57 @@ function triggerPrimaryAction() {
   }
 }
 
+function setupDynamicHUD() {
+  // תגית בוסט קפאין בולטת עם מד זמן חי
+  boostHudEl = document.createElement('div');
+  boostHudEl.id = 'boost-hud';
+  boostHudEl.className = 'hidden';
+  boostHudEl.style.cssText = [
+    'position:fixed',
+    'top:max(54px, calc(env(safe-area-inset-top) + 46px))',
+    'right:12px',
+    'z-index:22',
+    'background:linear-gradient(135deg, rgba(245,158,11,0.92), rgba(234,88,12,0.92))',
+    'border:1.5px solid rgba(254,240,138,0.85)',
+    'border-radius:14px',
+    'padding:6px 12px',
+    'min-width:128px',
+    'box-shadow:0 4px 16px rgba(234,88,12,0.5)',
+    'pointer-events:none',
+    'backdrop-filter:blur(6px)'
+  ].join(';');
+
+  boostTxtEl = document.createElement('div');
+  boostTxtEl.style.cssText = 'font-size:13px;font-weight:800;color:#fff;text-align:center;margin-bottom:4px;';
+  boostHudEl.appendChild(boostTxtEl);
+
+  const barWrap = document.createElement('div');
+  barWrap.style.cssText = 'width:100%;height:5px;background:rgba(0,0,0,0.35);border-radius:999px;overflow:hidden;';
+  boostBarEl = document.createElement('div');
+  boostBarEl.style.cssText = 'height:100%;width:100%;background:#fef08a;transition:width 0.1s linear;';
+  barWrap.appendChild(boostBarEl);
+  boostHudEl.appendChild(barWrap);
+  document.body.appendChild(boostHudEl);
+
+  // שכבת אפקט בריין פריז (מסגרת קרח כחולה)
+  freezeFxEl = document.createElement('div');
+  freezeFxEl.id = 'freeze-fx';
+  freezeFxEl.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:12',
+    'pointer-events:none',
+    'opacity:0',
+    'transition:opacity 0.25s ease',
+    'background:radial-gradient(circle, transparent 44%, rgba(125,211,252,0.52) 100%)',
+    'box-shadow:inset 0 0 65px rgba(56,189,248,0.7)'
+  ].join(';');
+  document.body.appendChild(freezeFxEl);
+}
+
 function setupControls(canvas) {
+  setupDynamicHUD();
+
   btnStandEl = document.createElement('button');
   btnStandEl.id = 'btn-stand';
   btnStandEl.className = 'act-btn hidden';
@@ -724,10 +777,25 @@ function resolveHorizontal(p) {
 function updatePlayer(dt, elapsed) {
   const p = state.player;
   if (p.speedBoost > 0) p.speedBoost = Math.max(0, p.speedBoost - dt);
+  if (p.brainFreeze > 0) p.brainFreeze = Math.max(0, p.brainFreeze - dt);
+
+  // עדכון HUD של בוסט הקפאין ושכבת הבריין פריז
+  if (boostHudEl) {
+    if (p.speedBoost > 0) {
+      boostHudEl.classList.remove('hidden');
+      boostTxtEl.textContent = `⚡ קפאין · ${Math.ceil(p.speedBoost)}s`;
+      boostBarEl.style.width = `${Math.min(100, (p.speedBoost / 30) * 100)}%`;
+    } else {
+      boostHudEl.classList.add('hidden');
+    }
+  }
+  if (freezeFxEl) {
+    freezeFxEl.style.opacity = p.brainFreeze > 0 ? Math.min(1, p.brainFreeze / 1.5).toFixed(2) : '0';
+  }
+
   if (state.inTelescope || state.inComputer) return;
 
-  // התרחבות עדינה של שדה הראייה (FOV) בזמן בוסט קפאין כדי להרגיש את המהירות
-  const targetFov = p.speedBoost > 0 ? 77 : 68;
+  const targetFov = p.speedBoost > 0 ? 77 : (p.brainFreeze > 0 ? 63 : 68);
   if (Math.abs(state.camera.fov - targetFov) > 0.05) {
     state.camera.fov += (targetFov - state.camera.fov) * Math.min(1, dt * 6);
     state.camera.updateProjectionMatrix();
@@ -743,13 +811,15 @@ function updatePlayer(dt, elapsed) {
     updateStandButton();
   }
 
+  const shiver = p.brainFreeze > 0 ? Math.sin(elapsed * 42) * 0.012 : 0;
+
   if (p.sitData) {
     const targetPos = p.sitData.seatPos.clone();
-    let targetRoll = 0;
+    let targetRoll = shiver;
 
     if (p.sitData.isBed) {
       targetPos.y += Math.sin(elapsed * 1.4) * 0.012;
-      targetRoll = 0.06;
+      targetRoll += 0.06;
       p.pitch = Math.max(-0.22, Math.min(1.42, p.pitch));
       const dYaw = p.yaw - p.sitData.baseYaw;
       const clampedDYaw = Math.max(-1.32, Math.min(1.32, dYaw));
@@ -760,7 +830,7 @@ function updatePlayer(dt, elapsed) {
     state.camera.rotation.order = 'YXZ';
     state.camera.rotation.y = p.yaw;
     state.camera.rotation.x = p.pitch;
-    state.camera.rotation.z += (targetRoll - state.camera.rotation.z) * Math.min(1, dt * 6);
+    state.camera.rotation.z += (targetRoll - state.camera.rotation.z) * Math.min(1, dt * 8);
     return;
   }
 
@@ -771,8 +841,8 @@ function updatePlayer(dt, elapsed) {
   if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
   if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
 
-  // בוסט קפאין מורגש: x1.85 מהירות
-  const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.85 : 1);
+  const freezeMult = p.brainFreeze > 0 ? 0.58 : 1;
+  const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.85 : 1) * freezeMult;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const vx = (-sin * moveY + cos * moveX) * speed;
   const vz = (-cos * moveY - sin * moveX) * speed;
@@ -803,22 +873,17 @@ function updatePlayer(dt, elapsed) {
   state.camera.rotation.order = 'YXZ';
   state.camera.rotation.y = p.yaw;
   state.camera.rotation.x = p.pitch;
-  state.camera.rotation.z += (0 - state.camera.rotation.z) * Math.min(1, dt * 10);
+  state.camera.rotation.z += (shiver - state.camera.rotation.z) * Math.min(1, dt * 12);
 
   const badge = document.getElementById('loc-badge');
   const y = p.pos.y;
   const outside = Math.abs(p.pos.x) > 7.1 || Math.abs(p.pos.z) > 6.1;
-  let locText = '';
-  if (outside && y < 1.5) locText = '🌳 חצר ומגרש';
-  else if (y < -1.5) locText = '🕳️ מרתף (B)';
-  else if (y < 2.5) locText = '🛋️ קומה 1 · סלון ומטבח';
-  else if (y < 6.0) locText = '🛏️ קומה 2 · שינה ומשרד';
-  else if (y < 9.5) locText = '🔭 קומה 3 · מרפסת תצפית';
-  else locText = '♨️ גג · ג׳קוזי';
-
-  badge.textContent = p.speedBoost > 0
-    ? `${locText} · ⚡ ${Math.ceil(p.speedBoost)}s`
-    : locText;
+  if (outside && y < 1.5) badge.textContent = '🌳 חצר ומגרש';
+  else if (y < -1.5) badge.textContent = '🕳️ מרתף (B)';
+  else if (y < 2.5) badge.textContent = '🛋️ קומה 1 · סלון ומטבח';
+  else if (y < 6.0) badge.textContent = '🛏️ קומה 2 · שינה ומשרד';
+  else if (y < 9.5) badge.textContent = '🔭 קומה 3 · מרפסת תצפית';
+  else badge.textContent = '♨️ גג · ג׳קוזי';
 }
 
 function updatePickables(dt) {
