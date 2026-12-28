@@ -471,26 +471,415 @@ function createPegboardTex() {
   return tex;
 }
 
+const DART_NUMS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
 function createDartboardTex() {
   const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 256;
+  cv.width = 512; cv.height = 512;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 256, 256);
-  const cx = 128, cy = 128;
+  const cx = 256, cy = 256, R = 256;
+
+  // רקע שחור חיצוני למספרים
+  ctx.fillStyle = '#0b0f17'; ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = '#475569'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(cx, cy, R - 3, 0, Math.PI * 2); ctx.stroke();
+
+  const rDoubleOut = R * 0.80;
+  const rDoubleIn = R * 0.72;
+  const rTripleOut = R * 0.49;
+  const rTripleIn = R * 0.41;
+  const rOuterBull = R * 0.13;
+  const rBull = R * 0.065;
+
   for (let i = 0; i < 20; i++) {
-    const a1 = (i * Math.PI * 2) / 20, a2 = ((i + 1) * Math.PI * 2) / 20;
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 114, a1, a2); ctx.closePath();
-    ctx.fillStyle = i % 2 === 0 ? '#111827' : '#f5f0e6'; ctx.fill();
-    ctx.beginPath(); ctx.arc(cx, cy, 108, a1, a2); ctx.arc(cx, cy, 96, a2, a1, true); ctx.closePath();
+    const centerAng = -Math.PI / 2 + i * (Math.PI / 10);
+    const a1 = centerAng - Math.PI / 20;
+    const a2 = centerAng + Math.PI / 20;
+
+    // פלח בסיס
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rDoubleOut, a1, a2); ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? '#111827' : '#f5efe2'; ctx.fill();
+
+    // טבעת דאבל (x2)
+    ctx.beginPath(); ctx.arc(cx, cy, rDoubleOut, a1, a2); ctx.arc(cx, cy, rDoubleIn, a2, a1, true); ctx.closePath();
     ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#16a34a'; ctx.fill();
-    ctx.beginPath(); ctx.arc(cx, cy, 66, a1, a2); ctx.arc(cx, cy, 56, a2, a1, true); ctx.closePath();
+
+    // טבעת טריפל (x3)
+    ctx.beginPath(); ctx.arc(cx, cy, rTripleOut, a1, a2); ctx.arc(cx, cy, rTripleIn, a2, a1, true); ctx.closePath();
     ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#16a34a'; ctx.fill();
+
+    // חוטי מתכת מפרידים
+    ctx.strokeStyle = 'rgba(203,213,225,0.65)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a1) * rOuterBull, cy + Math.sin(a1) * rOuterBull);
+    ctx.lineTo(cx + Math.cos(a1) * rDoubleOut, cy + Math.sin(a1) * rDoubleOut); ctx.stroke();
+
+    // מספר הפלח על המסגרת החיצונית
+    const nr = R * 0.90;
+    ctx.fillStyle = i === 0 ? '#facc15' : '#f8fafc';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(DART_NUMS[i]), cx + Math.cos(centerAng) * nr, cy + Math.sin(centerAng) * nr);
   }
-  ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+
+  // טבעות מתכת עדינות
+  ctx.strokeStyle = 'rgba(226,232,240,0.7)'; ctx.lineWidth = 1.8;
+  [rDoubleOut, rDoubleIn, rTripleOut, rTripleIn].forEach(rad => {
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // בול חיצוני (25) ובולסאיי (50)
+  ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(cx, cy, rOuterBull, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(cx, cy, rBull, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// ==========================================
+// מיני-גיים קליעה למטרה (2-Step Timing + מעוף תלת-ממדי + ניקוד אמיתי)
+// ==========================================
+
+function buildDartsMiniGame(dbX, dbY, dbZ, chromeMat, matteBlackMat) {
+  const R = 0.36;
+
+  // גב עץ עגול + חזית לוח מטרה אמיתית עם מספרים
+  const backing = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.015, R + 0.015, 0.04, 32), matteBlackMat);
+  backing.rotation.x = Math.PI / 2;
+  backing.position.set(dbX, dbY, dbZ);
+  state.scene.add(backing);
+
+  const boardFace = new THREE.Mesh(
+    new THREE.CircleGeometry(R, 32),
+    new THREE.MeshStandardMaterial({ map: createDartboardTex(), roughness: 0.65 })
+  );
+  boardFace.position.set(dbX, dbY, dbZ - 0.022);
+  boardFace.rotation.y = Math.PI; // פונה ל--Z לתוך המרתף
+  state.scene.add(boardFace);
+
+  // לוח תוצאות דיגיטלי חי על הקיר משמאל למטרה
+  const dsbCv = document.createElement('canvas');
+  dsbCv.width = 256; dsbCv.height = 176;
+  const dsbCtx = dsbCv.getContext('2d');
+  const dsbTex = new THREE.CanvasTexture(dsbCv);
+  dsbTex.colorSpace = THREE.SRGBColorSpace;
+  const dsbMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.50), new THREE.MeshBasicMaterial({ map: dsbTex }));
+  dsbMesh.position.set(dbX + 0.88, dbY + 0.03, dbZ - 0.02);
+  dsbMesh.rotation.y = Math.PI;
+  state.scene.add(dsbMesh);
+
+  let dartBest = Number(localStorage.getItem('hs_dart_best') || 0);
+  let roundScores = [];
+  let roundLabels = [];
+
+  const drawDartScore = () => {
+    dsbCtx.fillStyle = '#090d16'; dsbCtx.fillRect(0, 0, 256, 176);
+    dsbCtx.strokeStyle = '#38bdf8'; dsbCtx.lineWidth = 5; dsbCtx.strokeRect(4, 4, 248, 168);
+    dsbCtx.fillStyle = '#38bdf8'; dsbCtx.font = 'bold 20px monospace'; dsbCtx.textAlign = 'center';
+    dsbCtx.fillText('DARTS CLUB', 128, 30);
+    const total = roundScores.reduce((a, b) => a + b, 0);
+    dsbCtx.fillStyle = '#facc15'; dsbCtx.font = 'bold 38px monospace';
+    dsbCtx.fillText(`TOTAL: ${total}`, 128, 78);
+    dsbCtx.fillStyle = '#e2e8f0'; dsbCtx.font = 'bold 17px monospace';
+    const slots = [0, 1, 2].map(i => (roundLabels[i] !== undefined ? roundLabels[i] : '---')).join(' | ');
+    dsbCtx.fillText(slots, 128, 118);
+    dsbCtx.fillStyle = '#4ade80'; dsbCtx.font = 'bold 17px monospace';
+    dsbCtx.fillText(`BEST ROUND: ${dartBest}`, 128, 152);
+    dsbTex.needsUpdate = true;
+  };
+  drawDartScore();
+
+  // 3 חצים תלת-ממדיים צבעוניים
+  const dartPins = [0xef4444, 0x38bdf8, 0xfacc15].map(col => {
+    const g = new THREE.Group();
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.035, 6), chromeMat);
+    tip.rotation.x = Math.PI / 2; tip.position.z = 0.068; g.add(tip);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.005, 0.08, 8), chromeMat);
+    barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.015; g.add(barrel);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.06, 6), new THREE.MeshStandardMaterial({ color: col }));
+    shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.05; g.add(shaft);
+    const fin1 = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.003, 0.042), new THREE.MeshStandardMaterial({ color: col }));
+    fin1.position.z = -0.075; g.add(fin1);
+    const fin2 = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.038, 0.042), new THREE.MeshStandardMaterial({ color: col }));
+    fin2.position.z = -0.075; g.add(fin2);
+    g.visible = false;
+    state.scene.add(g);
+    return g;
+  });
+
+  // קווי כיוון לייזר תלת-ממדיים ישירות על לוח המטרה!
+  const aimGroup = new THREE.Group();
+  aimGroup.position.set(dbX, dbY, dbZ - 0.028);
+  aimGroup.visible = false;
+  state.scene.add(aimGroup);
+
+  const lineXMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
+  const lineX = new THREE.Mesh(new THREE.PlaneGeometry(0.012, R * 1.92), lineXMat);
+  lineX.rotation.y = Math.PI;
+  aimGroup.add(lineX);
+
+  const lineYMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 });
+  const lineY = new THREE.Mesh(new THREE.PlaneGeometry(R * 1.92, 0.012), lineYMat);
+  lineY.rotation.y = Math.PI;
+  lineY.visible = false;
+  aimGroup.add(lineY);
+
+  const aimRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.022, 0.032, 20),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+  );
+  aimRing.rotation.y = Math.PI;
+  aimRing.visible = false;
+  aimGroup.add(aimRing);
+
+  // חישוב ניקוד דארטס אמיתי לפי (dx, dy) ביחס למרכז הלוח (dx > 0 = ימין של השחקן)
+  const calcDartHit = (dx, dy) => {
+    const rNorm = Math.hypot(dx, dy) / R;
+    if (rNorm > 0.80) return { pts: 0, label: 'MISS', msg: '😅 פספסת את הלוח! (0 נק׳)', special: false };
+    if (rNorm <= 0.065) return { pts: 50, label: 'BULL', msg: '🎯 בולסאיי!! 50 נקודות מושלמות!', special: true };
+    if (rNorm <= 0.13) return { pts: 25, label: '25', msg: '🎯 קרוב מאוד למרכז! 25 נקודות', special: true };
+
+    const ang = (Math.atan2(dx, dy) + Math.PI * 2) % (Math.PI * 2);
+    const sectorIdx = Math.floor(((ang + Math.PI / 20) % (Math.PI * 2)) / (Math.PI / 10));
+    const base = DART_NUMS[sectorIdx];
+
+    if (rNorm >= 0.72) {
+      return { pts: base * 2, label: `D${base}`, msg: `🎯 דאבל ${base}! +${base * 2} נקודות`, special: base >= 15 };
+    }
+    if (rNorm >= 0.41 && rNorm <= 0.49) {
+      return { pts: base * 3, label: `T${base}`, msg: `🔥 טריפל ${base}!! +${base * 3} נקודות!`, special: true };
+    }
+    return { pts: base, label: String(base), msg: `🎯 פגעת ב-${base}! (+${base} נק׳)`, special: false };
+  };
+
+  // --- ממשק מגע נקי למיני-גיים ---
+  const ui = document.createElement('div');
+  ui.id = 'darts-ui';
+  ui.className = 'hidden';
+  ui.style.cssText = [
+    'position:fixed', 'inset:0', 'z-index:56', 'pointer-events:none',
+    'display:flex', 'flex-direction:column', 'justify-content:space-between', 'align-items:center',
+    'padding:max(14px, env(safe-area-inset-top)) 14px max(22px, env(safe-area-inset-bottom)) 14px'
+  ].join(';');
+
+  const topBar = document.createElement('div');
+  topBar.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;pointer-events:auto;';
+
+  const hudInfo = document.createElement('div');
+  hudInfo.style.cssText = 'background:rgba(15,23,42,0.88);border:1.5px solid rgba(56,189,248,0.5);border-radius:14px;padding:8px 14px;font-size:14px;font-weight:700;color:#fff;backdrop-filter:blur(6px);';
+
+  const btnExit = document.createElement('button');
+  btnExit.className = 'pill-btn danger';
+  btnExit.textContent = '✖ יציאה';
+
+  topBar.appendChild(hudInfo);
+  topBar.appendChild(btnExit);
+
+  const botWrap = document.createElement('div');
+  botWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto;';
+
+  const hintEl = document.createElement('div');
+  hintEl.style.cssText = 'background:rgba(15,23,42,0.82);padding:5px 14px;border-radius:999px;font-size:13px;font-weight:700;color:#e0f2fe;';
+
+  const btnAction = document.createElement('button');
+  btnAction.style.cssText = [
+    'min-width:190px', 'padding:16px 26px', 'border-radius:999px',
+    'background:linear-gradient(135deg, #0284c7, #2563eb)',
+    'color:#fff', 'border:2.5px solid rgba(255,255,255,0.65)',
+    'font-size:18px', 'font-weight:800', 'box-shadow:0 8px 24px rgba(37,99,235,0.5)',
+    'cursor:pointer', 'touch-action:none'
+  ].join(';');
+
+  botWrap.appendChild(hintEl);
+  botWrap.appendChild(btnAction);
+  ui.appendChild(topBar);
+  ui.appendChild(botWrap);
+  document.body.appendChild(ui);
+
+  // מצב המיני-גיים
+  let active = false;
+  let phase = 'aimX'; // 'aimX' | 'aimY' | 'flight' | 'done'
+  let dartIdx = 0;
+  let sweepT = 0;
+  let curAimX = 0; // + = ימין של השחקן
+  let curAimY = 0; // + = למעלה
+  let flight = null;
+  let savedHiddenItem = null;
+
+  const updateHud = () => {
+    const sum = roundScores.reduce((a, b) => a + b, 0);
+    const dartNum = Math.min(3, dartIdx + 1);
+    hudInfo.textContent = `🎯 חץ ${dartNum}/3  •  ניקוד: ${sum}  •  שיא: ${dartBest}`;
+    if (phase === 'aimX') {
+      hintEl.textContent = 'שלב 1: תזמן את הקו האנכי';
+      btnAction.textContent = '🎯 נעל רוחב';
+      btnAction.style.background = 'linear-gradient(135deg, #0284c7, #2563eb)';
+    } else if (phase === 'aimY') {
+      hintEl.textContent = 'שלב 2: תזמן את הגובה ושחרר!';
+      btnAction.textContent = '🚀 זרוק חץ!';
+      btnAction.style.background = 'linear-gradient(135deg, #ea580c, #dc2626)';
+    } else if (phase === 'flight') {
+      hintEl.textContent = 'החץ באוויר...';
+      btnAction.textContent = '🎯 ...';
+    } else if (phase === 'done') {
+      hintEl.textContent = `סיבוב הסתיים! סה״כ ${sum} נקודות`;
+      btnAction.textContent = '🔄 סיבוב חדש';
+      btnAction.style.background = 'linear-gradient(135deg, #16a34a, #059669)';
+    }
+  };
+
+  const startRound = () => {
+    roundScores = [];
+    roundLabels = [];
+    dartIdx = 0;
+    dartPins.forEach(p => { p.visible = false; });
+    phase = 'aimX';
+    sweepT = 0;
+    aimGroup.visible = true;
+    lineX.visible = true;
+    lineY.visible = false;
+    aimRing.visible = false;
+    drawDartScore();
+    updateHud();
+  };
+
+  const openGame = () => {
+    active = true;
+    state.inComputer = true;
+    if (state.heldItem) {
+      savedHiddenItem = state.heldItem;
+      savedHiddenItem.mesh.visible = false;
+    }
+    document.getElementById('joy-zone')?.classList.add('hidden');
+    document.getElementById('right-controls')?.classList.add('hidden');
+    document.getElementById('top-bar')?.classList.add('hidden');
+    ui.classList.remove('hidden');
+    startRound();
+  };
+
+  const closeGame = () => {
+    if (!active) return;
+    active = false;
+    state.inComputer = false;
+    flight = null;
+    aimGroup.visible = false;
+    ui.classList.add('hidden');
+    document.getElementById('joy-zone')?.classList.remove('hidden');
+    document.getElementById('right-controls')?.classList.remove('hidden');
+    document.getElementById('top-bar')?.classList.remove('hidden');
+    if (savedHiddenItem) {
+      savedHiddenItem.mesh.visible = true;
+      savedHiddenItem = null;
+    }
+    state.camera.rotation.order = 'YXZ';
+  };
+
+  const handleAction = () => {
+    if (!active) return;
+    if (phase === 'aimX') {
+      phase = 'aimY';
+      sweepT = 0;
+      lineY.visible = true;
+      aimRing.visible = true;
+      playSimpleTone(740, 880, 0.06, 0.07, 'square');
+      updateHud();
+    } else if (phase === 'aimY') {
+      phase = 'flight';
+      aimGroup.visible = false;
+      const pin = dartPins[dartIdx];
+      const startPos = state.camera.position.clone().add(new THREE.Vector3(0.06, -0.14, 0.28));
+      const targetPos = new THREE.Vector3(dbX - curAimX, dbY + curAimY, dbZ - 0.07);
+      pin.position.copy(startPos);
+      pin.rotation.set(0, 0, 0);
+      pin.visible = true;
+      flight = { pin, startPos, targetPos, dx: curAimX, dy: curAimY, t: 0, dur: 0.26 };
+      playSimpleTone(520, 260, 0.12, 0.06, 'sine');
+      updateHud();
+    } else if (phase === 'done') {
+      playSimpleTone(440, 660, 0.12, 0.07);
+      startRound();
+    }
+  };
+
+  btnAction.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    handleAction();
+  });
+  btnExit.addEventListener('click', (e) => { e.stopPropagation(); closeGame(); });
+  window.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); handleAction(); }
+    if (e.code === 'Escape') closeGame();
+  });
+
+  registerInteractable(boardFace, '🎯 שחק קליעה למטרה', openGame, 5.5);
+
+  addUpdater((dt) => {
+    if (!active) return;
+
+    // מיקום מצלמה מותאם לטלפון לאורך ולמחשב לרוחב
+    const aspect = state.camera.aspect || 1;
+    const tanV = Math.tan((state.camera.fov * Math.PI) / 360);
+    const distH = 0.48 / (tanV * aspect);
+    const dist = Math.max(1.12, Math.min(1.95, Math.max(distH, 1.15)));
+    const targetCam = new THREE.Vector3(dbX, dbY + 0.02, dbZ - dist);
+    state.camera.position.lerp(targetCam, Math.min(1, dt * 10));
+    state.camera.lookAt(dbX, aspect < 1 ? dbY - 0.07 : dbY, dbZ);
+
+    // מהירות התנועה עולה מעט מחץ 1 ל-3 לאתגר כיפי והוגן
+    const spd = 2.05 + dartIdx * 0.34;
+    if (phase === 'aimX') {
+      sweepT += dt * spd;
+      curAimX = Math.sin(sweepT) * (R * 0.84);
+      lineX.position.set(-curAimX, 0, 0);
+    } else if (phase === 'aimY') {
+      sweepT += dt * spd;
+      curAimY = Math.sin(sweepT) * (R * 0.84);
+      lineY.position.set(0, curAimY, 0);
+      aimRing.position.set(-curAimX, curAimY, -0.002);
+    } else if (phase === 'flight' && flight) {
+      flight.t += dt / flight.dur;
+      const u = Math.min(1, flight.t);
+      flight.pin.position.lerpVectors(flight.startPos, flight.targetPos, u);
+      flight.pin.position.y += Math.sin(u * Math.PI) * 0.14;
+      flight.pin.rotation.x = (0.5 - u) * 0.35;
+
+      if (u >= 1) {
+        flight.pin.position.copy(flight.targetPos);
+        flight.pin.rotation.x = 0;
+        const res = calcDartHit(flight.dx, flight.dy);
+        roundScores.push(res.pts);
+        roundLabels.push(res.label);
+        const total = roundScores.reduce((a, b) => a + b, 0);
+        const isNewBest = total > dartBest;
+        if (isNewBest) { dartBest = total; localStorage.setItem('hs_dart_best', String(dartBest)); }
+        drawDartScore();
+
+        if (res.special) {
+          playSimpleTone(784, 1046.5, 0.18, 0.09, 'triangle');
+          playSimpleTone(1046.5, 1318.5, 0.22, 0.08, 'triangle', 0.09);
+        } else {
+          playSimpleTone(190, 95, 0.1, 0.1, 'triangle');
+        }
+        showToast(res.msg);
+
+        flight = null;
+        dartIdx++;
+        if (dartIdx >= 3) {
+          phase = 'done';
+          if (isNewBest) showToast(`🏆 שיא חדש בקליעה למטרה: ${total} נקודות!`);
+        } else {
+          phase = 'aimX';
+          sweepT = 0;
+          aimGroup.visible = true;
+          lineX.visible = true;
+          lineY.visible = false;
+          aimRing.visible = false;
+        }
+        updateHud();
+      }
+    }
+  });
 }
 
 function createNeonSignTex() {
@@ -557,7 +946,6 @@ export function buildSpecialAndYard() {
   // 1. מרתף (B, y = -3.5): חשמל, כביסה, סדנה+כספת, מחסן, שק אגרוף וקליעה למטרה
   // ==========================================
 
-  // ארון חשמל ראשי
   const breaker = makeRoundedBox(0.60, 0.82, 0.14, 0.015, metal, -1.8, -1.95, -5.85);
   const brLed = makeBox(0.12, 0.12, 0.04, new THREE.MeshBasicMaterial({ color: 0x22c55e }), -1.8, -1.72, -5.77);
   for (let i = 0; i < 4; i++) {
@@ -571,7 +959,7 @@ export function buildSpecialAndYard() {
     showToast(state.powerOn ? '⚡ החשמל חזר בכל הבית!' : '🔌 הפקק קפץ! הבית והמעלית כבו.');
   });
 
-  // ===== פינת כביסה משודרגת =====
+  // ===== פינת כביסה =====
   const washGrp = new THREE.Group();
   washGrp.position.set(0.75, -3.5, -5.42);
   state.scene.add(washGrp);
@@ -668,9 +1056,7 @@ export function buildSpecialAndYard() {
     } else {
       washGrp.position.x = 0.75;
     }
-    if (dryOn && state.powerOn) {
-      drDrum.rotation.z += dt * 4.2;
-    }
+    if (dryOn && state.powerOn) drDrum.rotation.z += dt * 4.2;
   });
 
   // ===== אזור שולחן העבודה והכספת =====
@@ -897,77 +1283,11 @@ export function buildSpecialAndYard() {
     bagPivot.rotation.z = bagAngZ;
   });
 
-  // ===== לוח קליעה למטרה + לוח תוצאות דיגיטלי =====
-  const dbX = 2.4, dbY = -1.78, dbZ = 5.84;
-  const dartBoard = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.34, 0.34, 0.04, 24),
-    new THREE.MeshStandardMaterial({ map: createDartboardTex(), roughness: 0.7 })
-  );
-  dartBoard.rotation.x = Math.PI / 2;
-  dartBoard.position.set(dbX, dbY, dbZ);
-  state.scene.add(dartBoard);
-
-  const dsbCv = document.createElement('canvas');
-  dsbCv.width = 256; dsbCv.height = 160;
-  const dsbCtx = dsbCv.getContext('2d');
-  const dsbTex = new THREE.CanvasTexture(dsbCv);
-  dsbTex.colorSpace = THREE.SRGBColorSpace;
-  const dsbMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.45), new THREE.MeshBasicMaterial({ map: dsbTex }));
-  dsbMesh.position.set(dbX - 0.88, dbY + 0.04, dbZ - 0.02);
-  dsbMesh.rotation.y = Math.PI;
-  state.scene.add(dsbMesh);
-
-  let dartBest = Number(localStorage.getItem('hs_dart_best') || 0);
-  let roundThrows = [];
-  const drawDartScore = () => {
-    dsbCtx.fillStyle = '#090d16'; dsbCtx.fillRect(0, 0, 256, 160);
-    dsbCtx.strokeStyle = '#38bdf8'; dsbCtx.lineWidth = 5; dsbCtx.strokeRect(4, 4, 248, 152);
-    dsbCtx.fillStyle = '#38bdf8'; dsbCtx.font = 'bold 20px monospace'; dsbCtx.textAlign = 'center';
-    dsbCtx.fillText('DARTS CLUB', 128, 30);
-    const total = roundThrows.reduce((a, b) => a + b, 0);
-    dsbCtx.fillStyle = '#facc15'; dsbCtx.font = 'bold 34px monospace';
-    dsbCtx.fillText(`ROUND: ${total}`, 128, 76);
-    dsbCtx.fillStyle = '#e2e8f0'; dsbCtx.font = 'bold 18px monospace';
-    dsbCtx.fillText([0, 1, 2].map(i => (roundThrows[i] !== undefined ? roundThrows[i] : '-')).join('  |  '), 128, 112);
-    dsbCtx.fillStyle = '#4ade80'; dsbCtx.font = 'bold 16px monospace';
-    dsbCtx.fillText(`BEST ROUND: ${dartBest}`, 128, 142);
-    dsbTex.needsUpdate = true;
-  };
-  drawDartScore();
-
-  const dartPins = [0xef4444, 0x38bdf8, 0xfacc15].map(col => {
-    const g = new THREE.Group();
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.13, 6), chrome);
-    s.rotation.x = Math.PI / 2; g.add(s);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.045, 4), new THREE.MeshStandardMaterial({ color: col }));
-    tail.rotation.x = Math.PI / 2; tail.position.z = -0.055; g.add(tail);
-    g.visible = false; state.scene.add(g); return g;
-  });
-
-  registerInteractable(dartBoard, '🎯 זרוק חץ למטרה', () => {
-    if (roundThrows.length >= 3) { roundThrows = []; dartPins.forEach(p => { p.visible = false; }); }
-    const idx = roundThrows.length;
-    const dist = Math.hypot(state.player.pos.x - dbX, state.player.pos.z - dbZ);
-    const spread = Math.min(0.28, Math.max(0.03, (dist - 1.2) * 0.085));
-    const r = Math.random() * spread, ang = Math.random() * Math.PI * 2;
-    const pin = dartPins[idx];
-    pin.position.set(dbX + Math.cos(ang) * r, dbY + Math.sin(ang) * r, dbZ - 0.07);
-    pin.visible = true;
-
-    const pts = r < 0.035 ? 50 : (r < 0.09 ? 25 : Math.max(5, Math.round((1 - r / 0.32) * 20)));
-    roundThrows.push(pts);
-    const sum = roundThrows.reduce((a, b) => a + b, 0);
-    if (sum > dartBest) { dartBest = sum; localStorage.setItem('hs_dart_best', String(dartBest)); }
-    drawDartScore();
-
-    playSimpleTone(pts === 50 ? 960 : 320, pts === 50 ? 1280 : 160, 0.12, 0.09);
-    if (pts === 50) showToast(`🎯 בול פגיעה!! 50 נקודות! (חץ ${idx + 1}/3)`);
-    else if (idx === 2) showToast(`🎯 סוף סיבוב! סה״כ ${sum} נקודות (שיא: ${dartBest})`);
-    else showToast(`🎯 פגעת ב-${pts} נקודות (חץ ${idx + 1}/3)`);
-  }, 6.0);
+  // ===== מיני-גיים קליעה למטרה (Darts) =====
+  buildDartsMiniGame(2.4, -1.76, 5.84, chrome, matteBlack);
 
   // ==========================================
-  // 2. כוננית הספרים הסודית (7 ספרים קריאים ארוכים + הספר האדום המוסווה!)
+  // 2. כוננית הספרים הסודית (7 ספרים קריאים ארוכים + כרוניקות הארגמן)
   // ==========================================
   const neonWall = new THREE.MeshStandardMaterial({ color: 0x16123a, roughness: 0.68 });
   makeBox(4.2, 0.24, 5.2, neonWall, 9.1, -3.62, 0, true);
@@ -1000,7 +1320,6 @@ export function buildSpecialAndYard() {
   const pageMat = new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.9 });
   const reader = getBasementBookReader();
 
-  // פונקציה שבונה ספר "מיוחד" (זהה ויזואלית לכל הספרים הקריאים וגם לספר האדום הסודי!)
   const makeFeatureBook = (colorHex, by, zCenter) => {
     const piv = new THREE.Group();
     piv.position.set(-0.07, by, zCenter);
@@ -1071,10 +1390,8 @@ export function buildSpecialAndYard() {
     }
   });
 
-  // אגרטל דקורטיבי בראש הכוננית
   makeLathe([[0, 0], [0.045, 0], [0.075, 0.07], [0.045, 0.20], [0.052, 0.24]], ceramic, -0.02, 2.49, 0.48, { parent: bookPivot, segments: 12 });
 
-  // אינטראקציית הספר האדום ("כרוניקות הארגמן") — מוסווה לגמרי כמו ספר רגיל!
   const secretCol = addCollider(6.85, -2.25, 0, 0.45, 2.5, 2.0);
   let secretOpen = false, secretAng = 0, redBookTilt = 0;
   if (redBookCover) {
