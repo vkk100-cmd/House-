@@ -226,10 +226,10 @@ function buildStairFlight(lane, yBot, yTop, woodMat, metalMat) {
 }
 
 // ==========================================
-// דלתות חכמות (נפתחות אוטומטית בהתקרבות + לחיצה מכל חלק של הדלת)
+// דלתות אוטומטיות (נפתחות ונסגרות לבד בהתקרבות, בלי כפתור מיותר)
 // ==========================================
 
-export function buildDoor(x, y, z, rotY, label = 'דלת') {
+export function buildDoor(x, y, z, rotY) {
   const pivot = new THREE.Group();
   pivot.position.set(x, y, z);
   pivot.rotation.y = rotY;
@@ -259,35 +259,22 @@ export function buildDoor(x, y, z, rotY, label = 'דלת') {
   const cz = z - Math.sin(rotY) * 0.475;
   const col = addCollider(cx, y + 1.12, cz, isZ ? 0.16 : 0.95, 2.24, isZ ? 0.95 : 0.16);
 
-  let manualOpen = false;
   let autoOpen = false;
   let curAngle = 0;
-
-  // רישום על כל קבוצת הדלת (כולל המסגרת הפנימית והידיות)
-  registerInteractable(pivot, () => ((manualOpen || autoOpen) ? '🚪 סגור ' + label : '🚪 פתח ' + label), () => {
-    if (autoOpen && !manualOpen) {
-      autoOpen = false;
-      manualOpen = false;
-    } else {
-      manualOpen = !manualOpen;
-    }
-  }, 4.5);
 
   addUpdater((dt) => {
     const p = state.player.pos;
     const sameFloor = Math.abs(p.y - y) < 1.25;
     const dist = Math.hypot(p.x - cx, p.z - cz);
 
-    if (sameFloor && dist < 1.65) {
+    if (sameFloor && dist < 1.75) {
       autoOpen = true;
-    } else if (!sameFloor || dist > 2.45) {
+    } else if (!sameFloor || dist > 2.55) {
       autoOpen = false;
     }
 
-    const isOpen = manualOpen || autoOpen;
-    col.active = !isOpen;
-
-    const target = isOpen ? Math.PI * 0.50 : 0;
+    col.active = !autoOpen;
+    const target = autoOpen ? Math.PI * 0.50 : 0;
     curAngle += (target - curAngle) * Math.min(1, dt * 9.5);
     pivot.rotation.y = rotY + curAngle;
   });
@@ -535,8 +522,8 @@ export function buildShell() {
   makeWorldBox(0.24, 3.5, 12.0, worldPlaster, -7.0, 1.75, 0, 2.4, true);
   makeWorldBox(0.24, 3.5, 12.0, worldPlaster, 7.0, 1.75, 0, 2.4, true);
 
-  buildDoor(1.5, 0, 6.0, 0, 'דלת כניסה');
-  buildDoor(1.5, 0, -6.0, 0, 'דלת חצר אחורית');
+  buildDoor(1.5, 0, 6.0, 0);
+  buildDoor(1.5, 0, -6.0, 0);
 
   // קירות קומה 2 + פתח אמיתי לחלון חדר השינה
   makeWorldBox(14.0, 3.5, 0.24, worldPlaster, 0, 5.25, 6.0, 2.4, true);
