@@ -226,7 +226,7 @@ function buildStairFlight(lane, yBot, yTop, woodMat, metalMat) {
 }
 
 // ==========================================
-// דלתות, חלונות שקופים עם תריס, מגירות ועציצים
+// דלתות חכמות (נפתחות אוטומטית בהתקרבות + לחיצה מכל חלק של הדלת)
 // ==========================================
 
 export function buildDoor(x, y, z, rotY, label = 'דלת') {
@@ -235,8 +235,8 @@ export function buildDoor(x, y, z, rotY, label = 'דלת') {
   pivot.rotation.y = rotY;
   state.scene.add(pivot);
 
-  const doorMat = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 2), roughness: 0.62 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.7 });
+  const doorMat = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 2), roughness: 0.58 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.65 });
   const handleMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.22 });
 
   const panel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.24, 0.08), doorMat);
@@ -259,15 +259,36 @@ export function buildDoor(x, y, z, rotY, label = 'דלת') {
   const cz = z - Math.sin(rotY) * 0.475;
   const col = addCollider(cx, y + 1.12, cz, isZ ? 0.16 : 0.95, 2.24, isZ ? 0.95 : 0.16);
 
-  let open = false, curAngle = 0;
-  registerInteractable(panel, () => (open ? '🚪 סגור ' + label : '🚪 פתח ' + label), () => {
-    open = !open;
-    col.active = !open;
+  let manualOpen = false;
+  let autoOpen = false;
+  let curAngle = 0;
+
+  // רישום על כל קבוצת הדלת (כולל המסגרת הפנימית והידיות)
+  registerInteractable(pivot, () => ((manualOpen || autoOpen) ? '🚪 סגור ' + label : '🚪 פתח ' + label), () => {
+    if (autoOpen && !manualOpen) {
+      autoOpen = false;
+      manualOpen = false;
+    } else {
+      manualOpen = !manualOpen;
+    }
   }, 4.5);
 
   addUpdater((dt) => {
-    const target = open ? Math.PI * 0.48 : 0;
-    curAngle += (target - curAngle) * Math.min(1, dt * 8);
+    const p = state.player.pos;
+    const sameFloor = Math.abs(p.y - y) < 1.25;
+    const dist = Math.hypot(p.x - cx, p.z - cz);
+
+    if (sameFloor && dist < 1.65) {
+      autoOpen = true;
+    } else if (!sameFloor || dist > 2.45) {
+      autoOpen = false;
+    }
+
+    const isOpen = manualOpen || autoOpen;
+    col.active = !isOpen;
+
+    const target = isOpen ? Math.PI * 0.50 : 0;
+    curAngle += (target - curAngle) * Math.min(1, dt * 9.5);
     pivot.rotation.y = rotY + curAngle;
   });
 }
@@ -305,7 +326,6 @@ export function buildWindowWithBlind(x, y, z, w, h, rotY = 0) {
   const isZ = Math.abs(Math.sin(rotY)) > 0.5;
   addCollider(x, y, z, isZ ? 0.24 : w, h, isZ ? w : 0.24);
 
-  // זכוכית שקופה דו-צדדית שחוסמת שליחת יד החוצה דרכה
   const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1), glass);
   glassPane.position.z = 0.01;
   glassPane.userData.blocksRaycast = true;
@@ -362,11 +382,7 @@ export function buildDrawer(parent, x, y, z, w, h, d, label, items = []) {
 
   let open = false, curZ = z;
   const floorLocalY = -h / 2 + 0.03;
-  const drawerRef = {
-    isOpen: () => open,
-    w, h, d,
-    floorLocalY
-  };
+  const drawerRef = { isOpen: () => open, w, h, d, floorLocalY };
 
   const wood = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 1), roughness: 0.65 });
   const frontMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.55 });
