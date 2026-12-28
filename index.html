@@ -3,14 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
   <title>House Sim 3D</title>
-  <link rel="stylesheet" href="./style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
-      }
+  <link id="main-css" rel="stylesheet" href="./style.css" />
+  <script>
+    // מנגנון רענון גרסאות אוטומטי (מונע קאש ישן ב-Chrome במובייל בלי גלישה בסתר)
+    const v = Date.now();
+    const css = document.getElementById('main-css');
+    if (css) css.href = './style.css?v=' + v;
+
+    const localModules = [
+      './engine.js',
+      './house.js',
+      './systems.js',
+      './rooms/base.js',
+      './rooms/living.js',
+      './rooms/kitchen.js',
+      './rooms/floor2.js',
+      './rooms/special_yard.js'
+    ];
+    const imports = {
+      'three': 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'
+    };
+    for (const file of localModules) {
+      const absUrl = new URL(file, location.href).href;
+      imports[absUrl] = absUrl + '?v=' + v;
     }
+    const im = document.createElement('script');
+    im.type = 'importmap';
+    im.textContent = JSON.stringify({ imports });
+    document.head.appendChild(im);
   </script>
 </head>
 <body>
