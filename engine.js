@@ -48,7 +48,6 @@ export function createTex(type, repeatX = 1, repeatY = 1) {
   const ctx = cv.getContext('2d');
 
   if (type === 'wood') {
-    // פרקט אלון בהיר וחמים
     ctx.fillStyle = '#cfa678'; ctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 32) {
       ctx.fillStyle = y % 64 === 0 ? '#c49868' : '#d6b084';
@@ -60,13 +59,11 @@ export function createTex(type, repeatX = 1, repeatY = 1) {
       }
     }
   } else if (type === 'darkWood') {
-    // עץ אגוז עשיר (לא שחור)
     ctx.fillStyle = '#855c3c'; ctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 16) {
       ctx.fillStyle = 'rgba(55,32,16,0.16)'; ctx.fillRect(0, y, 256, 2);
     }
   } else if (type === 'tile') {
-    // אריחי פורצלן בהירים עם רובה עדינה
     ctx.fillStyle = '#eef2f6'; ctx.fillRect(0, 0, 256, 256);
     ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3;
     for (let i = 0; i <= 256; i += 64) {
@@ -74,7 +71,6 @@ export function createTex(type, repeatX = 1, repeatY = 1) {
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
     }
   } else if (type === 'brick') {
-    // קיר לבנים אדומות-חמות עם טיט בהיר
     ctx.fillStyle = '#d6cfc7'; ctx.fillRect(0, 0, 256, 256);
     for (let r = 0; r < 8; r++) {
       const off = (r % 2) * 32;
@@ -84,28 +80,24 @@ export function createTex(type, repeatX = 1, repeatY = 1) {
       }
     }
   } else if (type === 'plaster') {
-    // טיח פנים לבן-שמנת בהיר
     ctx.fillStyle = '#f3eee6'; ctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 700; i++) {
       ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.018)' : 'rgba(255,255,255,0.035)';
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
     }
   } else if (type === 'concrete') {
-    // בטון אדריכלי בהיר
     ctx.fillStyle = '#a3abb5'; ctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 900; i++) {
       ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.05)';
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 5, 5);
     }
   } else if (type === 'grass') {
-    // דשא חי ומואר
     ctx.fillStyle = '#5a9946'; ctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1400; i++) {
       ctx.fillStyle = i % 2 ? '#4d873b' : '#6cb055';
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 7);
     }
   } else if (type === 'marble') {
-    // שיש קררה לבן
     ctx.fillStyle = '#f4f4f6'; ctx.fillRect(0, 0, 256, 256);
     ctx.strokeStyle = 'rgba(130,140,155,0.28)'; ctx.lineWidth = 2;
     for (let i = 0; i < 10; i++) {
@@ -114,7 +106,6 @@ export function createTex(type, repeatX = 1, repeatY = 1) {
       ctx.stroke();
     }
   } else if (type === 'court') {
-    // משטח מגרש כדורסל כחול-ספורטיבי
     ctx.fillStyle = '#3b6d9c'; ctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 600; i++) {
       ctx.fillStyle = 'rgba(255,255,255,0.035)';
@@ -190,18 +181,35 @@ export function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
+let btnStandEl = null;
+let standTransition = 0;
+
+function updateStandButton() {
+  if (!btnStandEl) return;
+  const sd = state.player.sitData;
+  if (sd) {
+    btnStandEl.textContent = sd.isBed ? '🛏️ קום מהמיטה' : '🧍 קום';
+    btnStandEl.classList.remove('hidden');
+  } else {
+    btnStandEl.classList.add('hidden');
+  }
+}
+
 export function sitPlayer({ seatPos, yaw, pitch = 0, isBed = false, toast = null }) {
   const p = state.player;
   const standPos = p.sitData ? p.sitData.standPos.clone() : p.pos.clone();
+  const baseYaw = typeof yaw === 'number' ? yaw : p.yaw;
   p.sitting = seatPos.clone();
   p.sitData = {
     seatPos: seatPos.clone(),
     standPos,
+    baseYaw,
     isBed
   };
   p.vel.set(0, 0, 0);
-  if (typeof yaw === 'number') p.yaw = yaw;
+  p.yaw = baseYaw;
   p.pitch = pitch;
+  updateStandButton();
   if (toast) showToast(toast);
 }
 
@@ -214,6 +222,10 @@ export function standUpPlayer() {
   p.sitting = null;
   p.sitData = null;
   p.vel.set(0, 0, 0);
+  p.pitch = Math.max(-0.5, Math.min(0.4, p.pitch * 0.25));
+  standTransition = 0.28;
+  resolveHorizontal(p);
+  updateStandButton();
 }
 
 export function teleportPlayer(x, y, z, yaw = 0) {
@@ -223,6 +235,8 @@ export function teleportPlayer(x, y, z, yaw = 0) {
   state.player.pitch = 0;
   state.player.sitting = null;
   state.player.sitData = null;
+  standTransition = 0;
+  updateStandButton();
 }
 
 export function rescuePlayer() {
@@ -409,7 +423,6 @@ function placeHeldItem() {
       return;
     }
 
-    // הנחה מדויקת על משטח אופקי (שיש, שולחן, מדף מקרר, רצפה)
     const worldNormal = surfaceHit.face
       ? surfaceHit.face.normal.clone().transformDirection(surfaceHit.object.matrixWorld)
       : new THREE.Vector3(0, 1, 0);
@@ -425,7 +438,6 @@ function placeHeldItem() {
     }
   }
 
-  // ברירת מחדל: שחרור עדין מול השחקן
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion).normalize();
   const pos = state.camera.position.clone().addScaledVector(dir, 1.05);
   pos.y = Math.max(state.player.pos.y + item.radius, pos.y - 0.15);
@@ -450,6 +462,20 @@ function triggerPrimaryAction() {
 }
 
 function setupControls(canvas) {
+  // כפתור קימה ייעודי (מופיע אוטומטית בישיבה או בשכיבה)
+  btnStandEl = document.createElement('button');
+  btnStandEl.id = 'btn-stand';
+  btnStandEl.className = 'act-btn hidden';
+  btnStandEl.style.background = 'linear-gradient(135deg, #d97706, #ea580c)';
+  btnStandEl.style.boxShadow = '0 6px 18px rgba(234, 88, 12, 0.45)';
+  btnStandEl.textContent = '🧍 קום';
+  btnStandEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    standUpPlayer();
+  });
+  const rightControls = document.getElementById('right-controls');
+  rightControls.insertBefore(btnStandEl, rightControls.querySelector('.move-btns'));
+
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
   let joyId = null;
@@ -696,10 +722,44 @@ function resolveHorizontal(p) {
   p.pos.z = Math.max(-YARD_LIMIT, Math.min(YARD_LIMIT, p.pos.z));
 }
 
-function updatePlayer(dt) {
+function updatePlayer(dt, elapsed) {
   const p = state.player;
   if (p.speedBoost > 0) p.speedBoost = Math.max(0, p.speedBoost - dt);
   if (state.inTelescope || state.inComputer) return;
+
+  // תמיכה אוטומטית גם בהשמה ישירה של state.player.sitting מכל החדרים
+  if (p.sitting && !p.sitData) {
+    p.sitData = {
+      seatPos: p.sitting.clone(),
+      standPos: p.pos.clone(),
+      baseYaw: p.yaw,
+      isBed: false
+    };
+    updateStandButton();
+  }
+
+  // מצב ישיבה / שכיבה: התנועה נעולה לחלוטין עד לחיצה על כפתור "קום"
+  if (p.sitData) {
+    const targetPos = p.sitData.seatPos.clone();
+    let targetRoll = 0;
+
+    if (p.sitData.isBed) {
+      // תחושת שכיבה על הגב: נשימה עדינה, הטיה רכה של הראש, והגבלת זווית צוואר ריאלית
+      targetPos.y += Math.sin(elapsed * 1.4) * 0.012;
+      targetRoll = 0.06;
+      p.pitch = Math.max(-0.22, Math.min(1.42, p.pitch));
+      const dYaw = p.yaw - p.sitData.baseYaw;
+      const clampedDYaw = Math.max(-1.32, Math.min(1.32, dYaw));
+      p.yaw = p.sitData.baseYaw + clampedDYaw;
+    }
+
+    state.camera.position.lerp(targetPos, Math.min(1, dt * 8));
+    state.camera.rotation.order = 'YXZ';
+    state.camera.rotation.y = p.yaw;
+    state.camera.rotation.x = p.pitch;
+    state.camera.rotation.z += (targetRoll - state.camera.rotation.z) * Math.min(1, dt * 6);
+    return;
+  }
 
   let moveX = joyX;
   let moveY = joyY;
@@ -707,27 +767,6 @@ function updatePlayer(dt) {
   if (keys['KeyS'] || keys['ArrowDown']) moveY -= 1;
   if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
   if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
-
-  // תמיכה מלאה גם בהשמה ישירה של state.player.sitting (תאימות לאחור) וגם ב-sitPlayer()
-  if (p.sitting && !p.sitData) {
-    p.sitData = {
-      seatPos: p.sitting.clone(),
-      standPos: p.pos.clone(),
-      isBed: false
-    };
-  }
-
-  if (p.sitData) {
-    if (Math.hypot(moveX, moveY) > 0.25) {
-      standUpPlayer();
-    } else {
-      state.camera.position.lerp(p.sitData.seatPos, Math.min(1, dt * 8));
-      state.camera.rotation.order = 'YXZ';
-      state.camera.rotation.y = p.yaw;
-      state.camera.rotation.x = p.pitch;
-      return;
-    }
-  }
 
   const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.5 : 1);
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
@@ -751,11 +790,16 @@ function updatePlayer(dt) {
   }
 
   const eye = p.crouch ? p.eyeCrouch : p.eyeStand;
-  const targetCamPos = new THREE.Vector3(p.pos.x, p.pos.y + eye, p.pos.z);
-  state.camera.position.lerp(targetCamPos, Math.min(1, dt * 18));
+  if (standTransition > 0) {
+    standTransition = Math.max(0, standTransition - dt);
+    state.camera.position.lerp(new THREE.Vector3(p.pos.x, p.pos.y + eye, p.pos.z), Math.min(1, dt * 14));
+  } else {
+    state.camera.position.set(p.pos.x, p.pos.y + eye, p.pos.z);
+  }
   state.camera.rotation.order = 'YXZ';
   state.camera.rotation.y = p.yaw;
   state.camera.rotation.x = p.pitch;
+  state.camera.rotation.z += (0 - state.camera.rotation.z) * Math.min(1, dt * 10);
 
   const badge = document.getElementById('loc-badge');
   const y = p.pos.y;
@@ -856,7 +900,6 @@ function updateReticle(dt) {
     return;
   }
 
-  // אופטימיזציה למובייל: בדיקת קו ראייה מלאה ~20 פעמים בשנייה
   reticleAccum += dt;
   if (reticleAccum < 0.05) return;
   reticleAccum = 0;
@@ -877,7 +920,6 @@ function updateReticle(dt) {
       break;
     }
 
-    // אובייקט אטום שאינו אינטראקטיבי (קיר, דופן מקרר, שיש, דלת סגורה) חוסם קו ראייה!
     const mat = getMainMat(obj);
     if (!mat || mat.visible === false) continue;
     if (mat.transparent && mat.opacity < 0.45 && !obj.userData.blocksRaycast) continue;
@@ -908,7 +950,6 @@ function updateReticle(dt) {
 }
 
 export function startLoop() {
-  // התאמת עוצמת נורות החדרים לתאורה הפיזיקלית של Three.js 0.160
   Object.values(state.lights.rooms).forEach((r) => {
     r.baseIntensity = Math.max(r.baseIntensity, 16);
     r.light.decay = 1.25;
@@ -920,7 +961,7 @@ export function startLoop() {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, state.clock.getDelta());
     const elapsed = state.clock.elapsedTime;
-    updatePlayer(dt);
+    updatePlayer(dt, elapsed);
     updatePickables(dt);
     updateReticle(dt);
     for (const fn of state.updaters) fn(dt, elapsed);
