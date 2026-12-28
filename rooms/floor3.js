@@ -9,7 +9,7 @@ import {
 import { playSimpleTone } from './basement_games.js';
 
 // ==========================================
-// טקסטורות פרוצדורליות לקומה 3 (שטיח, הילת אור וגלריה)
+// טקסטורות פרוצדורליות לקומה 3 (שטיח וגלריה)
 // ==========================================
 
 function createLoftRugTex() {
@@ -27,21 +27,6 @@ function createLoftRugTex() {
     const y = 44 + i * 56;
     ctx.beginPath(); ctx.moveTo(26, y); ctx.lineTo(230, y); ctx.stroke();
   }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createWarmHaloTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 64; cv.height = 64;
-  const ctx = cv.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  g.addColorStop(0, 'rgba(255, 240, 190, 0.72)');
-  g.addColorStop(0.4, 'rgba(255, 200, 110, 0.24)');
-  g.addColorStop(1, 'rgba(255, 190, 90, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -106,6 +91,7 @@ export function buildFloor3() {
   const linenMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.92 });
   const sofaMat = new THREE.MeshStandardMaterial({ color: 0xd9d0c3, roughness: 0.92 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.18 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a84f, metalness: 0.82, roughness: 0.25 });
 
   const Y = 7.0;
 
@@ -142,7 +128,6 @@ export function buildFloor3() {
   const rug = makeBox(3.7, 0.016, 2.8, new THREE.MeshStandardMaterial({ map: createLoftRugTex(), roughness: 0.96 }), 4.15, Y + 0.008, -3.9, false, true);
   rug.castShadow = false;
 
-  // ספת תצפית רחבה עם כריות נוי
   const sofa = new THREE.Group();
   sofa.position.set(3.8, Y, -4.85);
   state.scene.add(sofa);
@@ -166,7 +151,6 @@ export function buildFloor3() {
     sitPlayer({ seatPos: new THREE.Vector3(3.8, Y + 1.18, -4.72), yaw: Math.PI, pitch: 0.08, toast: '🌌 נוף פנורמי מדהים מקומה 3' });
   }, 4.5);
 
-  // כורסת צד נוספת
   const sideChair = new THREE.Group();
   sideChair.position.set(5.68, Y, -3.65);
   sideChair.rotation.y = -Math.PI * 0.62;
@@ -180,7 +164,7 @@ export function buildFloor3() {
   for (const ax of [-0.32, 0.32]) makeRoundedBox(0.08, 0.24, 0.60, 0.03, oak, ax, 0.44, -0.02, { parent: sideChair });
   addCollider(5.68, Y + 0.44, -3.65, 0.78, 0.88, 0.78);
   registerInteractable(scSeat, '🪑 שב בכורסת התצפית', () => {
-    sitPlayer({ seatPos: new THREE.Vector3(5.62, Y + 1.16, -3.62), yaw: Math.PI * 0.72, pitch: 0.05, toast: '🍵 תצפית שקטה מהפינה' });
+    sitPlayer({ seatPos: new THREE.Vector3(5.62, Y + 1.16, -3.62), yaw: Math.PI * 0.72, pitch: 0.05, toast: '🍵 פינה שקטה מול האופק' });
   }, 4.2);
 
   // שולחן קפה רחב מאלון
@@ -211,13 +195,12 @@ export function buildFloor3() {
     playSimpleTone(lanternOn ? 880 : 520, lanternOn ? 1100 : 380, 0.08, 0.05);
   }, 4.2);
 
-  // עמדת תה וחליטות — חייבים לשתות מהכוסות בין מזיגה למזיגה!
+  // עמדת תה וחליטות עם משפטים קלילים ומשעשעים
   const teaGrp = new THREE.Group();
   teaGrp.position.set(tX + 0.18, Y + 0.445, tZ + 0.02);
   state.scene.add(teaGrp);
   makeRoundedBox(0.56, 0.022, 0.38, 0.02, darkWood, 0, 0.011, 0, { parent: teaGrp });
 
-  // קומקום חרס אינטראקטיבי
   const potGrp = new THREE.Group();
   teaGrp.add(potGrp);
   makeLathe([[0, 0], [0.06, 0], [0.085, 0.055], [0.072, 0.11], [0.045, 0.125], [0.05, 0.14], [0, 0.145]], clayMat, -0.12, 0.022, -0.02, { parent: potGrp, segments: 16 });
@@ -229,22 +212,35 @@ export function buildFloor3() {
 
   const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false });
   const teaFlavors = [
-    { name: 'תה נענע', col: 0x65a30d, pourMsg: '🫖 מזגת תה נענע טרי לכוסות — ריח מרענן!' },
-    { name: 'חליטת קמומיל', col: 0xd97706, pourMsg: '🫖 מזגת חליטת קמומיל ודבש... מושלם לערב רגוע' },
-    { name: 'צ׳אי קינמון', col: 0x9a3412, pourMsg: '🫖 מזגת צ׳אי מסאלה חם עם קינמון והל!' },
-    { name: 'תה יסמין', col: 0x84cc16, pourMsg: '🫖 מזגת תה ירוק יסמין מול הנוף הפנורמי' }
+    { name: 'תה נענע', col: 0x65a30d, pourMsg: '🫖 נענע טרייה נמזגה — ריח של גינה אחרי גשם' },
+    { name: 'חליטת קמומיל', col: 0xd97706, pourMsg: '🫖 קמומיל ודבש... המוח עובר להילוך ראשון' },
+    { name: 'צ׳אי קינמון', col: 0x9a3412, pourMsg: '🫖 צ׳אי קינמון והל — חמים כמו שמיכת פוך' },
+    { name: 'תה יסמין', col: 0x84cc16, pourMsg: '🫖 תה יסמין עדין... האווירה פה עלתה קומה' }
   ];
 
   const fullQuips = [
-    '🫖 הכוסות כבר מלאות! תשתה קודם לפני שמוזגים עוד',
-    '🫖 חבל שישפך — סיים קודם את התה שבכוסות',
-    '🫖 יש עדיין תה חם בכוס, תן שלוק לפני הסיבוב הבא'
+    '🫖 עוד טיפה וזה הופך לבריכת תה',
+    '🫖 הקומקום מוסר: "לאן בדיוק? אין מקום!"',
+    '🫖 תה-רגע! הכוסות כבר מלאות עד השפה',
+    '🫖 השולחן הזה ממש לא ביקש מקלחת של תה'
   ];
-  let teaIdx = 0, fullQuipIdx = 0;
+  const emptyCupQuips = [
+    '🍵 לגמת אוויר חם בטעם שום-דבר',
+    '🍵 כוס ריקה — אבל מלאה בפוטנציאל',
+    '🍵 טעים! רק חסר פה קצת מים. ותה.'
+  ];
+  const sipQuips = [
+    (f) => `🍵 תה-ענוג! ${f} ברמה של בית תה בקיוטו`,
+    (f) => `🍵 שלוק חם של ${f}... פתאום אין מה למהר`,
+    (f) => `🍵 ${f} מול הנוף — ככה סוגרים יום`,
+    (f) => `🍵 לגימה איטית של ${f}. הדופק ירד ל-60`
+  ];
+
+  let teaIdx = 0, fullQuipIdx = 0, emptyIdx = 0, sipIdx = 0;
   let currentFlavor = teaFlavors[0];
   const cups = [];
 
-  [[0.07, 0.08], [0.20, 0.08]].forEach(([cx, cz], idx) => {
+  [[0.07, 0.08], [0.20, 0.08]].forEach(([cx, cz]) => {
     const cupGrp = new THREE.Group();
     cupGrp.position.set(cx, 0.022, cz);
     teaGrp.add(cupGrp);
@@ -265,20 +261,20 @@ export function buildFloor3() {
 
     registerInteractable(
       cupGrp,
-      () => (cupObj.full ? `🍵 שתה ${currentFlavor.name}` : '🍵 כוס תה ריקה'),
+      () => (cupObj.full ? `🍵 שתה ${currentFlavor.name}` : '🍵 כוס תה'),
       () => {
         if (!cupObj.full) {
-          showToast('🍵 הכוס ריקה — מזוג קודם מהקומקום');
+          playSimpleTone(320, 260, 0.06, 0.04);
+          showToast(emptyCupQuips[emptyIdx % emptyCupQuips.length]);
+          emptyIdx++;
           return;
         }
         cupObj.full = false;
         cupObj.liqMat.opacity = 0.0;
         cupObj.puffs.forEach(p => { p.visible = false; });
         playSimpleTone(480, 740, 0.16, 0.07, 'sine');
-        const anyLeft = cups.some(c => c.full);
-        showToast(anyLeft
-          ? `🍵 שלוק חם של ${currentFlavor.name}! נשארה עוד כוס אחת`
-          : `🍵 סיימת את ה${currentFlavor.name}! אפשר למזוג טעם חדש מהקומקום`);
+        showToast(sipQuips[sipIdx % sipQuips.length](currentFlavor.name));
+        sipIdx++;
       },
       4.5
     );
@@ -286,7 +282,7 @@ export function buildFloor3() {
 
   registerInteractable(
     potGrp,
-    () => (cups.some(c => c.full) ? '🫖 קומקום תה (שתה קודם מהכוסות)' : '🫖 מזוג תה חם לכוסות'),
+    '🫖 מזוג תה',
     () => {
       if (cups.some(c => c.full)) {
         playSimpleTone(240, 190, 0.08, 0.05);
@@ -320,77 +316,39 @@ export function buildFloor3() {
   });
 
   // ==========================================
-  // 3. שרשרת נורות אדיסון עדינה (2 קשתות + הילת אור חמה) + מפסקים
+  // 3. 3 מנורות קיר סקנדינביות (פליז וזכוכית חלבית) + מפסקי תאורה
   // ==========================================
-  const bulbGlassMat = new THREE.MeshStandardMaterial({
-    color: 0xfff6d6, emissive: 0xffc864, emissiveIntensity: 0.75,
-    transparent: true, opacity: 0.88, roughness: 0.2
-  });
-  const filamentMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
-  const haloMat = new THREE.MeshBasicMaterial({
-    map: createWarmHaloTex(), transparent: true, opacity: 0.75,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  const sconceGlobeMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8e7, emissive: 0xffd27d, emissiveIntensity: 0.72,
+    roughness: 0.35
   });
 
-  const haloMeshes = [];
-  // 2 קשתות אלגנטיות לאורך הקיר הצפוני (x: 0.6 -> 3.6 -> 6.5)
-  const spans = [[0.6, 3.55], [3.55, 6.5]];
-  spans.forEach(([xStart, xEnd]) => {
-    const wirePts = [];
-    const steps = 12;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const wx = xStart + (xEnd - xStart) * u;
-      const wy = Y + 2.94 - Math.sin(u * Math.PI) * 0.32;
-      wirePts.push([wx, wy, -5.84]);
-    }
-    makeTube(wirePts, 0.0045, matteBlack, { tubularSegments: 18, radialSegments: 5, shadow: false });
+  [2.15, 3.8, 5.45].forEach((sx) => {
+    const scGrp = new THREE.Group();
+    scGrp.position.set(sx, Y + 2.18, -5.87);
+    state.scene.add(scGrp);
 
-    // 6 נורות אדיסון תלויות בכל קשת
-    for (let k = 1; k <= 6; k++) {
-      const u = k / 7;
-      const bx = xStart + (xEnd - xStart) * u;
-      const wy = Y + 2.94 - Math.sin(u * Math.PI) * 0.32;
-      const dropLen = 0.055;
-
-      const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, dropLen, 5), matteBlack);
-      drop.position.set(bx, wy - dropLen / 2, -5.84);
-      state.scene.add(drop);
-
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.026, 8), matteBlack);
-      sock.position.set(bx, wy - dropLen - 0.013, -5.84);
-      state.scene.add(sock);
-
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), bulbGlassMat);
-      bulb.scale.set(0.88, 1.25, 0.88);
-      bulb.position.set(bx, wy - dropLen - 0.048, -5.84);
-      state.scene.add(bulb);
-
-      const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.022, 6), filamentMat);
-      fil.position.set(bx, wy - dropLen - 0.046, -5.84);
-      state.scene.add(fil);
-
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), haloMat);
-      halo.position.set(bx, wy - dropLen - 0.048, -5.80);
-      halo.userData.ignoreRaycast = true;
-      state.scene.add(halo);
-      haloMeshes.push(halo);
-    }
+    // לוחית קיר מעץ אלון עגולה + זרוע פליז + כדור זכוכית חלבית
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.022, 16), oak);
+    plate.rotation.x = Math.PI / 2; scGrp.add(plate);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.13, 8), brassMat);
+    arm.rotation.x = Math.PI / 2; arm.position.z = 0.065; scGrp.add(arm);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, 0.036, 12), brassMat);
+    cup.position.set(0, 0.02, 0.13); scGrp.add(cup);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 14), sconceGlobeMat);
+    globe.position.set(0, 0.11, 0.13); scGrp.add(globe);
   });
 
-  // לוח מפסקים על הקיר הצפוני (אור קומה 3 + שרשרת נורות)
   makeBox(0.36, 0.22, 0.02, ceramic, 0.42, Y + 1.25, -5.87, false, false);
   const swMain = makeBox(0.09, 0.14, 0.035, matteBlack, 0.32, Y + 1.25, -5.85);
   registerInteractable(swMain, '💡 הדלק/כבה אור קומה 3', () => toggleRoomLight('floor3'));
 
-  let fairyOn = true;
-  const swFairy = makeBox(0.09, 0.14, 0.035, mustardMat, 0.52, Y + 1.25, -5.85);
-  registerInteractable(swFairy, () => (fairyOn ? '✨ כבה שרשרת נורות' : '✨ הדלק שרשרת נורות'), () => {
-    fairyOn = !fairyOn;
-    bulbGlassMat.emissiveIntensity = fairyOn ? 0.75 : 0.0;
-    filamentMat.color.setHex(fairyOn ? 0xfffbeb : 0x475569);
-    haloMeshes.forEach(h => { h.visible = fairyOn; });
-    playSimpleTone(fairyOn ? 920 : 560, fairyOn ? 1100 : 420, 0.06, 0.05);
+  let sconcesOn = true;
+  const swSconce = makeBox(0.09, 0.14, 0.035, mustardMat, 0.52, Y + 1.25, -5.85);
+  registerInteractable(swSconce, () => (sconcesOn ? '✨ כבה מנורות קיר' : '✨ הדלק מנורות קיר'), () => {
+    sconcesOn = !sconcesOn;
+    sconceGlobeMat.emissiveIntensity = sconcesOn ? 0.72 : 0.0;
+    playSimpleTone(sconcesOn ? 920 : 560, sconcesOn ? 1100 : 420, 0.06, 0.05);
   });
 
   buildPottedPlant(6.28, Y, -5.28, 1.18);
