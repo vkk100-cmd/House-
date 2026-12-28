@@ -121,15 +121,33 @@ function createPcScreenTex() {
   return tex;
 }
 
-function createRubikFaceTex(solidColor = null, seed = 0) {
+// יוצר פאה של קובייה הונגרית לפי שלב פתרון (0=מעורבבת, 1=שכבה תחתונה, 2=שתי שכבות, 3=פתורה)
+function createRubikFaceTex(faceIdx, stage, faceColors) {
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 128;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#111827'; ctx.fillRect(0, 0, 128, 128);
-  const cols = ['#ef4444', '#f97316', '#22c55e', '#3b82f6', '#facc15', '#f8fafc'];
+  const targetCol = faceColors[faceIdx];
+  const isTop = faceIdx === 2;
+  const isBottom = faceIdx === 3;
+
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
-      ctx.fillStyle = solidColor || cols[(r * 3 + c * 2 + seed) % cols.length];
+      let solvedTile = false;
+      if (stage === 3) {
+        solvedTile = true;
+      } else if (isBottom && stage >= 1) {
+        solvedTile = true;
+      } else if (!isTop && !isBottom) {
+        if (stage === 1 && r === 2) solvedTile = true;
+        if (stage === 2 && r >= 1) solvedTile = true;
+      } else if (isTop && stage === 2 && (r === 1 || c === 1)) {
+        // צלב עליון מתחיל להסתדר בשלב 2
+        solvedTile = true;
+      }
+
+      const scrambleCol = faceColors[(r * 3 + c * 2 + faceIdx * 5 + stage + 1) % faceColors.length];
+      ctx.fillStyle = solvedTile ? targetCol : scrambleCol;
       ctx.fillRect(6 + c * 40, 6 + r * 40, 34, 34);
     }
   }
@@ -145,7 +163,8 @@ function createChessBoardTex() {
   ctx.fillStyle = '#5c3a21'; ctx.fillRect(0, 0, 256, 256);
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      ctx.fillStyle = (r + c) % 2 === 0 ? '#f3e5d0' : '#6b4423';
+      // משבצת ימנית-תחתונה בהירה מהזווית של הלבן שיושב מול הכיסא המערבי
+      ctx.fillStyle = (r + c) % 2 === 1 ? '#f3e5d0' : '#6b4423';
       ctx.fillRect(16 + c * 28, 16 + r * 28, 28, 28);
     }
   }
@@ -296,7 +315,7 @@ function makeAcousticGuitarMesh(darkWoodMat, matteBlack, chromeMat) {
 }
 
 // ==========================================
-// לוח שחמט אמיתי עם 32 כלים ומהלכים חוקיים (מט סנדלרים)
+// לוח שחמט אמיתי מכוון ישירות אל שני הכיסאות (32 כלים + מהלכים חוקיים)
 // ==========================================
 
 function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
@@ -313,7 +332,6 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
   boardMesh.position.set(chX, 4.275, chZ);
   state.scene.add(boardMesh);
 
-  // גיאומטריות משותפות וקלות למובייל לכל 6 סוגי הכלים
   const latheOf = (pts) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 12);
   const geos = {
     P: latheOf([[0, 0], [0.016, 0], [0.013, 0.01], [0.007, 0.026], [0.012, 0.038], [0.009, 0.046], [0, 0.048]]),
@@ -328,15 +346,16 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
 
   const sq = 0.065;
   const boardY = 4.286;
-  const sqToPos = (c, r) => new THREE.Vector3(chX + (c - 3.5) * sq, boardY, chZ + (3.5 - r) * sq);
+  // שורות (r: 0..7) לאורך ציר X מהכיסא המערבי (לבן) אל הכיסא המזרחי (שחור)
+  // עמודות (c: 0..7) לאורך ציר Z משמאל לימין של השחקן הלבן
+  const sqToPos = (c, r) => new THREE.Vector3(chX + (r - 3.5) * sq, boardY, chZ + (c - 3.5) * sq);
 
   const pieces = [];
   const backRow = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
 
   const spawnPiece = (type, color, c, r) => {
     const m = new THREE.Mesh(geos[type], color === 'w' ? pWhite : pBlack);
-    const pos = sqToPos(c, r);
-    m.position.copy(pos);
+    m.position.copy(sqToPos(c, r));
     m.castShadow = true;
     state.scene.add(m);
     pieces.push({ mesh: m, type, color, homeC: c, homeR: r, c, r, captured: false });
@@ -349,7 +368,6 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
     spawnPiece(backRow[c], 'b', c, 7);
   }
 
-  // רצף מהלכים אמיתי וחוקי (מט סנדלרים קלאסי)
   const MOVES = [
     { fc: 4, fr: 1, tc: 4, tr: 3, hop: false, text: '1. ה4 — הלבן פותח במרכז הלוח' },
     { fc: 4, fr: 6, tc: 4, tr: 4, hop: false, text: '1... ה5 — השחור משיב במרכז' },
@@ -376,7 +394,7 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
 
   registerInteractable(
     boardMesh,
-    () => (moveIdx >= MOVES.length ? '♟️ סדר את לוח השחמט מחדש' : `♟️ בצע מהלך (${moveIdx + 1}/${MOVES.length})`),
+    () => (moveIdx >= MOVES.length ? '♟️ סדר את לוח השחמט מחדש' : '♟️ בצע מהלך'),
     () => {
       if (activeAnim) return;
       if (moveIdx >= MOVES.length) {
@@ -396,8 +414,7 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
         to: sqToPos(mv.tc, mv.tr),
         hop: mv.hop,
         t: 0,
-        dur: 0.48,
-        mv
+        dur: 0.48
       };
       mover.c = mv.tc; mover.r = mv.tr;
       moveIdx++;
@@ -419,8 +436,7 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
 
     if (activeAnim.victim && u >= 0.72 && !activeAnim.victim.captured) {
       activeAnim.victim.captured = true;
-      // מניחים את הכלי שנאכל בצד השולחן בצורה מסודרת
-      activeAnim.victim.mesh.position.set(chX + 0.36, 4.268, chZ + 0.18);
+      activeAnim.victim.mesh.position.set(chX + 0.16, 4.268, chZ + 0.36);
     }
 
     if (u >= 1) {
@@ -429,7 +445,7 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
     }
   });
 
-  // 2 כיסאות ליד שולחן השחמט
+  // 2 כיסאות משני צידי הלוח (מערב = לבן, מזרח = שחור)
   for (const [sx, rotY, sitYaw] of [[chX - 0.74, Math.PI / 2, -Math.PI / 2], [chX + 0.74, -Math.PI / 2, Math.PI / 2]]) {
     const sc = new THREE.Group(); sc.position.set(sx, 3.5, chZ); sc.rotation.y = rotY; state.scene.add(sc);
     for (const [lx, lz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) {
@@ -469,7 +485,6 @@ export function buildFloor2() {
 
   makeRoundedBox(0.86, 0.018, 0.52, 0.03, linenMat, 4.92, 3.53, 5.05);
 
-  // מקלחון גשם + מדף שמפו + אדים חמים
   makeBox(1.3, 0.12, 1.3, marble, 6.18, 3.56, 5.18, true);
   const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.015, 14), chrome);
   drain.position.set(6.22, 3.63, 5.18); state.scene.add(drain);
@@ -521,7 +536,6 @@ export function buildFloor2() {
     });
   });
 
-  // ארונית כיור שקוע + מראה מוארת + מברשת שיניים וסבון
   const vanX = 5.2, vanZ = 2.22;
   makeBox(0.32, 0.80, 0.52, oak, vanX - 0.36, 3.90, vanZ, true);
   makeBox(0.32, 0.80, 0.52, oak, vanX + 0.36, 3.90, vanZ, true);
@@ -573,7 +587,6 @@ export function buildFloor2() {
   makeRoundedBox(0.05, 0.54, 0.36, 0.015, oliveMat, 3.57, 4.40, 3.85);
   buildPottedPlant(6.48, 3.5, 2.25, 0.72);
 
-  // אסלה + סאונד הורדת מים
   const toilet = new THREE.Group(); toilet.position.set(4.25, 3.5, 5.38); state.scene.add(toilet);
   makeLathe([[0, 0], [0.15, 0], [0.17, 0.22], [0.22, 0.38], [0.21, 0.42], [0.16, 0.41], [0.13, 0.22], [0, 0.18]], ceramic, 0, 0, 0, { parent: toilet, segments: 18 });
   const tWater = new THREE.Mesh(new THREE.CircleGeometry(0.135, 14), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 }));
@@ -623,7 +636,6 @@ export function buildFloor2() {
   registerInteractable(mattress, '🛏️ שכב במיטה', lieOnBed);
   registerInteractable(blanket, '🛏️ שכב במיטה', lieOnBed);
 
-  // וילונות רכים בצידי חלון חדר השינה + 2 תמונות ממוסגרות על הקיר המזרחי
   const bRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 3.0, 10), matteBlack);
   bRod.rotation.z = Math.PI / 2; bRod.position.set(4.8, 6.24, -5.76); state.scene.add(bRod);
   const bCurtMat = new THREE.MeshStandardMaterial({ color: 0xf7f3eb, transparent: true, opacity: 0.72, roughness: 0.95, side: THREE.DoubleSide });
@@ -641,7 +653,6 @@ export function buildFloor2() {
     art.position.set(6.825, 5.25, az); art.rotation.y = -Math.PI / 2; state.scene.add(art);
   }
 
-  // שידת לילה שמאלית + מנורת לילה + פנס LED
   const nsLeft = new THREE.Group(); nsLeft.position.set(3.55, 3.5, -5.2); state.scene.add(nsLeft);
   makeRoundedBox(0.56, 0.54, 0.46, 0.02, oak, 0, 0.27, 0, { parent: nsLeft });
   const flashObj = makeFlashlightMesh(chrome);
@@ -668,7 +679,6 @@ export function buildFloor2() {
     lamp1On = !lamp1On; lamp1ShadeMat.emissiveIntensity = lamp1On ? 0.55 : 0; playTone(1000, 800, 0.05, 0.05);
   }, 4.2);
 
-  // שידת לילה ימנית + שעון מעורר מצלצל
   const nsRight = new THREE.Group(); nsRight.position.set(6.50, 3.5, -5.2); state.scene.add(nsRight);
   makeRoundedBox(0.56, 0.54, 0.46, 0.02, oak, 0, 0.27, 0, { parent: nsRight });
   const alarmMesh = makeAlarmClockMesh(chrome);
@@ -689,7 +699,6 @@ export function buildFloor2() {
     { name: 'פנקס אישי', make: () => new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.024, 0.19), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 })) }
   ]);
 
-  // ארון בגדים נפתח על הקיר המזרחי
   const wdGrp = new THREE.Group(); wdGrp.position.set(6.54, 3.5, -0.3); wdGrp.rotation.y = -Math.PI / 2; state.scene.add(wdGrp);
   const wdW = 1.66, wdH = 2.22, wdD = 0.62, wt = 0.04;
   const addWd = (pw, ph, pd, px, py, pz, mat = cabCream) => {
@@ -748,14 +757,14 @@ export function buildFloor2() {
   }
   addCollider(0.8, 3.9, 5.18, 1.9, 0.8, 0.84);
 
-  // קובייה הונגרית שבאמת נפתרת ויזואלית (6 פאות אחידות!)
-  const solvedColors = ['#ef4444', '#f97316', '#22c55e', '#3b82f6', '#facc15', '#f8fafc'];
-  const scrambledMats = solvedColors.map((_, i) => new THREE.MeshStandardMaterial({ map: createRubikFaceTex(null, i * 2 + 1), roughness: 0.38 }));
-  const solvedMats = solvedColors.map((col) => new THREE.MeshStandardMaterial({ map: createRubikFaceTex(col), roughness: 0.35 }));
-  const rubikMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.075), scrambledMats);
+  // קובייה הונגרית עם 4 מצבים ויזואליים אמיתיים (מעורבבת -> שכבה 1 -> 2 שכבות -> פתורה לגמרי!)
+  const faceColors = ['#ef4444', '#f97316', '#f8fafc', '#facc15', '#22c55e', '#3b82f6'];
+  const rubikStages = [0, 1, 2, 3].map(st =>
+    faceColors.map((_, fIdx) => new THREE.MeshStandardMaterial({ map: createRubikFaceTex(fIdx, st, faceColors), roughness: 0.36 }))
+  );
+  const rubikMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.075), rubikStages[0]);
 
-  let rubikStep = 0;
-  let rubikSolved = false;
+  let rubikStage = 0;
   const stressBall = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 12), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 }));
   let squeezeTimer = 0;
 
@@ -763,26 +772,23 @@ export function buildFloor2() {
     {
       name: 'קובייה הונגרית',
       make: () => rubikMesh,
-      useLabel: () => (rubikSolved ? '🧊 ערבב קובייה מחדש' : '🧊 סובב קובייה הונגרית'),
+      useLabel: () => (rubikStage === 3 ? '🧊 ערבב קובייה מחדש' : '🧊 סובב קובייה הונגרית'),
       onUse: () => {
-        if (rubikSolved) {
-          rubikSolved = false;
-          rubikStep = 0;
-          rubikMesh.material = scrambledMats;
-          rubikMesh.rotation.set(0.3, 0.5, 0.2);
+        rubikStage = (rubikStage + 1) % 4;
+        rubikMesh.material = rubikStages[rubikStage];
+        if (rubikStage === 0) {
+          rubikMesh.rotation.set(0, 0.35, 0);
           playTone(540, 380, 0.09, 0.06, 'square');
-          showToast('🧊 ערבבת את הקובייה מחדש — מוכנה לעוד סיבוב');
-          return;
-        }
-        rubikStep++;
-        rubikMesh.rotation.y += Math.PI / 2;
-        rubikMesh.rotation.x += Math.PI / 4;
-        if (rubikStep < 3) {
-          playTone(720 + rubikStep * 140, 520, 0.06, 0.06, 'square');
-          showToast(rubikStep === 1 ? '🧊 קליק-קלאק... השכבה הראשונה מסתדרת' : '🧊 עוד אלגוריתם אחד וכל הצבעים במקום...');
+          showToast('🧊 ערבבת את הקובייה מחדש');
+        } else if (rubikStage === 1) {
+          rubikMesh.rotation.set(0, rubikMesh.rotation.y + Math.PI / 2, 0);
+          playTone(740, 560, 0.06, 0.06, 'square');
+          showToast('🧊 השכבה הראשונה הסתדרה!');
+        } else if (rubikStage === 2) {
+          rubikMesh.rotation.set(0, rubikMesh.rotation.y + Math.PI / 2, 0);
+          playTone(880, 680, 0.06, 0.06, 'square');
+          showToast('🧊 שתי שכבות פתורות! נשארה רק העליונה...');
         } else {
-          rubikSolved = true;
-          rubikMesh.material = solvedMats;
           rubikMesh.rotation.set(0, 0, 0);
           [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, f, 0.18, 0.07, 'triangle', i * 0.07));
           showToast('🧊 בום! הקובייה ההונגרית פתורה לגמרי! 🏆');
@@ -816,7 +822,6 @@ export function buildFloor2() {
     }
   });
 
-  // מסך מחשב HouseOS + מקלדת + עכבר + אוזניות על סטנד + מנורת שולחן + לוח שעם
   makeRoundedBox(0.88, 0.52, 0.04, 0.015, matteBlack, 0.8, 4.66, 5.34);
   makeBox(0.12, 0.22, 0.06, matteBlack, 0.8, 4.38, 5.36);
   makeBox(0.28, 0.02, 0.18, matteBlack, 0.8, 4.32, 5.34);
@@ -824,7 +829,6 @@ export function buildFloor2() {
   makeRoundedBox(0.42, 0.018, 0.14, 0.008, matteBlack, 0.72, 4.325, 4.98);
   makeRoundedBox(0.065, 0.024, 0.105, 0.02, matteBlack, 1.10, 4.328, 4.98);
 
-  // סטנד אוזניות מעוצב בצד השמאלי של השולחן
   const hpGrp = new THREE.Group(); hpGrp.position.set(0.14, 4.31, 5.26); state.scene.add(hpGrp);
   const hpBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.016, 12), oak);
   hpBase.position.y = 0.008; hpGrp.add(hpBase);
@@ -873,7 +877,7 @@ export function buildFloor2() {
   });
 
   // ==========================================
-  // 4. פינת שחמט אמיתית (32 כלים + מהלכים חוקיים)
+  // 4. פינת שחמט אמיתית (מכוונת אל הכיסאות)
   // ==========================================
   buildRealChessCorner(0.6, -4.75, oak, matteBlack, linenMat);
   buildPottedPlant(-1.05, 3.5, -5.35, 1.05);
@@ -886,7 +890,6 @@ export function buildFloor2() {
   const tallMirror = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 1.76), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, metalness: 0.9, roughness: 0.08 }));
   tallMirror.position.set(-6.825, 4.55, 4.42); tallMirror.rotation.y = Math.PI / 2; state.scene.add(tallMirror);
 
-  // בקבוק מים ספורטיבי ליד מזרן היוגה
   const wbGrp = new THREE.Group();
   const wbBody = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.19, 12), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 }));
   wbBody.position.y = 0.095; wbGrp.add(wbBody);
@@ -899,7 +902,6 @@ export function buildFloor2() {
     onUse: () => { playTone(380, 560, 0.14, 0.06); showToast('💧 מים קרים! חשוב לשתות באימון'); }
   });
 
-  // משקולות יד להרמה ואימון
   let reps = 0;
   [4.12, 4.58].forEach((dz, idx) => {
     const db = makeDumbbellMesh(matteBlack, chrome);
@@ -921,7 +923,6 @@ export function buildFloor2() {
     });
   });
 
-  // גיטרה אקוסטית שרוטטת קלות בפריטה
   const guitar = makeAcousticGuitarMesh(darkWood, matteBlack, chrome);
   guitar.position.set(-6.28, 3.5, 5.45);
   guitar.rotation.y = Math.PI * 0.78;
