@@ -466,7 +466,7 @@ function initHouseOS() {
 }
 
 // ==========================================
-// 5. מנוע סאונד ו-5 ערוצים עשירים לטלוויזיה + רומבה ואנימציות
+// 5. מנוע סאונד, 5 ערוצי טלוויזיה + קונסולת HouseStation (3 משחקים מלאים!)
 // ==========================================
 
 function rRect(ctx, x, y, w, h, r) {
@@ -582,6 +582,14 @@ function createTvAudioEngine() {
         ambGain.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
         return;
       }
+      if (ch === 6) {
+        // צליל עליית קונסולה (HouseStation Chime)
+        ambGain.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+        [261.63, 329.63, 392.0, 523.25].forEach((f, i) => {
+          tone(f, f, 0.42, 0.08, 'triangle', i * 0.075, true);
+        });
+        return;
+      }
       noiseBurst(0.11, 2100, 0.9, 0.26, 'bandpass');
 
       if (ch === 1) {
@@ -603,7 +611,6 @@ function createTvAudioEngine() {
         ambFilter.Q.setTargetAtTime(0.7, ctx.currentTime, 0.1);
         ambGain.gain.setTargetAtTime(0.28, ctx.currentTime, 0.35);
       } else if (ch === 4) {
-        // רחש טיגון עדין במחבת (highpass) + פתיח ואלס שמח
         ambFilter.type = 'highpass';
         ambFilter.frequency.setTargetAtTime(3400, ctx.currentTime, 0.15);
         ambFilter.Q.setTargetAtTime(0.8, ctx.currentTime, 0.1);
@@ -612,7 +619,6 @@ function createTvAudioEngine() {
           tone(f, f, 0.16, 0.16, 'triangle', 0.06 + i * 0.08);
         });
       } else if (ch === 5) {
-        // המהום חללית עמוק + פתיח מד״ב דרמטי
         ambFilter.type = 'lowpass';
         ambFilter.frequency.setTargetAtTime(190, ctx.currentTime, 0.2);
         ambFilter.Q.setTargetAtTime(1.5, ctx.currentTime, 0.1);
@@ -628,7 +634,7 @@ function createTvAudioEngine() {
       const dy = Math.abs(p.y - 0);
       const floorAtten = dy < 1.8 ? 1.0 : Math.max(0, 1 - (dy - 1.8) * 0.5);
       const distAtten = dist <= 4.0 ? 1.0 : Math.max(0, 1 - (dist - 4.0) / 8.5);
-      const target = active && ch > 0 ? 0.30 * floorAtten * distAtten : 0;
+      const target = active && ch > 0 && ch < 6 ? 0.30 * floorAtten * distAtten : 0;
       masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
 
       if (crowdBoost > 0) {
@@ -638,14 +644,37 @@ function createTvAudioEngine() {
         }
       }
     },
-    // ערוץ 1
+    // אפקטי ארקייד לקונסולה (direct = true כדי שישמעו חד ונקי במצב משחק)
+    sfxSelect: () => { if (ensure()) tone(580, 740, 0.07, 0.09, 'square', 0, true); },
+    sfxStart: () => {
+      if (!ensure()) return;
+      [392, 523.25, 659.25].forEach((f, i) => tone(f, f, 0.11, 0.09, 'square', i * 0.06, true));
+    },
+    sfxShoot: () => { if (ensure()) tone(980, 260, 0.11, 0.08, 'sawtooth', 0, true); },
+    sfxJump: () => { if (ensure()) tone(240, 560, 0.14, 0.09, 'square', 0, true); },
+    sfxCoin: () => {
+      if (!ensure()) return;
+      tone(987.77, 987.77, 0.07, 0.08, 'square', 0, true);
+      tone(1318.5, 1318.5, 0.14, 0.08, 'square', 0.07, true);
+    },
+    sfxBounce: () => { if (ensure()) tone(420, 520, 0.055, 0.08, 'triangle', 0, true); },
+    sfxBrick: (combo = 0) => { if (ensure()) tone(480 + Math.min(combo, 8) * 55, 620 + Math.min(combo, 8) * 55, 0.075, 0.09, 'square', 0, true); },
+    sfxHit: () => {
+      if (!ensure()) return;
+      tone(160, 48, 0.24, 0.14, 'sawtooth', 0, true);
+      noiseBurst(0.18, 420, 1.0, 0.12, 'lowpass', true);
+    },
+    sfxGameOver: () => {
+      if (!ensure()) return;
+      [392, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, f * 0.94, 0.18, 0.1, 'sawtooth', i * 0.13, true));
+    },
+    // אפקטי ערוצי הטלוויזיה
     playAnchorSyllable: () => {
       const f = 185 + Math.random() * 145;
       tone(f, f * (0.88 + Math.random() * 0.28), 0.075, 0.16, 'triangle');
       tone(f * 2, f * 1.9, 0.05, 0.05, 'sine');
     },
     playStudioTick: () => noiseBurst(0.02, 4200, 3.0, 0.06, 'bandpass'),
-    // ערוץ 2
     playKick: () => tone(155, 52, 0.11, 0.24, 'sine'),
     playWhistle: () => {
       tone(2550, 2720, 0.11, 0.14, 'sine', 0);
@@ -659,7 +688,6 @@ function createTvAudioEngine() {
       tone(440, 440, 0.72, 0.16, 'triangle', 0.12);
       tone(2600, 2400, 0.28, 0.1, 'sine', 0.02);
     },
-    // ערוץ 3
     playBubble: () => {
       const f = 260 + Math.random() * 180;
       tone(f, f * 2.15, 0.09, 0.12, 'sine');
@@ -677,7 +705,6 @@ function createTvAudioEngine() {
       tone(142, 196, 1.15, 0.12, 'sine', 1.3);
       tone(196, 130, 1.0, 0.10, 'sine', 2.4);
     },
-    // ערוץ 4 (תוכנית בישול)
     playChop: () => {
       tone(260, 110, 0.045, 0.18, 'triangle');
       noiseBurst(0.035, 1900, 1.8, 0.14, 'bandpass');
@@ -690,7 +717,6 @@ function createTvAudioEngine() {
       tone(freq, freq, 0.26, 0.10, 'triangle');
       if (bassFreq) tone(bassFreq, bassFreq, 0.24, 0.09, 'sine');
     },
-    // ערוץ 5 (סרט חלל)
     playLaser: () => {
       tone(1150, 240, 0.16, 0.16, 'sawtooth');
       tone(1600, 420, 0.12, 0.08, 'square');
@@ -706,6 +732,687 @@ function createTvAudioEngine() {
   };
 }
 
+// ==========================================
+// מנוע קונסולת המשחקים (HouseStation: 3 משחקים + שלט וירטואלי למגע)
+// ==========================================
+function createGameConsole(W, H, tvAudio, onExitCallback) {
+  let active = false;
+  let mode = 'menu'; // 'menu' | 'space' | 'runner' | 'bricks'
+  let menuIdx = 0;
+  let savedHiddenItem = null;
+
+  const GAMES = [
+    { id: 'space', title: 'מגן הגלקסיה', desc: 'ירה בלייזר והדוף גלי חייזרים', icon: '🚀', color: '#38bdf8', key: 'hs_g_space' },
+    { id: 'runner', title: 'מרוץ הרומבה', desc: 'קפוץ מעל מכשולים ואסוף מטבעות', icon: '🤖', color: '#22c55e', key: 'hs_g_runner' },
+    { id: 'bricks', title: 'שובר הלבנים', desc: 'נפץ את כל הלבנים בלי להפיל את הכדור', icon: '🧱', color: '#f59e0b', key: 'hs_g_bricks' }
+  ];
+
+  const getBest = (key) => Number(localStorage.getItem(key) || 0);
+  const saveBest = (key, val) => {
+    const prev = getBest(key);
+    if (val > prev) { localStorage.setItem(key, String(Math.floor(val))); return true; }
+    return false;
+  };
+
+  // מצב קלט (מגע + מקלדת)
+  const inp = { up: false, down: false, left: false, right: false, action: false };
+  let actionJustPressed = false;
+  let navCooldown = 0;
+
+  // --- משחק 1: מגן הגלקסיה ---
+  const sp = {
+    y: 135, lives: 3, score: 0, wave: 1, over: false, invuln: 0,
+    fireCd: 0, spawnCd: 0.8, bullets: [], enemies: [], eBullets: [], booms: []
+  };
+  const resetSpace = () => {
+    sp.y = 135; sp.lives = 3; sp.score = 0; sp.wave = 1; sp.over = false; sp.invuln = 0;
+    sp.fireCd = 0; sp.spawnCd = 0.7;
+    sp.bullets = []; sp.enemies = []; sp.eBullets = []; sp.booms = [];
+  };
+
+  // --- משחק 2: מרוץ הרומבה ---
+  const rn = {
+    y: 0, vy: 0, jumps: 0, speed: 195, score: 0, dist: 0, over: false,
+    obsCd: 1.1, coinCd: 0.8, obstacles: [], coins: []
+  };
+  const resetRunner = () => {
+    rn.y = 0; rn.vy = 0; rn.jumps = 0; rn.speed = 200; rn.score = 0; rn.dist = 0; rn.over = false;
+    rn.obsCd = 1.1; rn.coinCd = 0.7; rn.obstacles = []; rn.coins = [];
+  };
+
+  // --- משחק 3: שובר הלבנים ---
+  const br = {
+    px: 240, pw: 84, bx: 240, by: 224, vx: 170, vy: -195, launched: false,
+    lives: 3, score: 0, level: 1, combo: 0, over: false, bricks: []
+  };
+  const buildBricks = () => {
+    br.bricks = [];
+    const cols = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8'];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 8; c++) {
+        br.bricks.push({ x: 30 + c * 53, y: 46 + r * 20, w: 48, h: 14, col: cols[r], alive: true });
+      }
+    }
+  };
+  const resetBricks = () => {
+    br.px = 240; br.pw = 84; br.bx = 240; br.by = 224; br.vx = 165; br.vy = -195;
+    br.launched = false; br.lives = 3; br.score = 0; br.level = 1; br.combo = 0; br.over = false;
+    buildBricks();
+  };
+
+  const startGame = (id) => {
+    mode = id;
+    tvAudio.sfxStart();
+    if (id === 'space') resetSpace();
+    else if (id === 'runner') resetRunner();
+    else if (id === 'bricks') resetBricks();
+    updatePadLabels();
+  };
+
+  // --- שכבת השלט הווירטואלי למובייל ---
+  const overlay = document.createElement('div');
+  overlay.id = 'console-pad';
+  overlay.className = 'hidden';
+  overlay.style.cssText = [
+    'position:fixed', 'inset:0', 'z-index:55', 'pointer-events:none',
+    'display:flex', 'flex-direction:column', 'justify-content:space-between',
+    'padding:max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)) 14px'
+  ].join(';');
+
+  const topRow = document.createElement('div');
+  topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;pointer-events:auto;';
+
+  const btnMenu = document.createElement('button');
+  btnMenu.className = 'pill-btn';
+  btnMenu.textContent = '🎮 תפריט משחקים';
+  btnMenu.style.background = 'rgba(15,23,42,0.88)';
+
+  const btnExit = document.createElement('button');
+  btnExit.className = 'pill-btn danger';
+  btnExit.textContent = '✖ צא מהקונסולה';
+
+  topRow.appendChild(btnMenu);
+  topRow.appendChild(btnExit);
+
+  const botRow = document.createElement('div');
+  botRow.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-end;direction:ltr;pointer-events:auto;';
+
+  // D-Pad (צד שמאל)
+  const dpad = document.createElement('div');
+  dpad.style.cssText = 'display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:6px;';
+  const makePadBtn = (label, bg = 'rgba(15,23,42,0.82)') => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = `background:${bg};color:#fff;border:2px solid rgba(255,255,255,0.32);border-radius:14px;font-size:20px;font-weight:800;backdrop-filter:blur(6px);touch-action:none;`;
+    return b;
+  };
+  const bUp = makePadBtn('⬆️');
+  const bDown = makePadBtn('⬇️');
+  const bLeft = makePadBtn('⬅️');
+  const bRight = makePadBtn('➡️');
+  dpad.appendChild(document.createElement('div'));
+  dpad.appendChild(bUp);
+  dpad.appendChild(document.createElement('div'));
+  dpad.appendChild(bLeft);
+  dpad.appendChild(document.createElement('div'));
+  dpad.appendChild(bRight);
+  dpad.appendChild(document.createElement('div'));
+  dpad.appendChild(bDown);
+  dpad.appendChild(document.createElement('div'));
+
+  // כפתור פעולה עגול גדול (צד ימין)
+  const bAct = document.createElement('button');
+  bAct.textContent = '▶ בחר';
+  bAct.style.cssText = [
+    'width:96px', 'height:96px', 'border-radius:50%',
+    'background:linear-gradient(135deg, #0284c7, #2563eb)',
+    'color:#fff', 'border:3px solid rgba(255,255,255,0.6)',
+    'font-size:17px', 'font-weight:800', 'box-shadow:0 8px 24px rgba(37,99,235,0.55)',
+    'touch-action:none'
+  ].join(';');
+
+  botRow.appendChild(dpad);
+  botRow.appendChild(bAct);
+  overlay.appendChild(topRow);
+  overlay.appendChild(botRow);
+  document.body.appendChild(overlay);
+
+  const updatePadLabels = () => {
+    if (mode === 'menu') {
+      bAct.textContent = '▶ שחק';
+      bAct.style.background = 'linear-gradient(135deg, #16a34a, #059669)';
+    } else if (mode === 'space') {
+      bAct.textContent = '🔥 ירה';
+      bAct.style.background = 'linear-gradient(135deg, #dc2626, #ea580c)';
+    } else if (mode === 'runner') {
+      bAct.textContent = '⬆️ קפוץ';
+      bAct.style.background = 'linear-gradient(135deg, #0284c7, #2563eb)';
+    } else {
+      bAct.textContent = '⚪ שגר';
+      bAct.style.background = 'linear-gradient(135deg, #d97706, #ea580c)';
+    }
+  };
+
+  const bindHold = (el, key, isAct = false) => {
+    const down = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      inp[key] = true;
+      if (isAct) actionJustPressed = true;
+      el.style.transform = 'scale(0.92)';
+    };
+    const up = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      inp[key] = false;
+      el.style.transform = 'scale(1)';
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointerleave', up);
+    el.addEventListener('pointercancel', up);
+  };
+  bindHold(bUp, 'up');
+  bindHold(bDown, 'down');
+  bindHold(bLeft, 'left');
+  bindHold(bRight, 'right');
+  bindHold(bAct, 'action', true);
+
+  btnMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    mode = 'menu';
+    tvAudio.sfxSelect();
+    updatePadLabels();
+  });
+
+  const close = () => {
+    if (!active) return;
+    active = false;
+    state.inComputer = false;
+    inp.up = inp.down = inp.left = inp.right = inp.action = false;
+    overlay.classList.add('hidden');
+    document.getElementById('joy-zone')?.classList.remove('hidden');
+    document.getElementById('right-controls')?.classList.remove('hidden');
+    document.getElementById('top-bar')?.classList.remove('hidden');
+    if (savedHiddenItem) {
+      savedHiddenItem.mesh.visible = true;
+      savedHiddenItem = null;
+    }
+    state.camera.rotation.order = 'YXZ';
+    if (onExitCallback) onExitCallback();
+  };
+  btnExit.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+
+  window.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') inp.up = true;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') inp.down = true;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') inp.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') inp.right = true;
+    if (e.code === 'Space' || e.code === 'Enter') { inp.action = true; actionJustPressed = true; }
+    if (e.code === 'Escape') close();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (!active) return;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') inp.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') inp.down = false;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') inp.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') inp.right = false;
+    if (e.code === 'Space' || e.code === 'Enter') inp.action = false;
+  });
+
+  const open = () => {
+    active = true;
+    mode = 'menu';
+    state.inComputer = true;
+    tvAudio.unlock();
+    if (state.heldItem) {
+      savedHiddenItem = state.heldItem;
+      savedHiddenItem.mesh.visible = false;
+    }
+    document.getElementById('joy-zone')?.classList.add('hidden');
+    document.getElementById('right-controls')?.classList.add('hidden');
+    document.getElementById('top-bar')?.classList.add('hidden');
+    overlay.classList.remove('hidden');
+    updatePadLabels();
+  };
+
+  // --- עדכון לוגיקת המשחקים ---
+  const update = (dt) => {
+    if (!active) return;
+
+    // מיקום המצלמה בצורה מדויקת ונוחה מול הטלוויזיה (מותאם לפורטרט וללנדסקייפ!)
+    const aspect = state.camera.aspect || 1;
+    const tanV = Math.tan((state.camera.fov * Math.PI) / 360);
+    const distH = 1.08 / (tanV * aspect);
+    const dist = Math.max(1.42, Math.min(2.85, Math.max(distH, 1.38)));
+    const targetCam = new THREE.Vector3(6.735 - dist, 1.56, 3.1);
+    state.camera.position.lerp(targetCam, Math.min(1, dt * 10));
+    state.camera.lookAt(6.735, aspect < 1 ? 1.44 : 1.54, 3.1);
+
+    if (navCooldown > 0) navCooldown -= dt;
+
+    if (mode === 'menu') {
+      if ((inp.up || inp.left) && navCooldown <= 0) {
+        menuIdx = (menuIdx + GAMES.length - 1) % GAMES.length;
+        navCooldown = 0.22;
+        tvAudio.sfxSelect();
+      } else if ((inp.down || inp.right) && navCooldown <= 0) {
+        menuIdx = (menuIdx + 1) % GAMES.length;
+        navCooldown = 0.22;
+        tvAudio.sfxSelect();
+      }
+      if (actionJustPressed) startGame(GAMES[menuIdx].id);
+      actionJustPressed = false;
+      return;
+    }
+
+    if (mode === 'space') {
+      if (sp.over) {
+        if (actionJustPressed) startGame('space');
+        actionJustPressed = false;
+        return;
+      }
+      const spd = 195;
+      if (inp.up) sp.y -= spd * dt;
+      if (inp.down) sp.y += spd * dt;
+      sp.y = Math.max(36, Math.min(H - 26, sp.y));
+      if (sp.invuln > 0) sp.invuln -= dt;
+
+      if (sp.fireCd > 0) sp.fireCd -= dt;
+      if ((inp.action || actionJustPressed) && sp.fireCd <= 0) {
+        sp.bullets.push({ x: 78, y: sp.y });
+        sp.fireCd = 0.21;
+        tvAudio.sfxShoot();
+      }
+
+      sp.spawnCd -= dt;
+      if (sp.spawnCd <= 0) {
+        sp.wave = 1 + Math.floor(sp.score / 500);
+        sp.spawnCd = Math.max(0.45, 1.15 - sp.wave * 0.08);
+        const isUfo = Math.random() < 0.6;
+        sp.enemies.push({
+          x: W + 22, y: 42 + Math.random() * (H - 76),
+          vx: -(85 + sp.wave * 14 + Math.random() * 45),
+          r: isUfo ? 15 : 13, isUfo, phase: Math.random() * 6, shootCd: 1.4 + Math.random() * 1.4
+        });
+      }
+
+      for (let i = sp.bullets.length - 1; i >= 0; i--) {
+        sp.bullets[i].x += 390 * dt;
+        if (sp.bullets[i].x > W + 15) sp.bullets.splice(i, 1);
+      }
+
+      for (let i = sp.enemies.length - 1; i >= 0; i--) {
+        const en = sp.enemies[i];
+        en.x += en.vx * dt;
+        if (en.isUfo) {
+          en.y += Math.sin(en.phase + en.x * 0.03) * 52 * dt;
+          en.shootCd -= dt;
+          if (en.shootCd <= 0 && en.x < W - 40 && en.x > 130) {
+            sp.eBullets.push({ x: en.x - 12, y: en.y });
+            en.shootCd = 2.0;
+          }
+        }
+        // פגיעת לייזר באויב
+        let killed = false;
+        for (let j = sp.bullets.length - 1; j >= 0; j--) {
+          if (Math.hypot(sp.bullets[j].x - en.x, sp.bullets[j].y - en.y) < en.r + 10) {
+            sp.bullets.splice(j, 1);
+            sp.booms.push({ x: en.x, y: en.y, age: 0 });
+            sp.score += en.isUfo ? 100 : 50;
+            saveBest(GAMES[0].key, sp.score);
+            tvAudio.sfxHit();
+            killed = true;
+            break;
+          }
+        }
+        if (killed) { sp.enemies.splice(i, 1); continue; }
+        // התנגשות בחללית
+        if (sp.invuln <= 0 && Math.hypot(54 - en.x, sp.y - en.y) < en.r + 14) {
+          sp.enemies.splice(i, 1);
+          sp.booms.push({ x: 54, y: sp.y, age: 0 });
+          sp.lives--; sp.invuln = 1.4;
+          tvAudio.sfxHit();
+          if (sp.lives <= 0) { sp.over = true; tvAudio.sfxGameOver(); }
+          continue;
+        }
+        if (en.x < -28) sp.enemies.splice(i, 1);
+      }
+
+      for (let i = sp.eBullets.length - 1; i >= 0; i--) {
+        const b = sp.eBullets[i];
+        b.x -= 210 * dt;
+        if (sp.invuln <= 0 && Math.hypot(54 - b.x, sp.y - b.y) < 15) {
+          sp.eBullets.splice(i, 1);
+          sp.lives--; sp.invuln = 1.4;
+          tvAudio.sfxHit();
+          if (sp.lives <= 0) { sp.over = true; tvAudio.sfxGameOver(); }
+          continue;
+        }
+        if (b.x < -12) sp.eBullets.splice(i, 1);
+      }
+
+      for (let i = sp.booms.length - 1; i >= 0; i--) {
+        sp.booms[i].age += dt;
+        if (sp.booms[i].age > 0.42) sp.booms.splice(i, 1);
+      }
+    } else if (mode === 'runner') {
+      if (rn.over) {
+        if (actionJustPressed || inp.up) startGame('runner');
+        actionJustPressed = false;
+        return;
+      }
+      rn.speed = Math.min(370, rn.speed + dt * 7);
+      rn.dist += rn.speed * dt * 0.06;
+      rn.score = Math.floor(rn.dist) + rn.score - Math.floor(rn.dist - rn.speed * dt * 0.06);
+      // שמירה פשוטה: ניקוד = מרחק + בונוס מטבעות
+      if (actionJustPressed || (inp.up && rn.jumps === 0)) {
+        if (rn.jumps < 2) {
+          rn.vy = 340;
+          rn.jumps++;
+          tvAudio.sfxJump();
+        }
+      }
+      rn.vy -= 1040 * dt;
+      rn.y += rn.vy * dt;
+      if (rn.y <= 0) { rn.y = 0; rn.vy = 0; rn.jumps = 0; }
+
+      rn.obsCd -= dt;
+      if (rn.obsCd <= 0) {
+        rn.obsCd = Math.max(0.72, 1.55 - (rn.speed - 200) * 0.003) + Math.random() * 0.55;
+        const types = ['leg', 'plant', 'ball'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        rn.obstacles.push({
+          x: W + 30, type,
+          w: type === 'plant' ? 24 : 20,
+          h: type === 'leg' ? 36 : (type === 'plant' ? 30 : 22)
+        });
+      }
+      rn.coinCd -= dt;
+      if (rn.coinCd <= 0) {
+        rn.coinCd = 1.05 + Math.random() * 0.9;
+        rn.coins.push({ x: W + 25, y: 26 + Math.random() * 68 });
+      }
+
+      const px = 86, py = 212 - rn.y;
+      for (let i = rn.obstacles.length - 1; i >= 0; i--) {
+        const o = rn.obstacles[i];
+        o.x -= rn.speed * dt;
+        if (Math.abs(px - o.x) < o.w * 0.55 + 14 && (212 - py) < o.h - 4) {
+          rn.over = true;
+          saveBest(GAMES[1].key, rn.score);
+          tvAudio.sfxGameOver();
+        }
+        if (o.x < -30) rn.obstacles.splice(i, 1);
+      }
+      for (let i = rn.coins.length - 1; i >= 0; i--) {
+        const c = rn.coins[i];
+        c.x -= rn.speed * dt;
+        if (Math.hypot(px - c.x, (py - 10) - (212 - c.y)) < 24) {
+          rn.score += 25;
+          saveBest(GAMES[1].key, rn.score);
+          tvAudio.sfxCoin();
+          rn.coins.splice(i, 1);
+          continue;
+        }
+        if (c.x < -20) rn.coins.splice(i, 1);
+      }
+      saveBest(GAMES[1].key, rn.score);
+    } else if (mode === 'bricks') {
+      if (br.over) {
+        if (actionJustPressed) startGame('bricks');
+        actionJustPressed = false;
+        return;
+      }
+      const pSpd = 290;
+      if (inp.left) br.px -= pSpd * dt;
+      if (inp.right) br.px += pSpd * dt;
+      br.px = Math.max(br.pw / 2 + 8, Math.min(W - br.pw / 2 - 8, br.px));
+
+      if (!br.launched) {
+        br.bx = br.px;
+        br.by = 228;
+        if (actionJustPressed || inp.up) {
+          br.launched = true;
+          br.vx = (Math.random() < 0.5 ? -1 : 1) * (145 + br.level * 15);
+          br.vy = -(195 + br.level * 15);
+          tvAudio.sfxBounce();
+        }
+      } else {
+        br.bx += br.vx * dt;
+        br.by += br.vy * dt;
+
+        if (br.bx < 10) { br.bx = 10; br.vx = Math.abs(br.vx); tvAudio.sfxBounce(); }
+        if (br.bx > W - 10) { br.bx = W - 10; br.vx = -Math.abs(br.vx); tvAudio.sfxBounce(); }
+        if (br.by < 34) { br.by = 34; br.vy = Math.abs(br.vy); tvAudio.sfxBounce(); }
+
+        // פגיעה במחבט
+        if (br.vy > 0 && br.by >= 232 && br.by <= 246 && Math.abs(br.bx - br.px) <= br.pw / 2 + 7) {
+          const offset = (br.bx - br.px) / (br.pw / 2);
+          const spd = Math.hypot(br.vx, br.vy);
+          br.vx = offset * spd * 0.85;
+          br.vy = -Math.sqrt(Math.max(12000, spd * spd - br.vx * br.vx));
+          br.by = 231;
+          br.combo = 0;
+          tvAudio.sfxBounce();
+        }
+
+        // פגיעה בלבנים
+        let remaining = 0;
+        for (const b of br.bricks) {
+          if (!b.alive) continue;
+          remaining++;
+          if (br.bx + 6 > b.x && br.bx - 6 < b.x + b.w && br.by + 6 > b.y && br.by - 6 < b.y + b.h) {
+            b.alive = false;
+            remaining--;
+            br.vy *= -1;
+            br.combo++;
+            br.score += 20 + br.combo * 5;
+            saveBest(GAMES[2].key, br.score);
+            tvAudio.sfxBrick(br.combo);
+            break;
+          }
+        }
+        if (remaining === 0) {
+          br.level++;
+          br.launched = false;
+          buildBricks();
+          tvAudio.sfxStart();
+        }
+
+        // נפילת כדור
+        if (br.by > H + 12) {
+          br.lives--;
+          br.launched = false;
+          br.combo = 0;
+          tvAudio.sfxHit();
+          if (br.lives <= 0) { br.over = true; tvAudio.sfxGameOver(); }
+        }
+      }
+    }
+
+    actionJustPressed = false;
+  };
+
+  // --- ציור מסך הקונסולה על הטלוויזיה ---
+  const draw = (ctx, t) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#090d1a'); bg.addColorStop(1, '#111827');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    if (mode === 'menu') {
+      // רקע רשת ניאון עדינה
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)'; ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 24px sans-serif';
+      ctx.direction = 'ltr'; ctx.textAlign = 'center';
+      ctx.fillText('HOUSESTATION 5', W / 2, 36);
+      ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 12px sans-serif';
+      ctx.direction = 'rtl'; ctx.fillText('בחר משחק עם החצים ולחץ ▶ שחק', W / 2, 56);
+
+      GAMES.forEach((g, idx) => {
+        const y = 74 + idx * 60;
+        const sel = idx === menuIdx;
+        ctx.fillStyle = sel ? 'rgba(30, 58, 138, 0.78)' : 'rgba(30, 41, 59, 0.65)';
+        rRect(ctx, 34, y, W - 68, 50, 10); ctx.fill();
+        ctx.strokeStyle = sel ? g.color : 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = sel ? 3 : 1.5;
+        rRect(ctx, 34, y, W - 68, 50, 10); ctx.stroke();
+
+        ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(g.icon, W - 62, y + 33);
+
+        ctx.direction = 'rtl'; ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(g.title, W - 88, y + 23);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '12px sans-serif';
+        ctx.fillText(g.desc, W - 88, y + 41);
+
+        ctx.direction = 'ltr'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#facc15'; ctx.font = 'bold 13px monospace';
+        ctx.fillText(`BEST ${getBest(g.key)}`, 48, y + 30);
+      });
+      return;
+    }
+
+    if (mode === 'space') {
+      // כוכבים נעים
+      ctx.fillStyle = '#94a3b8';
+      for (let i = 0; i < 28; i++) {
+        const sx = W - ((t * (70 + (i % 4) * 35) + i * 53) % W);
+        ctx.fillRect(sx, 34 + (i * 19) % (H - 40), 2 + (i % 2) * 2, 2);
+      }
+      // חללית שחקן
+      if (sp.invuln <= 0 || Math.floor(t * 16) % 2 === 0) {
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.moveTo(34, sp.y - 5); ctx.lineTo(20 - Math.sin(t * 40) * 6, sp.y); ctx.lineTo(34, sp.y + 5); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.moveTo(74, sp.y); ctx.lineTo(38, sp.y - 14); ctx.lineTo(44, sp.y); ctx.lineTo(38, sp.y + 14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(46, sp.y - 3, 12, 6);
+      }
+      // לייזרים
+      ctx.fillStyle = '#4ade80';
+      sp.bullets.forEach(b => { rRect(ctx, b.x - 10, b.y - 2.5, 20, 5, 2); ctx.fill(); });
+      ctx.fillStyle = '#f43f5e';
+      sp.eBullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2); ctx.fill(); });
+      // אויבים
+      sp.enemies.forEach(en => {
+        if (en.isUfo) {
+          ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.ellipse(en.x, en.y, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.arc(en.x, en.y - 3, 8, Math.PI, 0); ctx.fill();
+        } else {
+          ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.arc(en.x, en.y, en.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#57534e'; ctx.beginPath(); ctx.arc(en.x - 4, en.y - 3, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+      // פיצוצים
+      sp.booms.forEach(b => {
+        const p = b.age / 0.42;
+        ctx.fillStyle = `rgba(251,146,60,${1 - p})`;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 8 + p * 22, 0, Math.PI * 2); ctx.fill();
+      });
+      // HUD עליון
+      ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(0, 0, W, 28);
+      ctx.direction = 'ltr'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#facc15'; ctx.fillText(`SCORE ${sp.score}  BEST ${getBest(GAMES[0].key)}`, 14, 19);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#ef4444';
+      ctx.fillText('❤️'.repeat(Math.max(0, sp.lives)), W - 14, 19);
+
+      if (sp.over) drawGameOver(ctx, sp.score, getBest(GAMES[0].key));
+    } else if (mode === 'runner') {
+      // רקע סלון מצויר
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, W, 214);
+      ctx.fillStyle = '#c49868'; ctx.fillRect(0, 214, W, H - 214);
+      ctx.fillStyle = '#9c7448';
+      for (let i = 0; i < 12; i++) {
+        const lx = W - ((t * rn.speed + i * 48) % (W + 48));
+        ctx.fillRect(lx, 214, 2, H - 214);
+      }
+      // מטבעות
+      rn.coins.forEach(c => {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(c.x, 212 - c.y, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 2; ctx.stroke();
+      });
+      // מכשולים
+      rn.obstacles.forEach(o => {
+        if (o.type === 'leg') {
+          ctx.fillStyle = '#78350f'; ctx.fillRect(o.x - 9, 214 - o.h, 18, o.h);
+          ctx.fillStyle = '#b45309'; ctx.fillRect(o.x - 13, 214 - o.h, 26, 7);
+        } else if (o.type === 'plant') {
+          ctx.fillStyle = '#b45309'; ctx.fillRect(o.x - 9, 214 - 16, 18, 16);
+          ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(o.x, 214 - 22, 12, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.arc(o.x, 214 - 11, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+      });
+      // הרומבה הקופץ!
+      const ry = 214 - rn.y;
+      ctx.fillStyle = '#0f172a'; rRect(ctx, 68, ry - 16, 36, 16, 6); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(80, ry - 14, 14, 4);
+      ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(96, ry - 8, 3, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(0, 0, W, 28);
+      ctx.direction = 'ltr'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#4ade80'; ctx.fillText(`SCORE ${rn.score}  BEST ${getBest(GAMES[1].key)}`, 14, 19);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#94a3b8';
+      ctx.fillText('DOUBLE JUMP OK', W - 14, 19);
+
+      if (rn.over) drawGameOver(ctx, rn.score, getBest(GAMES[1].key));
+    } else if (mode === 'bricks') {
+      br.bricks.forEach(b => {
+        if (!b.alive) return;
+        ctx.fillStyle = b.col; rRect(ctx, b.x, b.y, b.w, b.h, 3); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, 3);
+      });
+      // מחבט
+      ctx.fillStyle = '#38bdf8'; rRect(ctx, br.px - br.pw / 2, 236, br.pw, 12, 6); ctx.fill();
+      ctx.fillStyle = '#e0f2fe'; ctx.fillRect(br.px - br.pw / 2 + 10, 238, br.pw - 20, 3);
+      // כדור
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(br.bx, br.by, 6.5, 0, Math.PI * 2); ctx.fill();
+
+      if (!br.launched && !br.over) {
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 14px sans-serif';
+        ctx.direction = 'rtl'; ctx.textAlign = 'center';
+        ctx.fillText('לחץ ⚪ שגר כדי להתחיל!', W / 2, 185);
+      }
+
+      ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(0, 0, W, 28);
+      ctx.direction = 'ltr'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#facc15'; ctx.fillText(`LVL ${br.level}  SCORE ${br.score}  BEST ${getBest(GAMES[2].key)}`, 14, 19);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#ef4444';
+      ctx.fillText('❤️'.repeat(Math.max(0, br.lives)), W - 14, 19);
+
+      if (br.over) drawGameOver(ctx, br.score, getBest(GAMES[2].key));
+    }
+  };
+
+  const drawGameOver = (ctx, score, best) => {
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+    rRect(ctx, 110, 82, W - 220, 112, 14); ctx.fill();
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+    rRect(ctx, 110, 82, W - 220, 112, 14); ctx.stroke();
+    ctx.fillStyle = '#f87171'; ctx.font = 'bold 26px sans-serif';
+    ctx.direction = 'ltr'; ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', W / 2, 116);
+    ctx.fillStyle = '#fef08a'; ctx.font = 'bold 15px monospace';
+    ctx.fillText(`SCORE ${score}  |  BEST ${best}`, W / 2, 144);
+    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 13px sans-serif';
+    ctx.direction = 'rtl';
+    ctx.fillText('לחץ על כפתור הפעולה לשחק שוב', W / 2, 174);
+  };
+
+  return {
+    open,
+    close,
+    isActive: () => active,
+    update,
+    draw
+  };
+}
+
 function initAmbientSystems() {
   const W = 480, H = 270;
   const tvCv = document.createElement('canvas');
@@ -718,13 +1425,30 @@ function initAmbientSystems() {
 
   const tvAudio = createTvAudioEngine();
 
+  // קונסולת HouseStation פיזית מעוצבת על הצד הדרומי של המזנון בסלון
+  const consoleGrp = new THREE.Group();
+  consoleGrp.position.set(6.55, 0.58, 3.86);
+  state.scene.add(consoleGrp);
+  const cWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+  const cBlack = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+  const cLedMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+  const cCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.068, 0.30), cBlack);
+  cCore.position.y = 0.036; cCore.castShadow = true; consoleGrp.add(cCore);
+  const cTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.014, 0.32), cWhite);
+  cTop.position.y = 0.072; consoleGrp.add(cTop);
+  const cBot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.012, 0.32), cWhite);
+  cBot.position.y = 0.006; consoleGrp.add(cBot);
+  const cLed = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.24), cLedMat);
+  cLed.position.set(-0.125, 0.056, 0); consoleGrp.add(cLed);
+
   const CH_NAMES = [
     'כבוי',
     '1 · חדשות הערב',
     '2 · גמר הגביע',
     '3 · עולם המצולות',
     '4 · שף על האש',
-    '5 · המרדף הגלקטי'
+    '5 · המרדף הגלקטי',
+    'HDMI · HouseStation'
   ];
 
   let ch = 0;
@@ -739,21 +1463,16 @@ function initAmbientSystems() {
     '📺 בלי שלט אי אפשר לזפזפ... כדאי לחפש אותו בבית'
   ];
 
-  // --- משתני סאונד מסונכרן ---
-  let voiceTimer = 0;
-  let tickTimer = 0;
-  let bubbleTimer = 0;
-  let noteTimer = 0;
-  let lastSubCycle = -1;
-  let lastWhaleCycle = -1;
-  let noteIdx = 0;
+  const gameConsole = createGameConsole(W, H, tvAudio, () => {
+    cLedMat.color.setHex(ch === 6 ? 0x38bdf8 : 0x334155);
+  });
+
+  // --- משתני סאונד ואנימציה לערוצים ---
+  let voiceTimer = 0, tickTimer = 0, bubbleTimer = 0, noteTimer = 0;
+  let lastSubCycle = -1, lastWhaleCycle = -1, noteIdx = 0;
   const aquaScale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 392.0, 329.63];
 
-  // משתנים לערוץ 4 (שף על האש)
-  let chefMusicTimer = 0;
-  let chefNoteIdx = 0;
-  let chopTimer = 0;
-  let lastFlipCycle = -1;
+  let chefMusicTimer = 0, chefNoteIdx = 0, chopTimer = 0, lastFlipCycle = -1;
   const chefWaltz = [
     [523.25, 130.81], [659.25, 0], [783.99, 0],
     [587.33, 146.83], [698.46, 0], [880.0, 0],
@@ -767,18 +1486,13 @@ function initAmbientSystems() {
     'שלב 4: בתיאבון! (את הכלים מישהו אחר ישטוף)'
   ];
 
-  // משתנים לערוץ 5 (המרדף הגלקטי)
   const scifi = {
-    pulseTimer: 0,
-    pulseIdx: 0,
-    laserTimer: 1.2,
-    lasers: [],
+    pulseTimer: 0, pulseIdx: 0, laserTimer: 1.2, lasers: [], booms: [],
     enemies: [
-      { x: 360, y: 100, vx: -58, r: 16, type: 'ufo', alive: true },
-      { x: 460, y: 168, vx: -72, r: 14, type: 'rock', alive: true },
-      { x: 540, y: 132, vx: -64, r: 15, type: 'ufo', alive: true }
-    ],
-    booms: []
+      { x: 360, y: 100, vx: -58, r: 16, type: 'ufo' },
+      { x: 460, y: 168, vx: -72, r: 14, type: 'rock' },
+      { x: 540, y: 132, vx: -64, r: 15, type: 'ufo' }
+    ]
   };
   const scifiBass = [110, 110, 130.81, 110, 98, 98, 110, 146.83];
   const scifiArp = [440, 523.25, 659.25, 523.25, 392, 493.88, 587.33, 659.25];
@@ -791,26 +1505,18 @@ function initAmbientSystems() {
 
   const updateSciFi = (dt, t, soundOn) => {
     const shipY = 135 + Math.sin(t * 2.1) * 44;
-
-    // מוזיקת סינתיסייזר קצבית
     scifi.pulseTimer -= dt;
     if (scifi.pulseTimer <= 0) {
       scifi.pulseTimer = 0.24;
-      if (soundOn) {
-        tvAudio.playSciFiPulse(scifiBass[scifi.pulseIdx % scifiBass.length], scifiArp[scifi.pulseIdx % scifiArp.length]);
-      }
+      if (soundOn) tvAudio.playSciFiPulse(scifiBass[scifi.pulseIdx % scifiBass.length], scifiArp[scifi.pulseIdx % scifiArp.length]);
       scifi.pulseIdx++;
     }
-
-    // ירי לייזרים אוטומטי מהחללית
     scifi.laserTimer -= dt;
     if (scifi.laserTimer <= 0) {
       scifi.laserTimer = 0.95 + Math.random() * 0.65;
       scifi.lasers.push({ x: 104, y: shipY, vx: 320 });
       if (soundOn) tvAudio.playLaser();
     }
-
-    // תנועת לייזרים ובדיקת פגיעה
     for (let i = scifi.lasers.length - 1; i >= 0; i--) {
       const l = scifi.lasers[i];
       l.x += l.vx * dt;
@@ -818,8 +1524,7 @@ function initAmbientSystems() {
       for (const en of scifi.enemies) {
         if (Math.hypot(l.x - en.x, l.y - en.y) < en.r + 12) {
           scifi.booms.push({ x: en.x, y: en.y, age: 0 });
-          en.x = W + 40 + Math.random() * 140;
-          en.y = 74 + Math.random() * 118;
+          en.x = W + 40 + Math.random() * 140; en.y = 74 + Math.random() * 118;
           en.type = Math.random() < 0.55 ? 'ufo' : 'rock';
           hit = true;
           if (soundOn) tvAudio.playExplosion();
@@ -828,41 +1533,23 @@ function initAmbientSystems() {
       }
       if (hit || l.x > W + 20) scifi.lasers.splice(i, 1);
     }
-
-    // תנועת אויבים ואסטרואידים
     for (const en of scifi.enemies) {
       en.x += en.vx * dt;
       if (en.type === 'ufo') en.y += Math.sin(t * 4 + en.x * 0.04) * 28 * dt;
-      if (en.x < -30) {
-        en.x = W + 30 + Math.random() * 100;
-        en.y = 74 + Math.random() * 118;
-      }
+      if (en.x < -30) { en.x = W + 30 + Math.random() * 100; en.y = 74 + Math.random() * 118; }
     }
-
-    // אנימציית פיצוצים
     for (let i = scifi.booms.length - 1; i >= 0; i--) {
       scifi.booms[i].age += dt;
       if (scifi.booms[i].age > 0.55) scifi.booms.splice(i, 1);
     }
   };
 
-  // --- סימולציית ערוץ 2: גמר הגביע (כדורגל חי) ---
+  // --- ערוץ 2: גמר הגביע ---
   const match = {
-    redScore: 0,
-    blueScore: 0,
-    clockSec: 0,
-    phase: 'play',
-    phaseTimer: 0,
-    playDuration: 8.5,
-    scorer: 'red',
-    ballX: 240, ballY: 162,
-    startX: 240, startY: 162,
-    targetX: 240, targetY: 162,
-    stepIdx: 0,
-    passTimer: 0,
-    passDur: 1.35,
-    trail: [],
-    confetti: [],
+    redScore: 0, blueScore: 0, clockSec: 0, phase: 'play', phaseTimer: 0,
+    playDuration: 8.5, scorer: 'red', ballX: 240, ballY: 162,
+    startX: 240, startY: 162, targetX: 240, targetY: 162,
+    stepIdx: 0, passTimer: 0, passDur: 1.35, trail: [], confetti: [],
     players: [
       { team: 'red', bx: 88, by: 160, x: 88, y: 160 },
       { team: 'red', bx: 175, by: 112, x: 175, y: 112 },
@@ -872,42 +1559,28 @@ function initAmbientSystems() {
       { team: 'blue', bx: 285, by: 208, x: 285, y: 208 }
     ]
   };
-
   const resetKickoff = () => {
-    match.phase = 'play';
-    match.phaseTimer = 0;
-    match.stepIdx = 0;
+    match.phase = 'play'; match.phaseTimer = 0; match.stepIdx = 0;
     match.playDuration = 7.5 + Math.random() * 3.5;
     match.scorer = Math.random() < 0.5 ? 'red' : 'blue';
-    match.ballX = match.startX = 240;
-    match.ballY = match.startY = 160;
-    match.passTimer = 0;
-    match.passDur = 1.1;
+    match.ballX = match.startX = 240; match.ballY = match.startY = 160;
+    match.passTimer = 0; match.passDur = 1.1;
     match.targetX = match.scorer === 'red' ? 280 : 200;
     match.targetY = 100 + Math.random() * 120;
-    match.trail = [];
-    match.confetti = [];
+    match.trail = []; match.confetti = [];
   };
   resetKickoff();
 
   const updateMatch = (dt) => {
     match.clockSec += dt * 4;
     if (match.clockSec >= 5400) match.clockSec = 0;
-
     if (match.phase === 'goal') {
       match.phaseTimer -= dt;
-      match.confetti.forEach(c => {
-        c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
-      });
-      if (match.phaseTimer <= 0) {
-        resetKickoff();
-        if (ch === 2 && state.powerOn) tvAudio.playWhistle();
-      }
+      match.confetti.forEach(c => { c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; });
+      if (match.phaseTimer <= 0) { resetKickoff(); if (ch === 2 && state.powerOn) tvAudio.playWhistle(); }
       return;
     }
-
-    match.phaseTimer += dt;
-    match.passTimer += dt;
+    match.phaseTimer += dt; match.passTimer += dt;
     const u = Math.min(1, match.passTimer / match.passDur);
     const ease = 1 - Math.pow(1 - u, 2);
     match.ballX = match.startX + (match.targetX - match.startX) * ease;
@@ -916,14 +1589,9 @@ function initAmbientSystems() {
     if (match.trail.length > 7) match.trail.shift();
 
     if (u >= 1) {
-      match.stepIdx++;
-      match.startX = match.ballX; match.startY = match.ballY;
-      match.passTimer = 0;
-
+      match.stepIdx++; match.startX = match.ballX; match.startY = match.ballY; match.passTimer = 0;
       if (match.phaseTimer >= match.playDuration) {
-        const goalX = match.scorer === 'red' ? 446 : 34;
-        const goalY = 142 + Math.random() * 36;
-        match.targetX = goalX; match.targetY = goalY;
+        match.targetX = match.scorer === 'red' ? 446 : 34; match.targetY = 142 + Math.random() * 36;
         match.passDur = 0.62; match.playDuration = 999;
         if (ch === 2 && state.powerOn) tvAudio.playKick();
       } else if (match.playDuration === 999) {
@@ -948,7 +1616,6 @@ function initAmbientSystems() {
         if (ch === 2 && state.powerOn) tvAudio.playKick();
       }
     }
-
     match.players.forEach((pl, i) => {
       const pull = (i === 0 || i === 3) ? 0.16 : 0.42;
       let tx = pl.bx * (1 - pull) + match.ballX * pull;
@@ -960,24 +1627,43 @@ function initAmbientSystems() {
     });
   };
 
-  // --- שליטת השלט ---
+  // --- שליטת השלטים והקונסולה ---
+  const launchConsole = () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל לקונסולה!'); return; }
+    if (ch === 0) powerOnAnim = 1.0;
+    ch = 6;
+    osdTimer = 2.0;
+    cLedMat.color.setHex(0x38bdf8);
+    tvAudio.setChannel(6);
+    gameConsole.open();
+  };
+
   const tvCtrl = {
     nextChannel: () => {
       if (!state.powerOn) { showToast('🔌 אין חשמל לטלוויזיה'); return; }
       const prev = ch;
-      ch = (ch + 1) % 6; // 0 (כבוי) -> 1 -> 2 -> 3 -> 4 -> 5 -> 0
+      ch = ch === 6 ? 1 : (ch + 1) % 6;
       osdTimer = 2.6;
       if (prev === 0 && ch > 0) powerOnAnim = 1.0;
       if (prev > 0 && ch === 0) powerOffAnim = 1.0;
+      cLedMat.color.setHex(0x334155);
       tvAudio.setChannel(ch);
       showToast(ch === 0 ? '📺 הטלוויזיה כובתה' : `📺 ערוץ ${CH_NAMES[ch]}`);
     },
-    gameAction: () => {
-      showToast('🎮 הקונסולה עוד רגע חוזרת משיפוץ — בינתיים תהנה מהערוצים');
-    },
+    gameAction: () => launchConsole(),
     getChannel: () => ch
   };
   state.refs.tvCtrl = tvCtrl;
+
+  registerInteractable(
+    consoleGrp,
+    () => (state.heldItem?.tag === 'gamepad' ? '🎮 הפעל HouseStation 5' : '🎮 HouseStation 5'),
+    () => {
+      if (state.heldItem?.tag === 'gamepad') launchConsole();
+      else showToast('🎮 צריך שלט גיימינג כדי לשחק בקונסולה');
+    },
+    4.5
+  );
 
   registerInteractable(
     state.refs.tvScreen,
@@ -985,12 +1671,12 @@ function initAmbientSystems() {
       if (state.heldItem?.tag === 'tv_remote') {
         return ch === 0 ? '📺 הדלק טלוויזיה' : `📺 החלף ערוץ (${CH_NAMES[ch]})`;
       }
-      if (state.heldItem?.tag === 'gamepad') return '🎮 קונסולה';
+      if (state.heldItem?.tag === 'gamepad') return '🎮 שחק ב-HouseStation';
       return '📺 טלוויזיה';
     },
     () => {
       if (state.heldItem?.tag === 'tv_remote') tvCtrl.nextChannel();
-      else if (state.heldItem?.tag === 'gamepad') tvCtrl.gameAction();
+      else if (state.heldItem?.tag === 'gamepad') launchConsole();
       else {
         showToast(noRemoteQuips[noRemoteIdx % noRemoteQuips.length]);
         noRemoteIdx++;
@@ -1000,7 +1686,7 @@ function initAmbientSystems() {
   );
 
   // ==========================================
-  // ציור 5 הערוצים
+  // ציור 5 ערוצי הטלוויזיה
   // ==========================================
 
   const drawChannel1News = (t) => {
@@ -1162,12 +1848,10 @@ function initAmbientSystems() {
         tctx.beginPath(); tctx.arc(fx, fy, 4, 0, Math.PI * 2); tctx.fill();
       }
     }
-
     for (let i = 0; i < 12; i++) {
       tctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
       tctx.fillRect(i * 40, 56, 40, H - 56);
     }
-
     tctx.fillStyle = match.phase === 'goal' && Math.floor(t * 10) % 2 === 0
       ? 'rgba(250, 204, 21, 0.22)' : 'rgba(255, 255, 255, 0.06)';
     tctx.beginPath(); tctx.moveTo(0, 56); tctx.lineTo(140, 56); tctx.lineTo(220, H); tctx.lineTo(0, H); tctx.fill();
@@ -1190,7 +1874,6 @@ function initAmbientSystems() {
       tctx.fillStyle = `rgba(255,255,255,${(idx / match.trail.length) * 0.45})`;
       tctx.beginPath(); tctx.arc(pt.x, pt.y, 4 + idx * 0.4, 0, Math.PI * 2); tctx.fill();
     });
-
     match.players.forEach(pl => {
       tctx.fillStyle = 'rgba(0,0,0,0.3)';
       tctx.beginPath(); tctx.ellipse(pl.x, pl.y + 8, 9, 4, 0, 0, Math.PI * 2); tctx.fill();
@@ -1331,25 +2014,19 @@ function initAmbientSystems() {
     tctx.direction = 'rtl'; tctx.textAlign = 'center'; tctx.fillText('נשיונל האוס', W - 68, 29);
   };
 
-  // ערוץ 4: תוכנית בישול ("שף על האש")
   const drawChannel4Cooking = (t) => {
-    // רקע מטבח חמים עם אריחים
     tctx.fillStyle = '#fef3c7'; tctx.fillRect(0, 0, W, H);
     tctx.strokeStyle = '#fde68a'; tctx.lineWidth = 2;
     for (let x = 0; x < W; x += 40) { tctx.beginPath(); tctx.moveTo(x, 0); tctx.lineTo(x, 182); tctx.stroke(); }
     for (let y = 0; y < 182; y += 36) { tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(W, y); tctx.stroke(); }
 
-    // מדף עץ ברקע עם צנצנות תבלינים
     tctx.fillStyle = '#92400e'; tctx.fillRect(28, 66, 128, 10);
     ['#dc2626', '#16a34a', '#eab308', '#ea580c'].forEach((col, i) => {
       tctx.fillStyle = col; rRect(tctx, 38 + i * 28, 38, 20, 28, 4); tctx.fill();
       tctx.fillStyle = '#d6b084'; tctx.fillRect(41 + i * 28, 33, 14, 6);
     });
 
-    // שף מצויר במרכז-ימין
-    const cx = 315, cy = 104;
-    const bounce = Math.sin(t * 7) * 3;
-    // גוף חלוק שף לבן וכפתורים
+    const cx = 315, cy = 104, bounce = Math.sin(t * 7) * 3;
     tctx.fillStyle = '#ffffff'; rRect(tctx, cx - 48, cy + 28 + bounce * 0.4, 96, 84, 22); tctx.fill();
     tctx.strokeStyle = '#cbd5e1'; tctx.lineWidth = 2; rRect(tctx, cx - 48, cy + 28 + bounce * 0.4, 96, 84, 22); tctx.stroke();
     tctx.fillStyle = '#dc2626';
@@ -1360,16 +2037,13 @@ function initAmbientSystems() {
       tctx.beginPath(); tctx.arc(cx + 12, cy + by, 3, 0, Math.PI * 2); tctx.fill();
     });
 
-    // ראש, שפם גדול וכובע טבחים גבוה
     tctx.fillStyle = '#f6c79c'; tctx.beginPath(); tctx.arc(cx, cy + bounce, 30, 0, Math.PI * 2); tctx.fill();
-    // כובע שף (Toque)
     tctx.fillStyle = '#ffffff';
     tctx.fillRect(cx - 24, cy - 42 + bounce, 48, 22);
     tctx.beginPath(); tctx.arc(cx - 16, cy - 46 + bounce, 16, 0, Math.PI * 2); tctx.fill();
     tctx.beginPath(); tctx.arc(cx, cy - 54 + bounce, 19, 0, Math.PI * 2); tctx.fill();
     tctx.beginPath(); tctx.arc(cx + 16, cy - 46 + bounce, 16, 0, Math.PI * 2); tctx.fill();
     tctx.strokeStyle = '#cbd5e1'; tctx.lineWidth = 2; tctx.strokeRect(cx - 24, cy - 30 + bounce, 48, 10);
-    // עיניים ושפם מתנדנד
     tctx.fillStyle = '#0f172a';
     tctx.beginPath(); tctx.arc(cx - 10, cy - 4 + bounce, 3.5, 0, Math.PI * 2); tctx.fill();
     tctx.beginPath(); tctx.arc(cx + 10, cy - 4 + bounce, 3.5, 0, Math.PI * 2); tctx.fill();
@@ -1378,70 +2052,52 @@ function initAmbientSystems() {
     tctx.beginPath(); tctx.ellipse(cx - 11, cy + 10 + bounce, 13, 5, -0.25 + mstW * 0.03, 0, Math.PI * 2); tctx.fill();
     tctx.beginPath(); tctx.ellipse(cx + 11, cy + 10 + bounce, 13, 5, 0.25 - mstW * 0.03, 0, Math.PI * 2); tctx.fill();
 
-    // דלפק מטבח קדמי
     tctx.fillStyle = '#d97706'; tctx.fillRect(0, 174, W, 60);
     tctx.fillStyle = '#f8fafc'; tctx.fillRect(0, 174, W, 14);
 
-    // קרש חיתוך עם סכין קוצצת משמאל
     tctx.fillStyle = '#b45309'; rRect(tctx, 36, 178, 92, 16, 4); tctx.fill();
     tctx.fillStyle = '#f97316';
-    for (let i = 0; i < 4; i++) {
-      tctx.beginPath(); tctx.arc(54 + i * 16, 176, 6, 0, Math.PI * 2); tctx.fill();
-    }
+    for (let i = 0; i < 4; i++) { tctx.beginPath(); tctx.arc(54 + i * 16, 176, 6, 0, Math.PI * 2); tctx.fill(); }
     const chopY = Math.abs(Math.sin(t * 16)) * 22;
     tctx.fillStyle = '#cbd5e1'; tctx.fillRect(68, 146 - chopY, 38, 14);
     tctx.fillStyle = '#1e293b'; tctx.fillRect(106, 148 - chopY, 18, 7);
 
-    // מחבת על להבת גז + הקפצת פנקייק וירקות באוויר!
     const panX = 196, panY = 172;
-    // להבות גז כחולות-כתומות
     for (let i = -2; i <= 2; i++) {
       const fh = 10 + Math.sin(t * 24 + i * 2) * 4;
       tctx.fillStyle = i % 2 === 0 ? '#f97316' : '#38bdf8';
       tctx.beginPath(); tctx.moveTo(panX + i * 11 - 5, 180); tctx.lineTo(panX + i * 11, 180 - fh); tctx.lineTo(panX + i * 11 + 5, 180); tctx.fill();
     }
 
-    const flipCycle = Math.floor(t / 2.6);
-    const flipP = (t % 2.6) / 2.6;
-    const isFlipping = flipP < 0.45;
+    const flipCycle = Math.floor(t / 2.6), flipP = (t % 2.6) / 2.6, isFlipping = flipP < 0.45;
     if (isFlipping && flipCycle !== lastFlipCycle && ch === 4 && state.powerOn) {
-      lastFlipCycle = flipCycle;
-      tvAudio.playPanFlip();
+      lastFlipCycle = flipCycle; tvAudio.playPanFlip();
     }
     const panLift = isFlipping ? Math.sin((flipP / 0.45) * Math.PI) * 14 : 0;
     const panTilt = isFlipping ? -Math.sin((flipP / 0.45) * Math.PI) * 0.25 : 0;
 
-    tctx.save();
-    tctx.translate(panX, panY - panLift);
-    tctx.rotate(panTilt);
+    tctx.save(); tctx.translate(panX, panY - panLift); tctx.rotate(panTilt);
     tctx.fillStyle = '#1e293b';
     tctx.beginPath(); tctx.moveTo(-42, -8); tctx.lineTo(42, -8); tctx.lineTo(32, 6); tctx.lineTo(-32, 6); tctx.closePath(); tctx.fill();
-    tctx.fillRect(36, -6, 48, 7);
-    tctx.restore();
+    tctx.fillRect(36, -6, 48, 7); tctx.restore();
 
-    // פנקייק וירקות עפים ומתהפכים באוויר!
     const arcY = isFlipping ? Math.sin((flipP / 0.45) * Math.PI) * 92 : 0;
     const spin = isFlipping ? (flipP / 0.45) * Math.PI * 2 : 0;
-    tctx.save();
-    tctx.translate(panX, panY - 12 - arcY);
-    tctx.rotate(spin);
+    tctx.save(); tctx.translate(panX, panY - 12 - arcY); tctx.rotate(spin);
     tctx.fillStyle = '#d97706'; tctx.beginPath(); tctx.ellipse(0, 0, 26, 7, 0, 0, Math.PI * 2); tctx.fill();
     tctx.fillStyle = '#fde047'; tctx.beginPath(); tctx.ellipse(0, -2, 22, 4, 0, 0, Math.PI * 2); tctx.fill();
     tctx.restore();
 
-    // אדים עולים מהמחבת
     tctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
     for (let i = 0; i < 5; i++) {
       const sp = (t * 0.7 + i * 0.2) % 1;
       tctx.beginPath(); tctx.arc(panX - 18 + i * 9 + Math.sin(t * 3 + i) * 6, 152 - sp * 75, 6 + sp * 8, 0, Math.PI * 2); tctx.fill();
     }
 
-    // תגית תוכנית
     tctx.fillStyle = '#ea580c'; rRect(tctx, W - 126, 12, 112, 26, 6); tctx.fill();
     tctx.fillStyle = '#ffffff'; tctx.font = 'bold 14px sans-serif';
     tctx.direction = 'rtl'; tctx.textAlign = 'center'; tctx.fillText('שף על האש 🔥', W - 70, 30);
 
-    // סרגל טיפים קולינריים למטה
     tctx.fillStyle = '#7c2d12'; tctx.fillRect(0, H - 36, W, 36);
     tctx.fillStyle = '#facc15'; tctx.fillRect(0, H - 36, W, 3);
     tctx.fillStyle = '#fef9c3'; tctx.font = 'bold 15px sans-serif';
@@ -1449,13 +2105,11 @@ function initAmbientSystems() {
     tctx.fillText(chefCaptions[Math.floor(t / 5.5) % chefCaptions.length], W / 2, H - 12);
   };
 
-  // ערוץ 5: סרט חלל ("המרדף הגלקטי")
   const drawChannel5SciFi = (t) => {
     const sg = tctx.createLinearGradient(0, 0, W, H);
     sg.addColorStop(0, '#020617'); sg.addColorStop(0.5, '#0f172a'); sg.addColorStop(1, '#1e1b4b');
     tctx.fillStyle = sg; tctx.fillRect(0, 0, W, H);
 
-    // ערפילית צבעונית + כוכב לכת עם טבעת ברקע
     const neb = tctx.createRadialGradient(340, 120, 12, 340, 120, 140);
     neb.addColorStop(0, 'rgba(139, 92, 246, 0.32)'); neb.addColorStop(1, 'rgba(15, 23, 42, 0)');
     tctx.fillStyle = neb; tctx.fillRect(0, 0, W, H);
@@ -1464,7 +2118,6 @@ function initAmbientSystems() {
     tctx.strokeStyle = 'rgba(250, 204, 21, 0.72)'; tctx.lineWidth = 4;
     tctx.beginPath(); tctx.ellipse(365, 92, 46, 11, -0.25, 0, Math.PI * 2); tctx.stroke();
 
-    // שדה כוכבים במהירות על-חלל
     for (let i = 0; i < 34; i++) {
       const spd = 65 + (i % 4) * 55;
       const sx = W - ((t * spd + i * 67) % (W + 30));
@@ -1473,7 +2126,6 @@ function initAmbientSystems() {
       tctx.fillRect(sx, sy, 2 + (i % 3) * 4, 2);
     }
 
-    // חללית הגיבור משמאל + להבת מנוע
     const shipX = 76, shipY = 135 + Math.sin(t * 2.1) * 44;
     const flameLen = 18 + Math.sin(t * 36) * 8;
     tctx.fillStyle = '#f97316';
@@ -1481,62 +2133,38 @@ function initAmbientSystems() {
     tctx.fillStyle = '#fef08a';
     tctx.beginPath(); tctx.moveTo(shipX - 24, shipY - 3); tctx.lineTo(shipX - 24 - flameLen * 0.6, shipY); tctx.lineTo(shipX - 24, shipY + 3); tctx.fill();
 
-    // גוף החללית
     tctx.fillStyle = '#e2e8f0';
-    tctx.beginPath();
-    tctx.moveTo(shipX + 32, shipY);
-    tctx.lineTo(shipX - 14, shipY - 18);
-    tctx.lineTo(shipX - 24, shipY - 10);
-    tctx.lineTo(shipX - 24, shipY + 10);
-    tctx.lineTo(shipX - 14, shipY + 18);
-    tctx.closePath(); tctx.fill();
-    tctx.fillStyle = '#dc2626';
-    tctx.fillRect(shipX - 18, shipY - 14, 14, 5);
-    tctx.fillRect(shipX - 18, shipY + 9, 14, 5);
-    tctx.fillStyle = '#38bdf8';
-    tctx.beginPath(); tctx.ellipse(shipX + 6, shipY, 10, 5, 0, 0, Math.PI * 2); tctx.fill();
+    tctx.beginPath(); tctx.moveTo(shipX + 32, shipY); tctx.lineTo(shipX - 14, shipY - 18); tctx.lineTo(shipX - 24, shipY - 10);
+    tctx.lineTo(shipX - 24, shipY + 10); tctx.lineTo(shipX - 14, shipY + 18); tctx.closePath(); tctx.fill();
+    tctx.fillStyle = '#dc2626'; tctx.fillRect(shipX - 18, shipY - 14, 14, 5); tctx.fillRect(shipX - 18, shipY + 9, 14, 5);
+    tctx.fillStyle = '#38bdf8'; tctx.beginPath(); tctx.ellipse(shipX + 6, shipY, 10, 5, 0, 0, Math.PI * 2); tctx.fill();
 
-    // קרני לייזר
     tctx.fillStyle = '#4ade80';
-    scifi.lasers.forEach(l => {
-      rRect(tctx, l.x - 14, l.y - 2.5, 28, 5, 2); tctx.fill();
-    });
+    scifi.lasers.forEach(l => { rRect(tctx, l.x - 14, l.y - 2.5, 28, 5, 2); tctx.fill(); });
 
-    // אויבים (צלחות מעופפות ואסטרואידים)
     scifi.enemies.forEach(en => {
       if (en.type === 'ufo') {
         tctx.fillStyle = '#94a3b8'; tctx.beginPath(); tctx.ellipse(en.x, en.y, 20, 8, 0, 0, Math.PI * 2); tctx.fill();
         tctx.fillStyle = '#ec4899'; tctx.beginPath(); tctx.arc(en.x, en.y - 3, 9, Math.PI, 0); tctx.fill();
         tctx.fillStyle = '#4ade80';
-        for (let d = -1; d <= 1; d++) {
-          tctx.beginPath(); tctx.arc(en.x + d * 9, en.y + 1, 2.5, 0, Math.PI * 2); tctx.fill();
-        }
+        for (let d = -1; d <= 1; d++) { tctx.beginPath(); tctx.arc(en.x + d * 9, en.y + 1, 2.5, 0, Math.PI * 2); tctx.fill(); }
       } else {
         tctx.fillStyle = '#78716c'; tctx.beginPath(); tctx.arc(en.x, en.y, en.r, 0, Math.PI * 2); tctx.fill();
-        tctx.fillStyle = '#57534e';
-        tctx.beginPath(); tctx.arc(en.x - 4, en.y - 3, 4, 0, Math.PI * 2); tctx.fill();
+        tctx.fillStyle = '#57534e'; tctx.beginPath(); tctx.arc(en.x - 4, en.y - 3, 4, 0, Math.PI * 2); tctx.fill();
         tctx.beginPath(); tctx.arc(en.x + 5, en.y + 4, 3, 0, Math.PI * 2); tctx.fill();
       }
     });
 
-    // פיצוצים
     scifi.booms.forEach(b => {
       const p = b.age / 0.55;
-      tctx.fillStyle = `rgba(251, 146, 60, ${1 - p})`;
-      tctx.beginPath(); tctx.arc(b.x, b.y, 10 + p * 28, 0, Math.PI * 2); tctx.fill();
-      tctx.fillStyle = `rgba(254, 240, 138, ${1 - p})`;
-      tctx.beginPath(); tctx.arc(b.x, b.y, 5 + p * 14, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = `rgba(251, 146, 60, ${1 - p})`; tctx.beginPath(); tctx.arc(b.x, b.y, 10 + p * 28, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = `rgba(254, 240, 138, ${1 - p})`; tctx.beginPath(); tctx.arc(b.x, b.y, 5 + p * 14, 0, Math.PI * 2); tctx.fill();
     });
 
-    // פסי קולנוע שחורים (Letterbox) + כתוביות דרמטיות בעברית
-    tctx.fillStyle = '#000000';
-    tctx.fillRect(0, 0, W, 30);
-    tctx.fillRect(0, H - 38, W, 38);
-
+    tctx.fillStyle = '#000000'; tctx.fillRect(0, 0, W, 30); tctx.fillRect(0, H - 38, W, 38);
     tctx.fillStyle = '#fef08a'; tctx.font = 'bold 15px sans-serif';
     tctx.direction = 'rtl'; tctx.textAlign = 'center';
     tctx.fillText(scifiSubs[Math.floor(t / 5.2) % scifiSubs.length], W / 2, H - 13);
-
     tctx.fillStyle = '#94a3b8'; tctx.font = 'bold 12px sans-serif';
     tctx.fillText('סינמה חלל HD', W - 56, 20);
   };
@@ -1563,6 +2191,7 @@ function initAmbientSystems() {
     else if (ch === 3) drawChannel3Ocean(t);
     else if (ch === 4) drawChannel4Cooking(t);
     else if (ch === 5) drawChannel5SciFi(t);
+    else if (ch === 6) gameConsole.draw(tctx, t);
 
     if (powerOnAnim > 0) {
       const p = 1 - powerOnAnim;
@@ -1574,7 +2203,7 @@ function initAmbientSystems() {
       tctx.fillRect(0, (H - barH) / 2, W, barH);
     }
 
-    if (osdTimer > 0) {
+    if (osdTimer > 0 && !gameConsole.isActive()) {
       tctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       rRect(tctx, 14, 12, 174, 30, 8); tctx.fill();
       tctx.strokeStyle = '#38bdf8'; tctx.lineWidth = 2;
@@ -1641,50 +2270,44 @@ function initAmbientSystems() {
     if (powerOnAnim > 0) powerOnAnim = Math.max(0, powerOnAnim - dt * 3.8);
     if (powerOffAnim > 0) powerOffAnim = Math.max(0, powerOffAnim - dt * 4.2);
 
-    const tvActive = state.powerOn && ch > 0 && !state.inComputer && !state.inTelescope;
+    // אם החשמל נופל בזמן שמשחקים בקונסולה — יציאה נקייה
+    if (!state.powerOn && gameConsole.isActive()) {
+      gameConsole.close();
+      showToast('🔌 החשמל נפל באמצע המשחק!');
+    }
+
+    if (gameConsole.isActive()) {
+      gameConsole.update(dt);
+      drawTV(t); // 60fps מלא בזמן משחק בקונסולה!
+      return;
+    }
+
+    const tvActive = state.powerOn && ch > 0 && ch < 6 && !state.inComputer && !state.inTelescope;
     tvAudio.updateVolume(ch, tvActive, dt);
 
     if (state.powerOn && ch === 1) {
       const isSpeaking = (t % 3.8) < 2.65;
       if (isSpeaking && tvActive) {
         voiceTimer -= dt;
-        if (voiceTimer <= 0) {
-          tvAudio.playAnchorSyllable();
-          voiceTimer = 0.095 + Math.random() * 0.075;
-        }
+        if (voiceTimer <= 0) { tvAudio.playAnchorSyllable(); voiceTimer = 0.095 + Math.random() * 0.075; }
       }
       tickTimer -= dt;
-      if (tickTimer <= 0 && tvActive) {
-        tvAudio.playStudioTick();
-        tickTimer = 0.34;
-      }
+      if (tickTimer <= 0 && tvActive) { tvAudio.playStudioTick(); tickTimer = 0.34; }
     } else if (state.powerOn && ch === 2) {
       updateMatch(dt);
     } else if (state.powerOn && ch === 3 && tvActive) {
       bubbleTimer -= dt;
-      if (bubbleTimer <= 0) {
-        tvAudio.playBubble();
-        bubbleTimer = 0.65 + Math.random() * 1.4;
-      }
+      if (bubbleTimer <= 0) { tvAudio.playBubble(); bubbleTimer = 0.65 + Math.random() * 1.4; }
       noteTimer -= dt;
-      if (noteTimer <= 0) {
-        tvAudio.playAquaNote(aquaScale[noteIdx % aquaScale.length]);
-        noteIdx++;
-        noteTimer = 0.95 + Math.random() * 0.6;
-      }
+      if (noteTimer <= 0) { tvAudio.playAquaNote(aquaScale[noteIdx % aquaScale.length]); noteIdx++; noteTimer = 0.95 + Math.random() * 0.6; }
     } else if (state.powerOn && ch === 4 && tvActive) {
       chefMusicTimer -= dt;
       if (chefMusicTimer <= 0) {
         const [mel, bas] = chefWaltz[chefNoteIdx % chefWaltz.length];
-        tvAudio.playChefNote(mel, bas);
-        chefNoteIdx++;
-        chefMusicTimer = 0.32;
+        tvAudio.playChefNote(mel, bas); chefNoteIdx++; chefMusicTimer = 0.32;
       }
       chopTimer -= dt;
-      if (chopTimer <= 0) {
-        tvAudio.playChop();
-        chopTimer = 0.24 + Math.random() * 0.14;
-      }
+      if (chopTimer <= 0) { tvAudio.playChop(); chopTimer = 0.24 + Math.random() * 0.14; }
     } else if (state.powerOn && ch === 5) {
       updateSciFi(dt, t, tvActive);
     }
