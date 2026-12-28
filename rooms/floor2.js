@@ -1,5 +1,5 @@
 import {
-  THREE, state, addCollider, registerInteractable, addUpdater, showToast
+  THREE, state, addCollider, registerInteractable, addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import { getMats, makeBox, buildDoor, buildDrawer } from './base.js';
 
@@ -103,10 +103,18 @@ export function buildFloor2() {
     pil.position.set(px, 0.62, -0.78); bed.add(pil);
   }
   addCollider(5.1, 3.9, -4.3, 2.15, 0.8, 2.28);
-  registerInteractable(mattress, '🛏️ שכב על המיטה', () => {
-    state.player.sitting = new THREE.Vector3(5.1, 4.45, -4.2);
-    showToast('🛏️ נח על המיטה');
-  });
+
+  const lieOnBed = () => {
+    sitPlayer({
+      seatPos: new THREE.Vector3(5.55, 4.30, -5.04),
+      yaw: Math.PI,
+      pitch: 0.86,
+      isBed: true,
+      toast: '🛏️ שוכב במיטה'
+    });
+  };
+  registerInteractable(mattress, '🛏️ שכב על המיטה', lieOnBed);
+  registerInteractable(blanket, '🛏️ שכב על המיטה', lieOnBed);
 
   // שידות לילה
   const nsLeft = new THREE.Group();
@@ -175,8 +183,11 @@ export function buildFloor2() {
   const chStem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.44, 8), metal);
   chStem.position.y = 0.24; chair.add(chStem);
   registerInteractable(chSeat, '🪑 שב בכיסא המשרד', () => {
-    state.player.sitting = new THREE.Vector3(0.8, 4.55, 4.42);
-    state.player.yaw = Math.PI;
-    showToast('💻 יושב מול המחשב');
+    sitPlayer({
+      seatPos: new THREE.Vector3(0.8, 4.55, 4.42),
+      yaw: Math.PI,
+      pitch: 0,
+      toast: '💻 יושב מול המחשב'
+    });
   });
 }
