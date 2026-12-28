@@ -8,10 +8,6 @@ import {
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
-// ==========================================
-// טקסטורות פרוצדורליות לקומה 3
-// ==========================================
-
 function createLoftRugTex() {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 256;
@@ -81,7 +77,7 @@ function createGalleryArtTex(variant) {
 }
 
 // ==========================================
-// 1. טלסקופ אסטרונומי משודרג + עצמים בשמיים ומערכת תיעוד תצפיות
+// 1. טלסקופ + דגם מערכת השמש + יומן תצפיות ונעילה חיה על מטרות הנוף
 // ==========================================
 
 function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
@@ -89,24 +85,19 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   scopeGrp.position.set(4.5, Y, 3.8);
   state.scene.add(scopeGrp);
 
-  // חצובה תלת-רגלית מסיבית עם רגליות גומי ומגש עדשות משולש
   for (let i = 0; i < 3; i++) {
     const ang = (i * Math.PI * 2) / 3;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 1.42, 10), matteBlack);
     leg.position.set(Math.cos(ang) * 0.27, 0.66, Math.sin(ang) * 0.27);
     leg.rotation.z = Math.cos(ang) * 0.34;
     leg.rotation.x = -Math.sin(ang) * 0.34;
-    leg.castShadow = true;
-    scopeGrp.add(leg);
-
+    leg.castShadow = true; scopeGrp.add(leg);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.04, 8), brassMat);
-    foot.position.set(Math.cos(ang) * 0.50, 0.02, Math.sin(ang) * 0.50);
-    scopeGrp.add(foot);
+    foot.position.set(Math.cos(ang) * 0.50, 0.02, Math.sin(ang) * 0.50); scopeGrp.add(foot);
   }
   const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.025, 6), matteBlack);
   tray.position.y = 0.72; scopeGrp.add(tray);
 
-  // ראש מתקן משווני + מוט משקולת איזון
   const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.16, 14), matteBlack);
   mount.position.y = 1.34; scopeGrp.add(mount);
   const cwRod = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.34, 8), chrome);
@@ -114,43 +105,28 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   const cwWeight = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 14), matteBlack);
   cwWeight.position.set(0.20, 1.13, -0.06); cwWeight.rotation.z = 0.58; scopeGrp.add(cwWeight);
 
-  // גוף הטלסקופ הלבן-פנינה עם טבעות אחיזה, כוונת צד ועינית
   const otaGrp = new THREE.Group();
-  otaGrp.position.set(0, 1.48, 0);
-  otaGrp.rotation.x = -0.28;
-  scopeGrp.add(otaGrp);
-
+  otaGrp.position.set(0, 1.48, 0); otaGrp.rotation.x = -0.28; scopeGrp.add(otaGrp);
   const otaMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.42, roughness: 0.22 });
   const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.064, 1.18, 20), otaMat);
   mainTube.rotation.x = Math.PI / 2; mainTube.castShadow = true; otaGrp.add(mainTube);
-
-  // מגן טל קדמי + טבעת פליז
   const dewShield = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.094, 0.18, 20), matteBlack);
   dewShield.rotation.x = Math.PI / 2; dewShield.position.z = 0.62; otaGrp.add(dewShield);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.011, 8, 20), brassMat);
   rim.position.z = 0.71; otaGrp.add(rim);
-
-  // 2 טבעות חבק ממתכת
   for (const rz of [-0.18, 0.18]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.012, 8, 18), matteBlack);
     ring.position.z = rz; otaGrp.add(ring);
   }
-
-  // כוונת צד (Finderscope)
   const finder = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.34, 12), matteBlack);
   finder.rotation.x = Math.PI / 2; finder.position.set(0.085, 0.085, -0.14); otaGrp.add(finder);
-
-  // עינית + גלגל פוקוס אחורי
   const eyepiece = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.14, 12), matteBlack);
   eyepiece.position.set(0, 0.04, -0.62); eyepiece.rotation.x = -0.65; otaGrp.add(eyepiece);
   const focusKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 12), brassMat);
   focusKnob.rotation.z = Math.PI / 2; focusKnob.position.set(0, -0.02, -0.56); otaGrp.add(focusKnob);
-
   state.refs.telescope = scopeGrp;
 
-  // ==========================================
-  // דגם מכני של מערכת השמש (Orrery) על שולחן עגול ליד הטלסקופ
-  // ==========================================
+  // שולחן אסטרונומיה + דגם מערכת השמש (Orrery)
   const ox = 5.92, oz = 2.05;
   const tblTop = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.045, 22), oak);
   tblTop.position.set(ox, Y + 0.76, oz); tblTop.castShadow = true; tblTop.receiveShadow = true; state.scene.add(tblTop);
@@ -161,10 +137,7 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   addCollider(ox, Y + 0.40, oz, 0.92, 0.80, 0.92);
 
   const orrery = new THREE.Group();
-  orrery.position.set(ox, Y + 0.785, oz);
-  state.scene.add(orrery);
-
-  // בסיס פליז מדורג + עמוד מרכזי + שמש זוהרת
+  orrery.position.set(ox, Y + 0.785, oz); state.scene.add(orrery);
   makeLathe([[0, 0], [0.13, 0], [0.11, 0.035], [0.04, 0.06], [0.015, 0.08], [0.012, 0.24]], brassMat, 0, 0, 0, { parent: orrery, segments: 16 });
   const sun = new THREE.Mesh(
     new THREE.SphereGeometry(0.068, 16, 14),
@@ -172,42 +145,27 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   );
   sun.position.y = 0.28; orrery.add(sun);
 
-  const planetDefs = [
+  const orbits = [
     { r: 0.135, y: 0.23, size: 0.018, col: 0x94a3b8, spd: 1.55, ring: false, moon: false },
     { r: 0.205, y: 0.25, size: 0.026, col: 0x2563eb, spd: 0.95, ring: false, moon: true },
     { r: 0.275, y: 0.27, size: 0.021, col: 0xdc2626, spd: 0.65, ring: false, moon: false },
     { r: 0.355, y: 0.29, size: 0.036, col: 0xeab308, spd: 0.38, ring: true,  moon: false }
-  ];
-
-  const orbits = planetDefs.map((pd, i) => {
-    const piv = new THREE.Group();
-    piv.rotation.y = i * 1.7;
-    orrery.add(piv);
-    // זרוע פליז אופקית ואנכית
+  ].map((pd, i) => {
+    const piv = new THREE.Group(); piv.rotation.y = i * 1.7; orrery.add(piv);
     const armH = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, pd.r, 6), brassMat);
     armH.rotation.z = Math.PI / 2; armH.position.set(pd.r / 2, 0.10 + i * 0.03, 0); piv.add(armH);
     const stemH = pd.y - (0.10 + i * 0.03);
     const armV = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, stemH, 6), brassMat);
     armV.position.set(pd.r, 0.10 + i * 0.03 + stemH / 2, 0); piv.add(armV);
-
-    const pMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(pd.size, 14, 12),
-      new THREE.MeshStandardMaterial({ color: pd.col, roughness: 0.4 })
-    );
+    const pMesh = new THREE.Mesh(new THREE.SphereGeometry(pd.size, 14, 12), new THREE.MeshStandardMaterial({ color: pd.col, roughness: 0.4 }));
     pMesh.position.set(pd.r, pd.y, 0); piv.add(pMesh);
-
     if (pd.ring) {
-      const rMesh = new THREE.Mesh(
-        new THREE.RingGeometry(pd.size * 1.35, pd.size * 2.1, 20),
-        new THREE.MeshStandardMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
-      );
-      rMesh.rotation.x = Math.PI / 2 - 0.35;
-      pMesh.add(rMesh);
+      const rMesh = new THREE.Mesh(new THREE.RingGeometry(pd.size * 1.35, pd.size * 2.1, 20), new THREE.MeshStandardMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      rMesh.rotation.x = Math.PI / 2 - 0.35; pMesh.add(rMesh);
     }
     let moonPiv = null;
     if (pd.moon) {
-      moonPiv = new THREE.Group();
-      pMesh.add(moonPiv);
+      moonPiv = new THREE.Group(); pMesh.add(moonPiv);
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
       m.position.x = 0.044; moonPiv.add(m);
     }
@@ -220,17 +178,11 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
     { mult: 0.0, label: 'עצירה', toast: '🪐 הקפאת את הכוכבים במקום' }
   ];
   let orreryMode = 0;
-
-  registerInteractable(
-    orrery,
-    () => `🪐 מערכת השמש (${speedModes[orreryMode].label})`,
-    () => {
-      orreryMode = (orreryMode + 1) % speedModes.length;
-      playSimpleTone(420 + orreryMode * 160, 560 + orreryMode * 160, 0.1, 0.06);
-      showToast(speedModes[orreryMode].toast);
-    },
-    4.2
-  );
+  registerInteractable(orrery, () => `🪐 מערכת השמש (${speedModes[orreryMode].label})`, () => {
+    orreryMode = (orreryMode + 1) % speedModes.length;
+    playSimpleTone(420 + orreryMode * 160, 560 + orreryMode * 160, 0.1, 0.06);
+    showToast(speedModes[orreryMode].toast);
+  }, 4.2);
 
   addUpdater((dt) => {
     const m = speedModes[orreryMode].mult;
@@ -243,64 +195,10 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   });
 
   // ==========================================
-  // 4 עצמים אסטרונומיים בשמיים + תיעוד תצפית בתוך הטלסקופ + פרס אסימון ארקייד
+  // יומן תצפיות ברור + נעילה חיה בטלסקופ + פרס אסימון ארקייד
   // ==========================================
-  const skyTargets = [];
+  const targets = state.refs.sceneryTargets || [];
 
-  // 1) שביט קרח זוהר עם שובל (דרום-מערב גבוה)
-  const cometGrp = new THREE.Group();
-  const cometHead = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-  cometGrp.add(cometHead);
-  const cometTail = new THREE.Mesh(
-    new THREE.ConeGeometry(2.6, 15, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
-  );
-  cometTail.rotation.z = -Math.PI / 2 - 0.25; cometTail.position.set(7.2, 2.0, 0);
-  cometGrp.add(cometTail);
-  cometGrp.position.set(-22, 48, 105);
-  state.scene.add(cometGrp);
-  skyTargets.push({ id: 'comet', name: 'שביט הקרח', mesh: cometGrp, msg: '☄️ תיעדת את שביט הקרח! חוזר לכאן רק פעם ב-76 שנה' });
-
-  // 2) תחנת חלל חולפת עם פאנלים סולאריים ונורת ניווט (דרום-מזרח)
-  const issGrp = new THREE.Group();
-  const issCore = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 4.4, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.45 }));
-  issCore.rotation.z = Math.PI / 2; issGrp.add(issCore);
-  const panelMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6, side: THREE.DoubleSide });
-  for (const px of [-2.4, -1.2, 1.2, 2.4]) {
-    const pan = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 5.2), panelMat);
-    pan.position.set(px, 0, 0); issGrp.add(pan);
-  }
-  const issBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-  issBeacon.position.y = 0.85; issGrp.add(issBeacon);
-  issGrp.position.set(42, 44, 92);
-  state.scene.add(issGrp);
-  skyTargets.push({ id: 'iss', name: 'תחנת החלל', mesh: issGrp, msg: '🛰️ תיעדת את תחנת החלל! האסטרונאוטים בדיוק מנופפים לך' });
-
-  // 3) כוכב לכת טבעתי כחול-סגול (מזרח גבוה)
-  const exoGrp = new THREE.Group();
-  exoGrp.add(new THREE.Mesh(new THREE.SphereGeometry(3.8, 18, 14), new THREE.MeshBasicMaterial({ color: 0x818cf8 })));
-  const exoRing = new THREE.Mesh(
-    new THREE.RingGeometry(5.0, 8.2, 28),
-    new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-  );
-  exoRing.rotation.x = Math.PI / 2 - 0.4; exoGrp.add(exoRing);
-  exoGrp.position.set(95, 52, 24);
-  state.scene.add(exoGrp);
-  skyTargets.push({ id: 'exo', name: 'כוכב הלכת הטבעתי', mesh: exoGrp, msg: '🪐 תיעדת כוכב לכת טבעתי רחוק! צילום של נאס״א' });
-
-  // 4) כדור פורח צבעוני באופק (דרום-מזרח נמוך)
-  const balGrp = new THREE.Group();
-  const balEnv = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 14), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-  balEnv.scale.set(1, 1.22, 1); balEnv.position.y = 1.6; balGrp.add(balEnv);
-  const balStripe = new THREE.Mesh(new THREE.CylinderGeometry(2.58, 2.58, 1.1, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-  balStripe.position.y = 1.6; balGrp.add(balStripe);
-  const balBasket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), new THREE.MeshBasicMaterial({ color: 0x78350f }));
-  balBasket.position.y = -2.2; balGrp.add(balBasket);
-  balGrp.position.set(66, 22, 74);
-  state.scene.add(balGrp);
-  skyTargets.push({ id: 'balloon', name: 'הכדור הפורח', mesh: balGrp, msg: '🎈 תיעדת כדור פורח באופק! נראית כמו אחלה טיסה' });
-
-  // פרס סודי שמופיע על שולחן האסטרונומיה כשמתעדים את כל 4 העצמים: אסימון ארקייד!
   let tokenSpawned = false;
   const spawnArcadeToken = () => {
     if (tokenSpawned) return;
@@ -313,9 +211,7 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
     tokGrp.position.set(ox - 0.24, Y + 0.785, oz + 0.22);
     state.scene.add(tokGrp);
     registerPickable(tokGrp, '🪙 אסימון ארקייד', {
-      radius: 0.06,
-      tag: 'arcade_token',
-      useLabel: '🪙 הטל מטבע',
+      radius: 0.06, tag: 'arcade_token', useLabel: '🪙 הטל מטבע',
       onUse: () => {
         playSimpleTone(1580, 2100, 0.14, 0.07, 'sine');
         showToast(Math.random() < 0.5 ? '🪙 עץ! אסימון מוזהב מבריק' : '🪙 פלי! נראה שמתאים למכונה במרתף');
@@ -323,81 +219,109 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
     });
   };
 
+  const validIds = new Set(targets.map(t => t.id));
   let spottedSet = new Set();
   try {
-    const saved = JSON.parse(localStorage.getItem('hs_scope_spotted') || '[]');
-    if (Array.isArray(saved)) saved.forEach(id => spottedSet.add(id));
+    const saved = JSON.parse(localStorage.getItem('hs_scope_v2') || '[]');
+    if (Array.isArray(saved)) saved.forEach(id => { if (validIds.has(id)) spottedSet.add(id); });
   } catch (_) {}
-  if (spottedSet.size >= skyTargets.length) spawnArcadeToken();
+  if (targets.length > 0 && spottedSet.size >= targets.length) spawnArcadeToken();
 
-  // הזרקת כפתור "📸 תעד" ומונה תצפיות לתוך #scope-ui הקיים (בלי לגעת ב-systems.js)
+  const scopeUi = document.getElementById('scope-ui');
   const scopeControls = document.querySelector('#scope-ui .scope-controls');
+
+  // כרטיס יומן תצפיות ברור בפינה העליונה של הטלסקופ
+  let checklistEl = document.getElementById('scope-checklist');
+  if (scopeUi && !checklistEl) {
+    checklistEl = document.createElement('div');
+    checklistEl.id = 'scope-checklist';
+    checklistEl.style.cssText = [
+      'position:fixed', 'top:max(14px, env(safe-area-inset-top))', 'right:14px',
+      'background:rgba(15,23,42,0.84)', 'border:1.5px solid rgba(125,211,252,0.45)',
+      'border-radius:14px', 'padding:10px 13px', 'color:#f8fafc', 'font-size:13px',
+      'backdrop-filter:blur(6px)', 'pointer-events:none', 'min-width:158px', 'line-height:1.6'
+    ].join(';');
+    scopeUi.appendChild(checklistEl);
+  }
+
+  const renderChecklist = () => {
+    if (!checklistEl) return;
+    const rows = targets.map(t => {
+      const done = spottedSet.has(t.id);
+      return `<div style="display:flex;align-items:center;gap:6px;opacity:${done ? '0.65' : '1'};color:${done ? '#4ade80' : '#f8fafc'};text-decoration:${done ? 'line-through' : 'none'}">${done ? '✅' : '⬜'} ${t.icon} ${t.name}</div>`;
+    }).join('');
+    checklistEl.innerHTML = `<div style="font-weight:800;color:#7dd3fc;margin-bottom:4px;font-size:12.5px">🔭 יומן תצפיות (${spottedSet.size}/${targets.length})</div>${rows}`;
+  };
+  renderChecklist();
+
   let spotBtn = document.getElementById('scope-spot-btn');
   if (scopeControls && !spotBtn) {
     spotBtn = document.createElement('button');
     spotBtn.id = 'scope-spot-btn';
     spotBtn.className = 'pill-btn';
-    spotBtn.style.cssText = 'background:linear-gradient(135deg,#0284c7,#2563eb);border-color:rgba(255,255,255,0.65);';
     scopeControls.insertBefore(spotBtn, scopeControls.firstChild);
   }
-  const updateSpotBtn = () => {
-    if (spotBtn) spotBtn.textContent = `📸 תעד (${spottedSet.size}/${skyTargets.length})`;
+
+  let lockedTarget = null;
+  const findAimedTarget = () => {
+    const camDir = new THREE.Vector3();
+    state.camera.getWorldDirection(camDir);
+    const camPos = state.camera.position;
+    let best = null, bestAng = 99;
+    for (const tgt of targets) {
+      const wPos = new THREE.Vector3();
+      tgt.mesh.getWorldPosition(wPos);
+      const toTgt = wPos.sub(camPos).normalize();
+      const angDeg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(camDir.dot(toTgt), -1, 1)));
+      if (angDeg < bestAng) { bestAng = angDeg; best = tgt; }
+    }
+    return bestAng <= 8.0 ? best : null;
   };
-  updateSpotBtn();
 
   if (spotBtn) {
     spotBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const camDir = new THREE.Vector3();
-      state.camera.getWorldDirection(camDir);
-      const camPos = state.camera.position;
-
-      let best = null, bestAng = 99;
-      for (const tgt of skyTargets) {
-        const wPos = new THREE.Vector3();
-        tgt.mesh.getWorldPosition(wPos);
-        const toTgt = wPos.sub(camPos).normalize();
-        const angDeg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(camDir.dot(toTgt), -1, 1)));
-        if (angDeg < bestAng) { bestAng = angDeg; best = tgt; }
-      }
-
-      if (!best || bestAng > 9.5) {
+      const hit = findAimedTarget();
+      if (!hit) {
         playSimpleTone(260, 190, 0.08, 0.05);
-        showToast('🔭 רק שמיים כרגע — סרוק את האופק וחפש עצם מעניין');
+        showToast('🔭 כוון את הכוונת אל אחת המטרות שברשימה');
         return;
       }
-
       playSimpleTone(980, 1420, 0.08, 0.07, 'triangle');
       playSimpleTone(1420, 1760, 0.12, 0.06, 'sine', 0.06);
 
-      if (spottedSet.has(best.id)) {
-        showToast(`📸 ${best.name} כבר ביומן התצפיות שלך!`);
+      if (spottedSet.has(hit.id)) {
+        showToast(`📸 ${hit.name} כבר מתועד ביומן!`);
         return;
       }
+      spottedSet.add(hit.id);
+      localStorage.setItem('hs_scope_v2', JSON.stringify([...spottedSet]));
+      renderChecklist();
 
-      spottedSet.add(best.id);
-      localStorage.setItem('hs_scope_spotted', JSON.stringify([...spottedSet]));
-      updateSpotBtn();
-
-      if (spottedSet.size >= skyTargets.length) {
+      if (spottedSet.size >= targets.length) {
         spawnArcadeToken();
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playSimpleTone(f, f, 0.22, 0.08, 'triangle', i * 0.08));
-        showToast('🏆 השלמת את כל התצפיות! אסימון מוזהב הופיע על שולחן האסטרונומיה 🪙');
+        showToast('🏆 השלמת את יומן התצפיות! אסימון מוזהב הופיע על שולחן האסטרונומיה 🪙');
       } else {
-        showToast(best.msg);
+        showToast(hit.msg);
       }
     });
   }
 
-  // תנועה עדינה של העצמים בשמיים
-  addUpdater((dt, t) => {
-    issGrp.position.x = 42 + Math.sin(t * 0.08) * 28;
-    issGrp.position.y = 44 + Math.cos(t * 0.08) * 6;
-    issBeacon.visible = Math.floor(t * 2.5) % 2 === 0;
-    balGrp.position.y = 22 + Math.sin(t * 0.4) * 2.8;
-    balGrp.position.x = 66 + Math.cos(t * 0.12) * 8;
-    cometGrp.position.x = -22 + Math.sin(t * 0.05) * 14;
-    exoGrp.rotation.y += dt * 0.15;
+  // עדכון חי של כפתור התיעוד כשהטלסקופ פתוח (נעילה ירוקה אוטומטית על מטרה!)
+  addUpdater(() => {
+    if (!scopeUi || scopeUi.classList.contains('hidden') || !spotBtn) return;
+    lockedTarget = findAimedTarget();
+    if (lockedTarget) {
+      const done = spottedSet.has(lockedTarget.id);
+      spotBtn.textContent = done ? `✅ ${lockedTarget.name}` : `📸 תעד: ${lockedTarget.name}!`;
+      spotBtn.style.background = done ? 'rgba(30,41,59,0.85)' : 'linear-gradient(135deg,#16a34a,#059669)';
+      spotBtn.style.borderColor = done ? 'rgba(74,222,128,0.5)' : '#fff';
+    } else {
+      spotBtn.textContent = `📸 תעד (${spottedSet.size}/${targets.length})`;
+      spotBtn.style.background = 'rgba(15,23,42,0.82)';
+      spotBtn.style.borderColor = 'rgba(255,255,255,0.35)';
+    }
   });
 }
 
@@ -418,16 +342,15 @@ export function buildFloor3() {
 
   const Y = 7.0;
 
-  // 1. מצפה הכוכבים: טלסקופ משודרג + דגם מערכת השמש + עצמים ותיעוד תצפיות
+  // 1. מצפה הכוכבים
   buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat);
 
-  // 2. לאונג׳ השקיעה ופינת התה (צפון-מזרח)
+  // 2. לאונג׳ השקיעה ופינת התה
   const rug = makeBox(3.7, 0.016, 2.8, new THREE.MeshStandardMaterial({ map: createLoftRugTex(), roughness: 0.96 }), 4.15, Y + 0.008, -3.9, false, true);
   rug.castShadow = false;
 
   const sofa = new THREE.Group();
-  sofa.position.set(3.8, Y, -4.85);
-  state.scene.add(sofa);
+  sofa.position.set(3.8, Y, -4.85); state.scene.add(sofa);
   for (const [lx, lz] of [[-1.02, -0.34], [1.02, -0.34], [-1.02, 0.34], [1.02, 0.34]]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.016, 0.16, 8), oak);
     leg.position.set(lx, 0.08, lz); leg.castShadow = true; sofa.add(leg);
@@ -449,9 +372,7 @@ export function buildFloor3() {
   }, 4.5);
 
   const sideChair = new THREE.Group();
-  sideChair.position.set(5.68, Y, -3.65);
-  sideChair.rotation.y = -Math.PI * 0.62;
-  state.scene.add(sideChair);
+  sideChair.position.set(5.68, Y, -3.65); sideChair.rotation.y = -Math.PI * 0.62; state.scene.add(sideChair);
   for (const [lx, lz] of [[-0.28, -0.26], [0.28, -0.26], [-0.28, 0.26], [0.28, 0.26]]) {
     const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.014, 0.20, 8), oak);
     lg.position.set(lx, 0.10, lz); sideChair.add(lg);
@@ -471,8 +392,7 @@ export function buildFloor3() {
   }
 
   const lantGrp = new THREE.Group();
-  lantGrp.position.set(tX - 0.46, Y + 0.445, tZ - 0.10);
-  state.scene.add(lantGrp);
+  lantGrp.position.set(tX - 0.46, Y + 0.445, tZ - 0.10); state.scene.add(lantGrp);
   const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.02, 14), matteBlack);
   lBase.position.y = 0.01; lantGrp.add(lBase);
   const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.17, 14), glass);
@@ -492,8 +412,7 @@ export function buildFloor3() {
 
   // עמדת התה
   const teaGrp = new THREE.Group();
-  teaGrp.position.set(tX + 0.18, Y + 0.445, tZ + 0.02);
-  state.scene.add(teaGrp);
+  teaGrp.position.set(tX + 0.18, Y + 0.445, tZ + 0.02); state.scene.add(teaGrp);
   makeRoundedBox(0.56, 0.022, 0.38, 0.02, darkWood, 0, 0.011, 0, { parent: teaGrp });
 
   const potGrp = new THREE.Group(); teaGrp.add(potGrp);
