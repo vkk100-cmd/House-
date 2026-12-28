@@ -7,7 +7,7 @@ import {
 } from './base.js';
 
 // ==========================================
-// טקסטורות פרוצדורליות משודרגות למטבח ולחפצים
+// טקסטורות פרוצדורליות למטבח ולחפצים
 // ==========================================
 
 function createFridgeDisplayTex() {
@@ -164,14 +164,12 @@ function createInteractiveMug(colorHex, baseName) {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, side: THREE.DoubleSide });
 
-  // גוף ספל חלול אמיתי ב-LatheGeometry
   const pts = [
     [0, 0], [0.036, 0], [0.043, 0.015], [0.045, 0.088],
     [0.042, 0.095], [0.038, 0.092], [0.037, 0.014], [0, 0.012]
   ];
   makeLathe(pts, mat, 0, 0, 0, { parent: g, segments: 18 });
 
-  // ידית מעוגלת חלקה ב-TubeGeometry
   makeTube([
     [0.042, 0.076, 0],
     [0.066, 0.072, 0],
@@ -180,7 +178,7 @@ function createInteractiveMug(colorHex, baseName) {
     [0.041, 0.024, 0]
   ], 0.006, mat, { parent: g, tubularSegments: 12, radialSegments: 7 });
 
-  // נוזל קפה חם עם קצף קרמה עליון
+  // נוזל קפה חם
   const coffeeLiquid = new THREE.Mesh(
     new THREE.CylinderGeometry(0.037, 0.035, 0.008, 14),
     new THREE.MeshStandardMaterial({ color: 0x6f3b18, roughness: 0.2 })
@@ -189,15 +187,34 @@ function createInteractiveMug(colorHex, baseName) {
   coffeeLiquid.visible = false;
   g.add(coffeeLiquid);
 
-  // שאריות קפה חומות כשצריך לשטוף את הספל
-  const dirtyResidue = new THREE.Mesh(
-    new THREE.RingGeometry(0.012, 0.034, 14),
-    new THREE.MeshBasicMaterial({ color: 0x451a03, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  // שכבת לכלוך ברורה ובולטת (טבעת שפה + נזילות חומות בחוץ + שאריות בפנים)
+  const stainGroup = new THREE.Group();
+  stainGroup.visible = false;
+  g.add(stainGroup);
+
+  const stainMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85, side: THREE.DoubleSide });
+  const rimStain = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0045, 6, 18), stainMat);
+  rimStain.rotation.x = Math.PI / 2;
+  rimStain.position.y = 0.093;
+  stainGroup.add(rimStain);
+
+  const innerStain = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.037, 0.036, 0.045, 14, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x5c2c0e, roughness: 0.9, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
   );
-  dirtyResidue.rotation.x = -Math.PI / 2;
-  dirtyResidue.position.y = 0.018;
-  dirtyResidue.visible = false;
-  g.add(dirtyResidue);
+  innerStain.position.y = 0.042;
+  stainGroup.add(innerStain);
+
+  const bottomSludge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.008, 14), stainMat);
+  bottomSludge.position.y = 0.017;
+  stainGroup.add(bottomSludge);
+
+  // 3 נזילות קפה על הדופן החיצונית כדי שיראו בבירור גם מהצד
+  [[0.8, 0.038], [2.4, 0.028], [4.1, 0.044]].forEach(([ang, len]) => {
+    const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0038, len, 4, 6), stainMat);
+    drip.position.set(Math.cos(ang) * 0.0455, 0.09 - len / 2 - 0.004, Math.sin(ang) * 0.0455);
+    stainGroup.add(drip);
+  });
 
   let filled = false;
   let dirty = false;
@@ -205,16 +222,17 @@ function createInteractiveMug(colorHex, baseName) {
 
   const mugApi = {
     baseName,
+    colorHex,
     isFilled: () => filled,
     isDirty: () => dirty,
     fill: () => {
       filled = true;
       dirty = false;
       coffeeLiquid.visible = true;
-      dirtyResidue.visible = false;
+      stainGroup.visible = false;
       if (itemRef) {
-        itemRef.name = `${baseName} (אספרסו חם)`;
-        itemRef.useLabel = '☕ שתה אספרסו (בוסט!)';
+        itemRef.name = `${baseName} (אספרסו)`;
+        itemRef.useLabel = '☕ שתה אספרסו';
         itemRef.onUse = () => mugApi.drink();
       }
     },
@@ -223,26 +241,26 @@ function createInteractiveMug(colorHex, baseName) {
       filled = false;
       dirty = true;
       coffeeLiquid.visible = false;
-      dirtyResidue.visible = true;
+      stainGroup.visible = true;
       if (itemRef) {
         itemRef.name = `${baseName} (מלוכלך)`;
         itemRef.useLabel = null;
         itemRef.onUse = null;
       }
       state.player.speedBoost = 30;
-      showToast('☕ בום! אספרסו מעולה — בוסט מהירות ל-30 שניות! ⚡ (אל תשכח לשטוף את הספל)');
+      showToast('☕ אספרסו חד! בוסט קפאין ⚡');
     },
     wash: () => {
       dirty = false;
       filled = false;
       coffeeLiquid.visible = false;
-      dirtyResidue.visible = false;
+      stainGroup.visible = false;
       if (itemRef) {
         itemRef.name = baseName;
         itemRef.useLabel = null;
         itemRef.onUse = null;
       }
-      showToast('✨ הספל שטוף ומצוחצח! מוכן לאספרסו הבא');
+      showToast('✨ הספל נקי ומבריק');
     }
   };
 
@@ -265,20 +283,14 @@ function makePlateMesh(colorHex = 0xf8f5ef) {
 function makeWoodenSpoonMesh(woodMat) {
   const g = new THREE.Group();
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.21, 8), woodMat);
-  handle.rotation.x = Math.PI / 2;
-  handle.position.set(0, 0.012, -0.02);
-  g.add(handle);
+  handle.rotation.x = Math.PI / 2; handle.position.set(0, 0.012, -0.02); g.add(handle);
   const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.029, 12, 10), woodMat);
-  bowl.scale.set(0.85, 0.34, 1.38);
-  bowl.position.set(0, 0.012, 0.105);
-  g.add(bowl);
+  bowl.scale.set(0.85, 0.34, 1.38); bowl.position.set(0, 0.012, 0.105); g.add(bowl);
   const dip = new THREE.Mesh(
     new THREE.SphereGeometry(0.022, 10, 8),
     new THREE.MeshStandardMaterial({ color: 0xb08354, roughness: 0.85 })
   );
-  dip.scale.set(0.8, 0.22, 1.2);
-  dip.position.set(0, 0.018, 0.105);
-  g.add(dip);
+  dip.scale.set(0.8, 0.22, 1.2); dip.position.set(0, 0.018, 0.105); g.add(dip);
   return g;
 }
 
@@ -492,13 +504,13 @@ export function buildKitchen() {
   const backsplashMat = new THREE.MeshStandardMaterial({ map: createBacksplashTex(), roughness: 0.35 });
 
   // ==========================================
-  // 1. חיפוי קיר + ארונות עליונים נפתחים מלאים בכלים ובספלים לקפה
+  // 1. חיפוי קיר + ארונות עליונים נפתחים
   // ==========================================
   makeBox(3.96, 0.96, 0.04, backsplashMat, 4.66, 1.4, -5.86, false, false);
 
   const cab1 = buildUpperCabinet(3.35, 1.89, -5.86, 1.24, 0.78, 0.38, cabCream, matteBlack, 2, 'ארון כוסות');
   const cab2 = buildUpperCabinet(4.61, 1.89, -5.86, 1.24, 0.78, 0.38, cabCream, matteBlack, 2, 'ארון כלים');
-  const cab3 = buildUpperCabinet(6.48, 1.89, -5.86, 0.48, 0.78, 0.38, cabCream, matteBlack, 1, 'ארון תה ותבלינים');
+  const cab3 = buildUpperCabinet(6.48, 1.89, -5.86, 0.48, 0.78, 0.38, cabCream, matteBlack, 1, 'ארון תבלינים');
 
   makeBox(2.44, 0.015, 0.04, new THREE.MeshBasicMaterial({ color: 0xfff1cc }), 3.98, 1.882, -5.68, false, false);
 
@@ -508,9 +520,9 @@ export function buildKitchen() {
     return registerPickable(mesh, name, { radius: 0.075, ...opts });
   };
 
-  // ארון 1: 3 ספלים (כולל ספל האספרסו הלבן!), צנצנת קפה, צלחות ושמן זית
-  const whiteMug = createInteractiveMug(0xf8f5ef, 'ספל אספרסו לבן');
-  whiteMug.bindItem(placeCabItem(whiteMug.mesh, 'ספל אספרסו לבן', 2.94, cab1.shelf1Y, -5.66, { tag: 'mug' }));
+  // ארון 1: ספלים, קפה, צלחות ושמן זית
+  const whiteMug = createInteractiveMug(0xf8f5ef, 'ספל לבן');
+  whiteMug.bindItem(placeCabItem(whiteMug.mesh, 'ספל לבן', 2.94, cab1.shelf1Y, -5.66, { tag: 'mug' }));
 
   const oliveMug = createInteractiveMug(0x6b7b59, 'ספל זית');
   oliveMug.bindItem(placeCabItem(oliveMug.mesh, 'ספל זית', 3.20, cab1.shelf1Y, -5.66, { tag: 'mug' }));
@@ -523,7 +535,7 @@ export function buildKitchen() {
   placeCabItem(makePlateMesh(0xeae3d6), 'צלחת הגשה', 3.12, cab1.shelf2Y + 0.025, -5.66);
   placeCabItem(makeOliveOilMesh(chrome), 'שמן זית', 3.68, cab1.shelf2Y, -5.66);
 
-  // ארון 2: קערה, כוסות זכוכית, דגני בוקר וצנצנת דבש
+  // ארון 2: קערה, כוסות זכוכית, דגני בוקר ודבש
   const bowl = makeLathe([[0, 0], [0.045, 0], [0.082, 0.028], [0.096, 0.076], [0.088, 0.078], [0.072, 0.028], [0, 0.012]], ceramicMat, 0, 0, 0, { segments: 16 });
   placeCabItem(bowl, 'קערת קרמיקה', 4.30, cab2.shelf1Y, -5.66);
   for (const [idx, gx] of [[1, 4.74], [2, 4.94]]) {
@@ -542,7 +554,7 @@ export function buildKitchen() {
   });
   placeCabItem(makeSpiceJarMesh(0xd97706, glass, 'HONEY'), 'צנצנת דבש', 4.86, cab2.shelf2Y, -5.66);
 
-  // ארון 3: קופסת תה
+  // ארון 3: תה
   const teaBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.13, 0.09, 0.08),
     new THREE.MeshStandardMaterial({ map: createPackageTex('#dcfce7', '#15803d', 'MINT TEA', '20 BAGS'), roughness: 0.55 })
@@ -552,7 +564,7 @@ export function buildKitchen() {
   placeCabItem(teaGrp, 'קופסת תה נענע', 6.48, cab3.shelf1Y, -5.66);
 
   // ==========================================
-  // 2. ארון בסיס ושיש קררה מפוצלים סביב פתח הכיור השקוע
+  // 2. ארון בסיס ושיש קררה מפוצלים סביב הכיור
   // ==========================================
   makeBox(1.52, 0.87, 0.84, cabSage, 3.46, 0.435, -5.4, true, true);
   makeBox(0.66, 0.71, 0.84, cabSage, 4.55, 0.355, -5.4, true, true);
@@ -565,7 +577,6 @@ export function buildKitchen() {
   makeBox(0.66, topH, 0.28, marble, 4.55, topY, -5.72, false, true);
   makeBox(0.66, topH, 0.22, marble, 4.55, topY, -5.03, false, true);
 
-  // 3 מגירות מלאות בחפצים מפורטים
   const kCounter = new THREE.Group();
   kCounter.position.set(4.62, 0, -5.4);
   state.scene.add(kCounter);
@@ -574,7 +585,7 @@ export function buildKitchen() {
     {
       name: 'לימון', tag: 'lemon', make: () => makeLemonMesh(),
       useLabel: '🍋 נגוס בלימון',
-      onUse: () => { consumeHeldItem(); showToast('🍋 אווץ׳ חמוץץץ! כל הפרצוף התכווץ!'); }
+      onUse: () => { consumeHeldItem(); showToast('🍋 חמוץץץ! כל הפרצוף התכווץ!'); }
     },
     { name: 'מלחייה', tag: 'salt', make: () => makeSaltShakerMesh(chrome, glass) }
   ]);
@@ -591,14 +602,13 @@ export function buildKitchen() {
   const redMugItem = state.pickables.find(p => p.mesh === redMug.mesh);
   if (redMugItem) redMug.bindItem(redMugItem);
 
-  // מטלית מטבח ליד הכיור (לניקוי שלוליות קפה מהשיש!)
   const clothMesh = makeKitchenClothMesh();
   clothMesh.position.set(3.82, 0.924, -5.12);
   state.scene.add(clothMesh);
   registerPickable(clothMesh, 'מטלית מטבח', { radius: 0.08, tag: 'cloth' });
 
   // ==========================================
-  // 3. כיור נירוסטה שקוע אמיתי + ברז ברבור + שטיפת ספלים מלוכלכים
+  // 3. כיור שקוע + ברז ברבור + אנימציית שטיפת ספל עם בועות סבון
   // ==========================================
   const sinkX = 4.55, sinkZ = -5.36;
   const basinW = 0.66, basinD = 0.44, basinH = 0.19;
@@ -685,37 +695,92 @@ export function buildKitchen() {
     splashDrops.push(drop);
   }
 
-  registerInteractable(fGroup, () => (waterGroup.visible ? '🚰 סגור ברז מטבח' : '🚰 פתח ברז מטבח'), () => {
+  // קבוצת אנימציית שטיפת ספל מתחת לברז + בועות סבון
+  const washAnimGrp = new THREE.Group();
+  washAnimGrp.position.set(sinkX, 0.88, -5.41);
+  washAnimGrp.visible = false;
+  state.scene.add(washAnimGrp);
+
+  const washMugMat = new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.28, side: THREE.DoubleSide });
+  const washMugPivot = new THREE.Group();
+  washAnimGrp.add(washMugPivot);
+  makeLathe([[0, 0], [0.036, 0], [0.043, 0.015], [0.045, 0.088], [0.042, 0.095], [0.038, 0.092], [0.037, 0.014], [0, 0.012]],
+    washMugMat, 0, -0.045, 0, { parent: washMugPivot, segments: 14 });
+
+  const washBubbles = [];
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.88 });
+  for (let i = 0; i < 10; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.014, 7, 7), foamMat);
+    b.userData.ignoreRaycast = true;
+    washAnimGrp.add(b);
+    washBubbles.push(b);
+  }
+
+  let washTimer = 0;
+  let washingItem = null;
+
+  registerInteractable(fGroup, () => (waterGroup.visible ? '🚰 סגור ברז' : '🚰 פתח ברז'), () => {
     waterGroup.visible = !waterGroup.visible;
   }, 4.5);
 
-  const handleSinkWash = () => {
+  const handleSinkInteract = () => {
+    if (washTimer > 0) return;
     const mugApi = state.heldItem?.mugApi;
     if (mugApi && mugApi.isDirty()) {
       if (!waterGroup.visible) {
-        showToast('🚰 פתח קודם את ברז המים כדי לשטוף את הספל!');
+        showToast('🚰 הברז סגור...');
         return;
       }
-      mugApi.wash();
+      washingItem = state.heldItem;
+      washingItem.mesh.visible = false;
+      washMugMat.color.setHex(mugApi.colorHex);
+      washAnimGrp.visible = true;
+      washTimer = 1.6;
+      showToast('🧼 שוטף את הספל...');
     } else if (mugApi && !mugApi.isDirty()) {
-      showToast('✨ הספל הזה כבר נקי לגמרי!');
+      showToast('✨ הספל כבר נקי');
     } else {
       waterGroup.visible = !waterGroup.visible;
     }
   };
 
-  const sinkWashLabel = () => {
+  const sinkLabel = () => {
+    if (washTimer > 0) return '🧼 שוטף...';
     const mugApi = state.heldItem?.mugApi;
-    if (mugApi && mugApi.isDirty()) {
-      return waterGroup.visible ? '🧼 שטוף ספל מלוכלך' : '🚰 פתח קודם ברז לשטיפה';
-    }
-    return waterGroup.visible ? '🚰 סגור ברז מטבח' : '🚰 פתח ברז מטבח';
+    if (mugApi && mugApi.isDirty()) return '🧼 שטוף ספל';
+    return waterGroup.visible ? '🚰 סגור ברז' : '🚰 פתח ברז';
   };
 
-  registerInteractable(basinFloor, sinkWashLabel, handleSinkWash, 4.5);
-  registerInteractable(waterStream, sinkWashLabel, handleSinkWash, 4.5);
+  registerInteractable(basinFloor, sinkLabel, handleSinkInteract, 4.5);
+  registerInteractable(waterStream, sinkLabel, handleSinkInteract, 4.5);
 
   addUpdater((dt, t) => {
+    if (washTimer > 0) {
+      washTimer = Math.max(0, washTimer - dt);
+      washMugPivot.rotation.y += dt * 7.5;
+      washMugPivot.rotation.z = Math.sin(t * 14) * 0.42;
+      washMugPivot.rotation.x = Math.cos(t * 11) * 0.25;
+      washMugPivot.position.y = Math.sin(t * 10) * 0.025;
+      washBubbles.forEach((b, i) => {
+        const p = (t * 2.6 + i * 0.1) % 1;
+        const ang = i * 0.63 + t * 4;
+        b.position.set(
+          Math.cos(ang) * (0.04 + p * 0.08),
+          -0.02 + p * 0.16,
+          Math.sin(ang) * (0.04 + p * 0.08)
+        );
+        b.scale.setScalar(1.1 - p * 0.6);
+      });
+      if (washTimer === 0) {
+        washAnimGrp.visible = false;
+        if (washingItem) {
+          washingItem.mugApi?.wash();
+          washingItem.mesh.visible = true;
+          washingItem = null;
+        }
+      }
+    }
+
     if (!waterGroup.visible) return;
     const pulse = 1 + Math.sin(t * 22) * 0.22;
     splashRing.scale.set(pulse, pulse, 1);
@@ -731,7 +796,7 @@ export function buildKitchen() {
   });
 
   // ==========================================
-  // 4. כיריים גז + סיר חלול עם מרק אמיתי + אנימציית ערבוב עם הכף + תיבול
+  // 4. כיריים גז + סיר מרק + אנימציית ערבוב ותיבול
   // ==========================================
   const stoveX = 5.75, stoveZ = -5.36;
   const stoveBase = makeRoundedBox(0.78, 0.026, 0.56, 0.015, matteBlack, stoveX, 0.933, stoveZ);
@@ -767,7 +832,6 @@ export function buildKitchen() {
     flameRings.push(flame);
   });
 
-  // סיר חלול אמיתי (openEnded: true) כדי שיראו את המרק המבעבע בפנים!
   const potX = stoveX - 0.18, potZ = stoveZ + 0.10;
   const potGrp = new THREE.Group();
   potGrp.position.set(potX, 0.968, potZ);
@@ -787,7 +851,6 @@ export function buildKitchen() {
     potGrp.add(h);
   }
 
-  // מרק ירקות עשיר בתוך הסיר (גזר, תפו״א, עשבי תיבול ובועות)
   const soupPivot = new THREE.Group();
   soupPivot.position.y = 0.098;
   potGrp.add(soupPivot);
@@ -803,16 +866,12 @@ export function buildKitchen() {
     const carrot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.008, 10), carrotMat);
     carrot.position.set(Math.cos(a) * 0.055, 0.009, Math.sin(a) * 0.055);
     soupPivot.add(carrot);
-
     const potat = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.018), potatoMat);
     potat.position.set(Math.cos(a + 0.6) * 0.036, 0.008, Math.sin(a + 0.6) * 0.036);
-    potat.rotation.y = a;
-    soupPivot.add(potat);
-
+    potat.rotation.y = a; soupPivot.add(potat);
     const herb = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.005, 0.009), herbMat);
     herb.position.set(Math.cos(a + 1.1) * 0.075, 0.009, Math.sin(a + 1.1) * 0.075);
-    herb.rotation.y = a * 2;
-    soupPivot.add(herb);
+    herb.rotation.y = a * 2; soupPivot.add(herb);
   }
 
   const soupBubbles = [];
@@ -825,7 +884,7 @@ export function buildKitchen() {
     soupBubbles.push(b);
   }
 
-  // כף עץ לאנימציית הערבוב בתוך הסיר
+  // אנימציית כף עץ בערבוב
   const stirSpoonPivot = new THREE.Group();
   stirSpoonPivot.position.y = 0.105;
   stirSpoonPivot.visible = false;
@@ -835,7 +894,32 @@ export function buildKitchen() {
   stirSpoon.position.set(0.04, 0.08, -0.02);
   stirSpoonPivot.add(stirSpoon);
 
-  // מכסה זכוכית שקוף עם שפת נירוסטה
+  // אנימציית פיזור תבלינים מעל הסיר (מלח / פפריקה / לימון)
+  const seasonAnimGrp = new THREE.Group();
+  seasonAnimGrp.position.set(0, 0.28, 0);
+  seasonAnimGrp.visible = false;
+  potGrp.add(seasonAnimGrp);
+
+  const seasonProps = {
+    salt: makeSaltShakerMesh(chrome, glass),
+    paprika: makeSpiceJarMesh(0xb91c1c, glass, 'PAPRIKA'),
+    lemon: makeLemonMesh()
+  };
+  Object.values(seasonProps).forEach(m => {
+    m.visible = false;
+    m.rotation.z = Math.PI * 0.78;
+    seasonAnimGrp.add(m);
+  });
+
+  const spiceGrainMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const spiceGrains = [];
+  for (let i = 0; i < 12; i++) {
+    const gr = new THREE.Mesh(new THREE.SphereGeometry(0.006, 5, 5), spiceGrainMat);
+    gr.userData.ignoreRaycast = true;
+    seasonAnimGrp.add(gr);
+    spiceGrains.push(gr);
+  }
+
   const lidPivot = new THREE.Group();
   lidPivot.position.y = 0.136;
   potGrp.add(lidPivot);
@@ -846,7 +930,7 @@ export function buildKitchen() {
   const lidKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 0.022, 10), matteBlack);
   lidKnob.position.y = 0.016; lidPivot.add(lidKnob);
 
-  // מחבת חלולה ב-LatheGeometry עם ביצת עין
+  // מחבת עם ביצת עין
   const panX = stoveX + 0.18, panZ = stoveZ + 0.10;
   const panGrp = new THREE.Group();
   panGrp.position.set(panX, 0.968, panZ);
@@ -872,53 +956,68 @@ export function buildKitchen() {
 
   let stoveOn = false;
   let stirTimer = 0;
+  let seasonTimer = 0;
   let stirCount = 0;
-  let hiddenHeldForStir = null;
+  let hiddenHeldForPot = null;
+  let activeSeasonProp = null;
 
   const toggleStove = () => {
     stoveOn = !stoveOn;
     flameRings.forEach(f => { f.visible = stoveOn; });
     steamParticles.forEach(sp => { sp.visible = stoveOn; });
     soupBubbles.forEach(b => { b.visible = stoveOn; });
-    showToast(stoveOn ? '🔥 כיריים הגז דולקות! המרק מבעבע — אפשר לערבב עם כף עץ' : '🍳 כיריים הגז כובו');
+    showToast(stoveOn ? '🔥 הכיריים דולקות' : '🍳 הכיריים כובו');
   };
 
-  registerInteractable(stoveBase, () => (stoveOn ? '🔥 כבה כיריים גז' : '🔥 הדלק כיריים גז'), toggleStove, 4.5);
-  registerInteractable(panGrp, () => (stoveOn ? '🔥 כבה כיריים גז' : '🔥 הדלק כיריים גז'), toggleStove, 4.5);
+  registerInteractable(stoveBase, () => (stoveOn ? '🔥 כבה כיריים' : '🔥 הדלק כיריים'), toggleStove, 4.5);
+  registerInteractable(panGrp, () => (stoveOn ? '🔥 כבה כיריים' : '🔥 הדלק כיריים'), toggleStove, 4.5);
+
+  const startSeasoning = (type, colorHex, msg) => {
+    if (stirTimer > 0 || seasonTimer > 0) return;
+    seasonTimer = 1.65;
+    spiceGrainMat.color.setHex(colorHex);
+    Object.values(seasonProps).forEach(m => { m.visible = false; });
+    activeSeasonProp = seasonProps[type];
+    activeSeasonProp.visible = true;
+    seasonAnimGrp.visible = true;
+    hiddenHeldForPot = state.heldItem;
+    hiddenHeldForPot.mesh.visible = false;
+    if (type === 'paprika') soupMat.color.setHex(0xc2410c);
+    showToast(msg);
+  };
 
   registerInteractable(
     potGrp,
     () => {
       const tag = state.heldItem?.tag;
-      if (tag === 'spoon') return stoveOn ? '🥄 ערבב את המרק בסיר' : '🔥 הדלק קודם את הכיריים';
-      if (tag === 'salt') return '🧂 הוסף קורט מלח למרק';
-      if (tag === 'paprika') return '🌶️ הוסף פפריקה למרק';
-      if (tag === 'lemon') return '🍋 סחוט לימון לתוך המרק';
-      return stoveOn ? '🔥 כבה כיריים גז' : '🔥 הדלק כיריים גז';
+      if (tag === 'spoon') return '🥄 ערבב את המרק';
+      if (tag === 'salt') return '🧂 הוסף מלח';
+      if (tag === 'paprika') return '🌶️ הוסף פפריקה';
+      if (tag === 'lemon') return '🍋 סחוט לימון';
+      return stoveOn ? '🔥 כבה כיריים' : '🔥 הדלק כיריים';
     },
     () => {
       const tag = state.heldItem?.tag;
       if (tag === 'spoon') {
         if (!stoveOn) {
-          showToast('🔥 הדלק קודם את הכיריים כדי לבשל ולערבב!');
+          showToast('🔥 המרק עוד קר...');
           return;
         }
-        if (stirTimer > 0) return;
+        if (stirTimer > 0 || seasonTimer > 0) return;
         stirTimer = 2.4;
         stirCount++;
         stirSpoonPivot.visible = true;
-        hiddenHeldForStir = state.heldItem;
-        hiddenHeldForStir.mesh.visible = false;
+        hiddenHeldForPot = state.heldItem;
+        hiddenHeldForPot.mesh.visible = false;
         showToast(stirCount === 1
-          ? '🥄 מערבב את מרק הירקות כמו שף! הריח ממלא את המטבח'
-          : '👨‍🍳 המרק מבעבע ומעורבב במושלמות!');
+          ? '🥄 מערבב כמו שף! הריח ממלא את הבית'
+          : '👨‍🍳 המרק מבעבע במושלמות!');
       } else if (tag === 'salt') {
-        showToast('🧂 הוספת קורט מלח! בדיוק במידה הנכונה');
+        startSeasoning('salt', 0xffffff, '🧂 קורט מלח — בול במידה');
       } else if (tag === 'paprika') {
-        soupMat.color.setHex(0xc2410c);
-        showToast('🌶️ הוספת פפריקה! המרק קיבל צבע וטעם פיקנטי');
+        startSeasoning('paprika', 0xdc2626, '🌶️ נגיעת פפריקה! המרק התחמם');
       } else if (tag === 'lemon') {
-        showToast('🍋 סחטת כמה טיפות לימון למרק — שדרוג של שפים!');
+        startSeasoning('lemon', 0xfef08a, '🍋 כמה טיפות לימון — שדרוג של שפים');
       } else {
         toggleStove();
       }
@@ -927,25 +1026,52 @@ export function buildKitchen() {
   );
 
   addUpdater((dt, t) => {
+    const potOpen = stirTimer > 0 || seasonTimer > 0;
+    if (potOpen) {
+      lidPivot.position.y += (0.25 - lidPivot.position.y) * Math.min(1, dt * 8);
+      lidPivot.position.x += (-0.12 - lidPivot.position.x) * Math.min(1, dt * 8);
+      lidPivot.rotation.z += (0.42 - lidPivot.rotation.z) * Math.min(1, dt * 8);
+    } else {
+      lidPivot.position.y += (0.136 - lidPivot.position.y) * Math.min(1, dt * 8);
+      lidPivot.position.x += (0 - lidPivot.position.x) * Math.min(1, dt * 8);
+      lidPivot.rotation.z += (0 - lidPivot.rotation.z) * Math.min(1, dt * 8);
+    }
+
     if (stirTimer > 0) {
       stirTimer = Math.max(0, stirTimer - dt);
       soupPivot.rotation.y += dt * 7.5;
       stirSpoonPivot.rotation.y += dt * 7.5;
       stirSpoon.position.y = 0.08 + Math.sin(t * 14) * 0.012;
-      lidPivot.position.y += (0.25 - lidPivot.position.y) * Math.min(1, dt * 8);
-      lidPivot.position.x += (-0.12 - lidPivot.position.x) * Math.min(1, dt * 8);
-      lidPivot.rotation.z += (0.42 - lidPivot.rotation.z) * Math.min(1, dt * 8);
       if (stirTimer === 0) {
         stirSpoonPivot.visible = false;
-        if (hiddenHeldForStir) {
-          hiddenHeldForStir.mesh.visible = true;
-          hiddenHeldForStir = null;
+        if (hiddenHeldForPot) {
+          hiddenHeldForPot.mesh.visible = true;
+          hiddenHeldForPot = null;
         }
       }
-    } else {
-      lidPivot.position.y += (0.136 - lidPivot.position.y) * Math.min(1, dt * 8);
-      lidPivot.position.x += (0 - lidPivot.position.x) * Math.min(1, dt * 8);
-      lidPivot.rotation.z += (0 - lidPivot.rotation.z) * Math.min(1, dt * 8);
+    }
+
+    if (seasonTimer > 0) {
+      seasonTimer = Math.max(0, seasonTimer - dt);
+      if (activeSeasonProp) {
+        activeSeasonProp.position.set(0.03, Math.sin(t * 26) * 0.024, 0);
+      }
+      spiceGrains.forEach((gr, i) => {
+        const p = (t * 2.8 + i * 0.083) % 1;
+        const spread = (i % 5 - 2) * 0.014;
+        gr.position.set(
+          spread * p + Math.sin(i * 3) * 0.01,
+          -0.02 - p * 0.17,
+          Math.cos(i * 2.3) * 0.025 * p
+        );
+      });
+      if (seasonTimer === 0) {
+        seasonAnimGrp.visible = false;
+        if (hiddenHeldForPot) {
+          hiddenHeldForPot.mesh.visible = true;
+          hiddenHeldForPot = null;
+        }
+      }
     }
 
     if (!stoveOn) return;
@@ -970,14 +1096,14 @@ export function buildKitchen() {
     });
   });
 
-  // קולט אדים בתוך הפתח בארון העליון
+  // קולט אדים
   makeBox(0.88, 0.14, 0.52, matteBlack, stoveX, 1.98, -5.60, false, true);
   makeBox(0.32, 1.38, 0.28, matteBlack, stoveX, 2.74, -5.72, false, true);
   makeBox(0.76, 0.015, 0.36, steelDark, stoveX, 1.908, -5.58, false, false);
   makeBox(0.68, 0.012, 0.07, new THREE.MeshBasicMaterial({ color: 0xffe8b6 }), stoveX, 1.906, -5.78, false, false);
 
   // ==========================================
-  // 5. מכונת אספרסו — עובדת עם כל ספל נקי, שופכת על השיש בלי ספל!
+  // 5. מכונת אספרסו ושלולית קפה (גילוי טבעי בלי ספוילרים)
   // ==========================================
   const espPos = new THREE.Vector3(3.16, 0.92, -5.42);
   const esp = new THREE.Group();
@@ -1009,7 +1135,6 @@ export function buildKitchen() {
   const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 6), new THREE.MeshBasicMaterial({ color: 0x451a03 }));
   pour.position.set(0, 0.115, 0.17); pour.visible = false; esp.add(pour);
 
-  // שלולית קפה על השיש (מופיעה אם מוזגים בלי ספל!)
   const spillMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(0.46, 0.38),
     new THREE.MeshBasicMaterial({ map: createSpillTex(), transparent: true, depthWrite: false })
@@ -1021,13 +1146,13 @@ export function buildKitchen() {
 
   registerInteractable(
     spillMesh,
-    () => (state.heldItem?.tag === 'cloth' ? '🧽 נגב שלולית קפה מהשיש' : '☕ שלולית קפה (צריך מטלית לניקוי)'),
+    () => (state.heldItem?.tag === 'cloth' ? '🧽 נגב שלולית' : '☕ שלולית קפה'),
     () => {
       if (state.heldItem?.tag === 'cloth') {
         spillMesh.visible = false;
-        showToast('✨ השיש נקי ומבריק! כל הכבוד');
+        showToast('✨ השיש נקי ומבריק');
       } else {
-        showToast('🧽 אי אפשר לנקות קפה בידיים! קח את מטלית המטבח ליד הכיור');
+        showToast('דביק... צריך משהו לנגב איתו');
       }
     },
     4.2
@@ -1036,56 +1161,47 @@ export function buildKitchen() {
   const cupTrayPos = new THREE.Vector3(espPos.x, espPos.y + 0.004, espPos.z + 0.17);
   let brewing = false;
   const dirtyQuips = [
-    '🤢 איכס! הספל הזה מלוכלך מהקפה הקודם — שטוף אותו קודם בכיור!',
-    '🤨 למזוג אספרסו טרי לספל מלוכלך? פתח את הברז בכיור ושטוף אותו!',
-    '🧼 הבריסטה מסרב לעבוד עם ספל לא שטוף! קפוץ לכיור לשטיפה זריזה'
+    '🤢 יש כאן שאריות מהקפה הקודם... לא תודה',
+    '🤨 למזוג אספרסו טרי לספל כזה? הבריסטה מתפטר',
+    '🧼 הספל הזה ראה ימים נקיים יותר...'
   ];
   let quipIdx = 0;
 
   registerInteractable(
     espBody,
     () => {
-      if (brewing) return '☕ מוזג אספרסו...';
-      if (state.heldItem?.tag === 'mug') {
-        const api = state.heldItem.mugApi;
-        if (api.isDirty()) return '☕ מזוג אספרסו (ספל מלוכלך!)';
-        if (api.isFilled()) return '☕ הספל כבר מלא';
-        return '☕ שים ספל ומזוג אספרסו';
-      }
-      return '☕ הפעל מכונת אספרסו (אין ספל!)';
+      if (brewing) return '☕ מוזג...';
+      if (state.heldItem?.tag === 'mug') return '☕ מזוג אספרסו';
+      return '☕ הפעל מכונת אספרסו';
     },
     () => {
       if (brewing) return;
       const held = state.heldItem;
 
-      // מקרה 1: מוזגים בלי ספל ביד -> השיש מתלכלך!
       if (!held || held.tag !== 'mug') {
         brewing = true;
         pour.visible = true;
-        showToast('😱 אופס! הפעלת את המכונה בלי ספל — הקפה נשפך על השיש!');
+        showToast('😱 אופס! בלי ספל?!');
         setTimeout(() => {
           pour.visible = false;
           brewing = false;
           spillMesh.visible = true;
-          showToast('🧽 קח את מטלית המטבח ליד הכיור כדי לנקות את השיש');
+          showToast('☕ הכל נשפך על השיש...');
         }, 1400);
         return;
       }
 
       const api = held.mugApi;
-      // מקרה 2: ספל מלוכלך -> הודעה משעשעת
       if (api.isDirty()) {
         showToast(dirtyQuips[quipIdx % dirtyQuips.length]);
         quipIdx++;
         return;
       }
-      // מקרה 3: ספל כבר מלא
       if (api.isFilled()) {
-        showToast('☕ הספל כבר מלא בקפה חם! תשתה אותו קודם');
+        showToast('☕ הספל כבר מלא');
         return;
       }
 
-      // מקרה 4: ספל נקי וריק -> מניחים על המכונה ומוזגים!
       held.held = false;
       held.dynamic = false;
       held.vel.set(0, 0, 0);
@@ -1097,19 +1213,18 @@ export function buildKitchen() {
 
       brewing = true;
       pour.visible = true;
-      showToast('☕ מוזג אספרסו טרי לתוך ' + api.baseName + '...');
       setTimeout(() => {
         pour.visible = false;
         brewing = false;
         api.fill();
-        showToast('☕ האספרסו מוכן! הרם את הספל ושתה לבוסט מהירות');
+        showToast('☕ האספרסו מוכן');
       }, 1500);
     },
     4.5
   );
 
   // ==========================================
-  // 6. מקרר French Door (ניתן להחזיר חפצים למדפים!) + מקפיא מלא
+  // 6. מקרר French Door + מקפיא (עם אפקט Brain Freeze!)
   // ==========================================
   const frX = 6.44, frZ = -4.05;
   const fridge = new THREE.Group();
@@ -1144,7 +1259,6 @@ export function buildKitchen() {
     sideInt.position.set(sx * 0.92, 1.38, -0.01); fridge.add(sideInt);
   }
 
-  // מדפי זכוכית עם blocksRaycast = true כדי שאפשר יהיה להניח חפצים חזרה במקרר!
   for (const sy of [1.02, 1.36, 1.70]) {
     const shelfG = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.022, 0.56), glass);
     shelfG.position.set(0, sy, -0.02);
@@ -1215,10 +1329,9 @@ export function buildKitchen() {
     ledBarMat.color.setHex(fOpen ? 0xf8fafc : 0x334155);
     innerGlow.material.opacity = fOpen ? 0.22 : 0.0;
   };
-  registerInteractable(leftDoor.doorPanel, () => (fOpen ? '🧊 סגור מקרר' : '🧊 פתח מקרר French Door'), toggleFridge, 4.5);
-  registerInteractable(rightDoor.doorPanel, () => (fOpen ? '🧊 סגור מקרר' : '🧊 פתח מקרר French Door'), toggleFridge, 4.5);
+  registerInteractable(leftDoor.doorPanel, () => (fOpen ? '🧊 סגור מקרר' : '🧊 פתח מקרר'), toggleFridge, 4.5);
+  registerInteractable(rightDoor.doorPanel, () => (fOpen ? '🧊 סגור מקרר' : '🧊 פתח מקרר'), toggleFridge, 4.5);
 
-  // מגירת מקפיא תחתונה חלולה עם פריטים קפואים
   const freezerGrp = new THREE.Group();
   freezerGrp.position.set(0, 0.38, 0.35);
   fridge.add(freezerGrp);
@@ -1250,12 +1363,20 @@ export function buildKitchen() {
   };
 
   addFreezerItem(makeIceCreamTubMesh(), 'גלידת שוקולד', -0.24, -0.25, {
-    useLabel: '🍨 אכול גלידת שוקולד',
-    onUse: () => { consumeHeldItem(); showToast('🍨 יאמי! גלידת שוקולד קפואה ומתוקה'); }
+    useLabel: '🍨 אכול גלידה',
+    onUse: () => {
+      consumeHeldItem();
+      state.player.brainFreeze = 4.5;
+      showToast('🥶 בריין פריז!! אכלת מהר מדי!');
+    }
   });
   addFreezerItem(makePopsicleMesh(), 'ארטיק תות', 0.0, -0.18, {
-    useLabel: '🍦 אכול ארטיק תות',
-    onUse: () => { consumeHeldItem(); showToast('🍦 מרענן! אכלת ארטיק תות'); }
+    useLabel: '🍦 אכול ארטיק',
+    onUse: () => {
+      consumeHeldItem();
+      state.player.brainFreeze = 3.8;
+      showToast('🥶 קררר! בריין פריז מהארטיק!');
+    }
   });
   const pizzaBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.28, 0.036, 0.28),
@@ -1264,8 +1385,8 @@ export function buildKitchen() {
   pizzaBox.position.y = 0.018;
   const pizzaGrp = new THREE.Group(); pizzaGrp.add(pizzaBox);
   addFreezerItem(pizzaGrp, 'פיצה קפואה', 0.20, -0.32, {
-    useLabel: '🍕 נסה לאכול פיצה קפואה',
-    onUse: () => { showToast('🥶 אווץ׳! השיניים! הפיצה קפואה כמו אבן!'); }
+    useLabel: '🍕 אכול פיצה',
+    onUse: () => { showToast('🥶 אווץ׳! השיניים! זה קפוא כמו אבן!'); }
   });
 
   const iceTrayGrp = new THREE.Group();
@@ -1280,7 +1401,7 @@ export function buildKitchen() {
   }
   addFreezerItem(iceTrayGrp, 'מגש קרח', -0.04, -0.40);
 
-  registerInteractable(freezerFront, () => (frzOpen ? '❄️ סגור מקפיא' : '❄️ פתח מגירת מקפיא'), () => {
+  registerInteractable(freezerFront, () => (frzOpen ? '❄️ סגור מקפיא' : '❄️ פתח מקפיא'), () => {
     frzOpen = !frzOpen;
   }, 4.5);
 
@@ -1292,7 +1413,7 @@ export function buildKitchen() {
     freezerGrp.position.z = frzZ;
   });
 
-  // 6 פריטי אוכל משודרגים על מדפי המקרר (כולם עם אכילה/שתייה!)
+  // 6 פריטי אוכל על מדפי המקרר
   const makeMilkCarton = () => {
     const g = new THREE.Group();
     const b = new THREE.Mesh(
@@ -1337,7 +1458,7 @@ export function buildKitchen() {
 
   const fridgeItems = [
     ['קרטון חלב', frX - 0.02, 1.38, frZ - 0.22, makeMilkCarton, {
-      useLabel: '🥛 שתה חלב קר',
+      useLabel: '🥛 שתה חלב',
       onUse: () => { consumeHeldItem(); showToast('🥛 חלב קר וטרי! טוב לעצמות'); }
     }],
     ['מיץ תפוזים', frX - 0.02, 1.38, frZ + 0.20, makeJuiceCarton, {
@@ -1345,11 +1466,11 @@ export function buildKitchen() {
       onUse: () => { consumeHeldItem(); showToast('🍊 מיץ תפוזים סחוט! טעון בוויטמין C'); }
     }],
     ['יוגורט תות', frX - 0.02, 1.38, frZ, makeYogurt, {
-      useLabel: '🥄 אכול יוגורט תות',
+      useLabel: '🥄 אכול יוגורט',
       onUse: () => { consumeHeldItem(); showToast('🍓 יוגורט תות טעים ובריא!'); }
     }],
     ['פחית קולה', frX - 0.02, 1.04, frZ - 0.24, makeSodaCan, {
-      useLabel: '🥤 שתה קולה קרה',
+      useLabel: '🥤 שתה קולה',
       onUse: () => { consumeHeldItem(); showToast('🥤 פסססט! קולה קרה ומרעננת'); }
     }],
     ['תפוח ירוק', frX - 0.02, 1.04, frZ, makeAppleMesh, {
@@ -1357,7 +1478,7 @@ export function buildKitchen() {
       onUse: () => { consumeHeldItem(); showToast('🍏 קראנץ׳! תפוח ירוק עסיסי'); }
     }],
     ['גבינה צהובה', frX - 0.02, 1.04, frZ + 0.22, makeCheeseWedgeMesh, {
-      useLabel: '🧀 אכול גבינה צהובה',
+      useLabel: '🧀 אכול גבינה',
       onUse: () => { consumeHeldItem(); showToast('🧀 מממ... גבינה שווייצרית איכותית!'); }
     }]
   ];
@@ -1369,7 +1490,7 @@ export function buildKitchen() {
   });
 
   // ==========================================
-  // 7. חצי-אי / דלפק אלון צר + 2 כיסאות בר
+  // 7. חצי-אי / דלפק אלון + 2 כיסאות בר
   // ==========================================
   const penZ = -2.30;
   makeBox(2.44, 0.88, 0.34, cabCream, 5.64, 0.44, penZ - 0.08, true, true);
@@ -1408,7 +1529,7 @@ export function buildKitchen() {
         seatPos: new THREE.Vector3(sx, 1.38, sz),
         yaw: 0,
         pitch: 0,
-        toast: '☕ יושב על הבר במטבח'
+        toast: '☕ יושב על הבר'
       });
     }, 4.0);
   };
