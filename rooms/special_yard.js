@@ -64,7 +64,6 @@ function playPageFlipSound() {
   } catch (_) {}
 }
 
-// עזר לחיבור צינור ישר בין שתי נקודות תלת-ממד (מושלם לשלדת אופניים!)
 function addStrut(parent, p1, p2, r1, r2, mat) {
   const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
   const v2 = new THREE.Vector3(p2[0], p2[1], p2[2]);
@@ -337,7 +336,7 @@ function createDjAudioEngine() {
 }
 
 // ==========================================
-// טקסטורות פרוצדורליות למרתף (כולל ארקייד ומיני-מקרר)
+// טקסטורות פרוצדורליות למרתף
 // ==========================================
 
 function createArcadeMarqueeTex() {
@@ -362,14 +361,12 @@ function createCoinDoorTex() {
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 160, 160);
   ctx.strokeStyle = '#52525b'; ctx.lineWidth = 5; ctx.strokeRect(6, 6, 148, 148);
-  // 2 חריצי מטבע מוארים באדום-כתום
   [36, 92].forEach(x => {
     ctx.fillStyle = '#dc2626'; ctx.fillRect(x, 26, 32, 42);
     ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2; ctx.strokeRect(x, 26, 32, 42);
-    ctx.fillStyle = '#fef08a'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
-    ctx.fillText('25¢', x + 16, 46);
+    ctx.fillStyle = '#fef08a'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('TOKEN', x + 16, 46);
     ctx.fillStyle = '#09090b'; ctx.fillRect(x + 13, 52, 6, 12);
-    // פתח החזרת מטבע
     ctx.fillStyle = '#09090b'; ctx.fillRect(x + 4, 96, 24, 28);
     ctx.strokeStyle = '#3f3f46'; ctx.strokeRect(x + 4, 96, 24, 28);
   });
@@ -563,7 +560,6 @@ function buildDetailedBike(x, y, z, matteBlack, chrome, goldMat) {
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x0e7490, metalness: 0.55, roughness: 0.28 });
   const gripMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.9 });
 
-  // מתקן עמידה ממתכת על הרצפה שמחזיק את הגלגל האחורי
   const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.025, 0.44), matteBlack);
   standBase.position.set(0, 0.012, -0.58); grp.add(standBase);
   for (const sx of [-0.075, 0.075]) {
@@ -571,7 +567,6 @@ function buildDetailedBike(x, y, z, matteBlack, chrome, goldMat) {
     upright.position.set(sx, 0.22, -0.58); grp.add(upright);
   }
 
-  // שני גלגלים מלאים: צמיג, ג׳אנט, ציר, דיסק בלם ו-6 שפיצים
   for (const wz of [-0.58, 0.58]) {
     const wheel = new THREE.Group();
     wheel.position.set(0, 0.36, wz);
@@ -593,40 +588,31 @@ function buildDetailedBike(x, y, z, matteBlack, chrome, goldMat) {
     }
   }
 
-  // שלדת יהלום אמיתית (צינורות ישרים ומחוברים במדויק)
-  const bb = [0, 0.33, -0.08];      // ציר פדלים
-  const seatCl = [0, 0.77, -0.22];  // חיבור מוט אוכף
-  const headBot = [0, 0.67, 0.42];  // תחתית צינור הגה
-  const headTop = [0, 0.85, 0.36];  // ראש צינור הגה
+  const bb = [0, 0.33, -0.08];
+  const seatCl = [0, 0.77, -0.22];
+  const headBot = [0, 0.67, 0.42];
+  const headTop = [0, 0.85, 0.36];
 
-  addStrut(grp, bb, seatCl, 0.020, 0.020, frameMat);              // Seat tube
-  addStrut(grp, bb, headBot, 0.024, 0.022, frameMat);             // Down tube
-  addStrut(grp, seatCl, [0, 0.81, 0.37], 0.019, 0.019, frameMat); // Top tube
-  addStrut(grp, headBot, headTop, 0.023, 0.023, frameMat);        // Head tube
+  addStrut(grp, bb, seatCl, 0.020, 0.020, frameMat);
+  addStrut(grp, bb, headBot, 0.024, 0.022, frameMat);
+  addStrut(grp, seatCl, [0, 0.81, 0.37], 0.019, 0.019, frameMat);
+  addStrut(grp, headBot, headTop, 0.023, 0.023, frameMat);
 
-  // משולש אחורי כפול (שמאל וימין)
   for (const sx of [-1, 1]) {
-    addStrut(grp, [sx * 0.028, 0.33, -0.08], [sx * 0.044, 0.36, -0.58], 0.012, 0.010, frameMat); // Chainstay
-    addStrut(grp, [sx * 0.022, 0.76, -0.22], [sx * 0.044, 0.36, -0.58], 0.011, 0.009, frameMat); // Seatstay
-    // מזלג קדמי כפול (בולם זעזועים שחור-כרום)
+    addStrut(grp, [sx * 0.028, 0.33, -0.08], [sx * 0.044, 0.36, -0.58], 0.012, 0.010, frameMat);
+    addStrut(grp, [sx * 0.022, 0.76, -0.22], [sx * 0.044, 0.36, -0.58], 0.011, 0.009, frameMat);
     addStrut(grp, [sx * 0.038, 0.67, 0.42], [sx * 0.046, 0.36, 0.58], 0.015, 0.013, matteBlack);
   }
   const forkCrown = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.025, 0.04), matteBlack);
   forkCrown.position.set(0, 0.67, 0.42); grp.add(forkCrown);
 
-  // מוט אוכף + אוכף ספורטיבי מעוגל
   addStrut(grp, seatCl, [0, 0.93, -0.27], 0.014, 0.014, matteBlack);
   makeRoundedBox(0.13, 0.045, 0.14, 0.02, gripMat, 0, 0.95, -0.32, { parent: grp });
   makeRoundedBox(0.065, 0.038, 0.16, 0.018, gripMat, 0, 0.95, -0.21, { parent: grp });
 
-  // סטם + כידון מעוקל + גריפים + פנס קדמי + פעמון
   addStrut(grp, headTop, [0, 0.95, 0.38], 0.015, 0.015, matteBlack);
   makeTube([
-    [-0.29, 0.95, 0.33],
-    [-0.14, 0.96, 0.38],
-    [0, 0.96, 0.39],
-    [0.14, 0.96, 0.38],
-    [0.29, 0.95, 0.33]
+    [-0.29, 0.95, 0.33], [-0.14, 0.96, 0.38], [0, 0.96, 0.39], [0.14, 0.96, 0.38], [0.29, 0.95, 0.33]
   ], 0.013, matteBlack, { parent: grp, tubularSegments: 12, radialSegments: 7 });
   for (const sx of [-0.26, 0.26]) {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.11, 8), gripMat);
@@ -638,18 +624,15 @@ function buildDetailedBike(x, y, z, matteBlack, chrome, goldMat) {
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), goldMat);
   bell.position.set(0.14, 0.985, 0.38); grp.add(bell);
 
-  // מערכת הנעה: גלגל שיניים, קראנק, פדלים ושרשרת
   const chainring = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.008, 16), matteBlack);
   chainring.rotation.z = Math.PI / 2; chainring.position.set(0.045, 0.33, -0.08); grp.add(chainring);
   addStrut(grp, [0.055, 0.33, -0.08], [0.055, 0.45, 0.02], 0.009, 0.008, chrome);
   addStrut(grp, [-0.055, 0.33, -0.08], [-0.055, 0.21, -0.18], 0.009, 0.008, chrome);
   makeRoundedBox(0.085, 0.018, 0.068, 0.006, gripMat, 0.10, 0.45, 0.02, { parent: grp });
   makeRoundedBox(0.085, 0.018, 0.068, 0.006, gripMat, -0.10, 0.21, -0.18, { parent: grp });
-  // שרשרת עליונה ותחתונה
   addStrut(grp, [0.045, 0.41, -0.08], [0.045, 0.39, -0.58], 0.004, 0.004, matteBlack);
   addStrut(grp, [0.045, 0.25, -0.08], [0.045, 0.33, -0.58], 0.004, 0.004, matteBlack);
 
-  // בקבוק מים ספורטיבי על הצינור התחתון
   const btl = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 }));
   btl.position.set(0, 0.56, 0.14); btl.rotation.x = 0.78; grp.add(btl);
 
@@ -673,7 +656,7 @@ function buildMiniFridge(x, y, z, rotY, matteBlack, chrome, glass) {
 
   const extMat = new THREE.MeshStandardMaterial({ color: 0x181c24, metalness: 0.45, roughness: 0.38 });
   const intMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
-  const w = 0.58, h = 0.88, d = 0.54, t = 0.038;
+  const w = 0.58, h = 0.88, d = 0.54, t = 0.038, by = 0.06;
 
   const addPart = (pw, ph, pd, px, py, pz, mat = extMat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), mat);
@@ -681,27 +664,21 @@ function buildMiniFridge(x, y, z, rotY, matteBlack, chrome, glass) {
     return m;
   };
 
-  // רגליות + צוקל אוורור תחתון
   addPart(w - 0.04, 0.06, d - 0.04, 0, 0.03, -0.01, matteBlack);
-  const by = 0.06;
-  // מעטפת חיצונית חלולה + דופן פנימית בהירה
   addPart(w, h - by, t, 0, by + (h - by) / 2, -d / 2 + t / 2);
   addPart(w, t, d, 0, by + t / 2, 0);
   addPart(w, t, d, 0, h - t / 2, 0);
   addPart(t, h - by, d, -w / 2 + t / 2, by + (h - by) / 2, 0);
   addPart(t, h - by, d, w / 2 - t / 2, by + (h - by) / 2, 0);
-  // גב פנימי מואר קלות
-  const innerBack = new THREE.Mesh(new THREE.PlaneGeometry(w - t * 2, h - by - t * 2), intMat);
-  innerBack.position.set(0, by + (h - by) / 2, -d / 2 + t + 0.004);
-  grp.add(innerBack);
 
-  // פס LED כחול-קריר בתקרה הפנימית + צג 4°C בחזית העליונה
+  const innerBack = new THREE.Mesh(new THREE.PlaneGeometry(w - t * 2, h - by - t * 2), intMat);
+  innerBack.position.set(0, by + (h - by) / 2, -d / 2 + t + 0.004); grp.add(innerBack);
+
   const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, 0.016, 0.04), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
   ledStrip.position.set(0, h - t - 0.01, 0.10); grp.add(ledStrip);
   const tempDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.045), new THREE.MeshBasicMaterial({ map: createMiniFridgeTempTex() }));
   tempDisp.position.set(0, h - 0.02, d / 2 + 0.004); grp.add(tempDisp);
 
-  // 2 מדפי רשת כרום עם blocksRaycast = true (כדי שאפשר יהיה גם להניח חזרה!)
   [0.34, 0.58].forEach(sy => {
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(w - t * 2 - 0.01, 0.014, d - 0.10), glass);
     shelf.position.set(0, sy, -0.01); shelf.userData.blocksRaycast = true; grp.add(shelf);
@@ -709,28 +686,23 @@ function buildMiniFridge(x, y, z, rotY, matteBlack, chrome, glass) {
     trim.position.set(0, sy, d / 2 - 0.06); grp.add(trim);
   });
 
-  // פחיות דקורטיביות בעומק המדפים + 2 בקבוקי זכוכית ירוקים למעלה
   const canColors = [0xdc2626, 0x16a34a, 0x0284c7, 0xf59e0b];
   for (let c = 0; c < 4; c++) {
     const cx = -0.165 + c * 0.11;
-    // שורה תחתונה (y = 0.10)
     const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.12, 12), new THREE.MeshStandardMaterial({ color: canColors[c], metalness: 0.4, roughness: 0.28 }));
     c1.position.set(cx, 0.16, -0.06); grp.add(c1);
     const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.032, 0.007, 12), chrome);
     t1.position.set(cx, 0.222, -0.06); grp.add(t1);
-    // שורה אמצעית (y = 0.35)
     const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.12, 12), new THREE.MeshStandardMaterial({ color: canColors[(c + 2) % 4], metalness: 0.4, roughness: 0.28 }));
     c2.position.set(cx, 0.41, -0.08); grp.add(c2);
     const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.032, 0.007, 12), chrome);
     t2.position.set(cx, 0.472, -0.08); grp.add(t2);
   }
-  // 2 בקבוקי זכוכית קרים על המדף העליון
   const btlMat = new THREE.MeshStandardMaterial({ color: 0x15803d, transparent: true, opacity: 0.85, roughness: 0.12 });
   [-0.12, 0.12].forEach(bx => {
     makeLathe([[0, 0], [0.03, 0], [0.03, 0.11], [0.013, 0.16], [0.013, 0.20]], btlMat, bx, 0.59, -0.06, { parent: grp, segments: 12 });
   });
 
-  // 2 פחיות קרות להרמה ושתייה (בקואורדינטות עולם, נגישות רק כשהדלת פתוחה!)
   const makeColdDrinkCan = (colHex) => {
     const cg = new THREE.Group();
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.125, 14), new THREE.MeshStandardMaterial({ color: colHex, metalness: 0.42, roughness: 0.26 }));
@@ -740,22 +712,19 @@ function buildMiniFridge(x, y, z, rotY, matteBlack, chrome, glass) {
     return cg;
   };
   const drink1 = makeColdDrinkCan(0x22c55e);
-  drink1.position.set(x - 0.08, y + 0.35, z - 0.11);
-  state.scene.add(drink1);
+  drink1.position.set(x - 0.08, y + 0.35, z - 0.11); state.scene.add(drink1);
   registerPickable(drink1, 'פחית ג׳ינג׳ר-אייל', {
     radius: 0.06, useLabel: '🥤 שתה ג׳ינג׳ר-אייל קר',
     onUse: () => { consumeHeldItem(); playSimpleTone(640, 920, 0.14, 0.07); showToast('🥤 פסססט! ג׳ינג׳ר-אייל קפוא ומרענן'); }
   });
 
   const drink2 = makeColdDrinkCan(0x0ea5e9);
-  drink2.position.set(x - 0.08, y + 0.35, z + 0.11);
-  state.scene.add(drink2);
+  drink2.position.set(x - 0.08, y + 0.35, z + 0.11); state.scene.add(drink2);
   registerPickable(drink2, 'משקה אנרגיה קפוא', {
     radius: 0.06, useLabel: '⚡ שתה משקה אנרגיה',
     onUse: () => { consumeHeldItem(); state.player.speedBoost = 15; playSimpleTone(520, 1040, 0.18, 0.08); showToast('⚡ משקה אנרגיה קר! בוסט מהירות קצר'); }
   });
 
-  // דלת זכוכית אמיתית על ציר (מסגרת שחורה + זכוכית שקופה + ידית כרום)
   const doorPivot = new THREE.Group();
   doorPivot.position.set(-w / 2 + 0.015, by + (h - by) / 2, d / 2 + 0.012);
   grp.add(doorPivot);
@@ -775,23 +744,14 @@ function buildMiniFridge(x, y, z, rotY, matteBlack, chrome, glass) {
     new THREE.PlaneGeometry(dw - ft * 2, dh - ft * 2),
     new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22, roughness: 0.08, metalness: 0.15, side: THREE.DoubleSide })
   );
-  doorGlass.position.set(dw / 2, 0, 0);
-  doorGlass.userData.blocksRaycast = true;
-  doorPivot.add(doorGlass);
+  doorGlass.position.set(dw / 2, 0, 0); doorGlass.userData.blocksRaycast = true; doorPivot.add(doorGlass);
 
-  // ידית כרום מעוגלת בצד ימין של הדלת
   makeTube([
-    [dw - 0.02, 0.22, 0.016],
-    [dw - 0.02, 0.20, 0.056],
-    [dw - 0.02, -0.20, 0.056],
-    [dw - 0.02, -0.22, 0.016]
+    [dw - 0.02, 0.22, 0.016], [dw - 0.02, 0.20, 0.056], [dw - 0.02, -0.20, 0.056], [dw - 0.02, -0.22, 0.016]
   ], 0.009, chrome, { parent: doorPivot, tubularSegments: 10, radialSegments: 6 });
 
   let open = false, ang = 0;
-  const toggleDoor = () => {
-    open = !open;
-    playSimpleTone(open ? 320 : 240, open ? 440 : 180, 0.09, 0.05);
-  };
+  const toggleDoor = () => { open = !open; playSimpleTone(open ? 320 : 240, open ? 440 : 180, 0.09, 0.05); };
   [fTop, fBot, fLeft, fRight, doorGlass].forEach(part => {
     registerInteractable(part, () => (open ? '🧊 סגור מיני-מקרר' : '🧊 פתח מיני-מקרר'), toggleDoor, 4.2);
   });
@@ -804,7 +764,7 @@ function buildMiniFridge(x, y, z, rotY, matteBlack, chrome, glass) {
 }
 
 // ==========================================
-// 3. מכונת ארקייד רטרו קלאסית (פרופיל Extrude מדורג + T-Molding + דלת מטבעות + 2 ג׳ויסטיקים)
+// 3. מכונת ארקייד רטרו (דורשת אסימון — הכנה לעדכון הבא!)
 // ==========================================
 
 function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
@@ -817,33 +777,28 @@ function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
   const sideMat = new THREE.MeshStandardMaterial({ color: 0x17153b, roughness: 0.42 });
   const trimNeon = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-  // פרופיל ארקייד קלאסי אמיתי (במישור Z-Y: גב ב-z=-0.34, חזית ב-+Z)
   const profile = new THREE.Shape();
-  profile.moveTo(-0.34, 0.0);    // אחורה תחתית
-  profile.lineTo(0.24, 0.0);     // חזית תחתית (Kickplate)
-  profile.lineTo(0.24, 0.80);    // מתחת למדף השליטה
-  profile.lineTo(0.38, 0.88);    // שפת מדף השליטה הבולט
-  profile.lineTo(0.38, 0.96);    // חזית מדף השליטה
-  profile.lineTo(0.20, 1.00);    // תחילת שקע המסך
-  profile.lineTo(0.08, 1.48);    // ראש מסך ה-CRT הנטוי
-  profile.lineTo(0.32, 1.54);    // סוכך תחתון של השלט המואר
-  profile.lineTo(0.34, 1.74);    // חזית עליונה של ה-Marquee
-  profile.lineTo(0.18, 1.78);    // קדמת הגג
-  profile.lineTo(-0.34, 1.72);   // אחורה גג
+  profile.moveTo(-0.34, 0.0);
+  profile.lineTo(0.24, 0.0);
+  profile.lineTo(0.24, 0.80);
+  profile.lineTo(0.38, 0.88);
+  profile.lineTo(0.38, 0.96);
+  profile.lineTo(0.20, 1.00);
+  profile.lineTo(0.08, 1.48);
+  profile.lineTo(0.32, 1.54);
+  profile.lineTo(0.34, 1.74);
+  profile.lineTo(0.18, 1.78);
+  profile.lineTo(-0.34, 1.72);
   profile.closePath();
 
   const sideGeo = new THREE.ExtrudeGeometry(profile, { depth: 0.038, bevelEnabled: false });
-  // הופכים כך ש-X של הצורה יהיה Z (עומק), ו-Z של ה-Extrude יהיה X (עובי דופן)
   sideGeo.rotateY(-Math.PI / 2);
 
   for (const sx of [-cabW / 2 + 0.038, cabW / 2]) {
     const side = new THREE.Mesh(sideGeo, sideMat);
-    side.position.x = sx;
-    side.castShadow = true; side.receiveShadow = true;
-    grp.add(side);
+    side.position.x = sx; side.castShadow = true; side.receiveShadow = true; grp.add(side);
   }
 
-  // פס ניאון זוהר (T-Molding) לאורך קצוות הדפנות
   const trimPts = [[0.24, 0.02], [0.24, 0.80], [0.38, 0.88], [0.38, 0.96], [0.20, 1.00], [0.08, 1.48], [0.32, 1.54], [0.34, 1.74]];
   for (const sx of [-cabW / 2 + 0.018, cabW / 2 - 0.018]) {
     const pts3 = trimPts.map(([pz, py]) => [sx, py, pz + 0.004]);
@@ -853,25 +808,20 @@ function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
   const innerW = cabW - 0.076;
   const addPanel = (pw, ph, pd, px, py, pz, mat = matteBlack, rotX = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), mat);
-    m.position.set(px, py, pz); m.rotation.x = rotX;
-    m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    m.position.set(px, py, pz); m.rotation.x = rotX; m.castShadow = true; m.receiveShadow = true; grp.add(m);
     return m;
   };
 
-  // גב, גג, חזית תחתונה (עם דלת מטבעות), מדף שליטה וגריל רמקולים
   addPanel(innerW, 1.72, 0.04, 0, 0.86, -0.32, sideMat);
   addPanel(innerW, 0.04, 0.56, 0, 1.74, -0.06, sideMat, 0.11);
   const kickPanel = addPanel(innerW, 0.82, 0.04, 0, 0.41, 0.22, matteBlack);
 
-  // דלת מטבעות מפורטת (25¢ INSERT COIN)
   const coinDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.34), new THREE.MeshBasicMaterial({ map: createCoinDoorTex() }));
   coinDoor.position.set(0, 0.46, 0.244); grp.add(coinDoor);
 
-  // מדף השליטה הבולט (Control Deck)
   const deck = addPanel(innerW, 0.06, 0.26, 0, 0.94, 0.26, new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }), 0.18);
   addPanel(innerW, 0.10, 0.03, 0, 0.90, 0.37, new THREE.MeshStandardMaterial({ color: 0xbe185d, roughness: 0.45 }));
 
-  // 2 ג׳ויסטיקים (שחקן 1 אדום, שחקן 2 כחול) + 6 כפתורי ארקייד צבעוניים!
   [[-0.17, 0xef4444], [0.06, 0x38bdf8]].forEach(([jx, col]) => {
     const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 12), matteBlack);
     washer.position.set(jx, 0.975, 0.27); washer.rotation.x = 0.18; grp.add(washer);
@@ -880,15 +830,13 @@ function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.2 }));
     ball.position.set(jx, 1.04, 0.282); grp.add(ball);
   });
-  const btnColors = [0xfacc15, 0x22c55e, 0xef4444, 0x38bdf8, 0xf472b6, 0xf97316];
-  btnColors.forEach((col, i) => {
+  [0xfacc15, 0x22c55e, 0xef4444, 0x38bdf8, 0xf472b6, 0xf97316].forEach((col, i) => {
     const bx = i < 3 ? (-0.09 + i * 0.042) : (0.14 + (i - 3) * 0.042);
     const bz = i % 2 === 0 ? 0.26 : 0.30;
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.016, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.25 }));
     btn.position.set(bx, 0.976, bz); btn.rotation.x = 0.18; grp.add(btn);
   });
 
-  // מסך CRT שקוע ונטוי + מסגרת שחורה
   addPanel(innerW, 0.54, 0.04, 0, 1.24, 0.12, matteBlack, -0.24);
   const arcCv = document.createElement('canvas'); arcCv.width = 256; arcCv.height = 192;
   const arcCtx = arcCv.getContext('2d');
@@ -896,27 +844,19 @@ function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
   const arcScr = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.38), new THREE.MeshBasicMaterial({ map: arcTex }));
   arcScr.position.set(0, 1.24, 0.148); arcScr.rotation.x = -0.24; grp.add(arcScr);
 
-  // גריל רמקולים מתחת לסוכך + שלט עליון מואר (Marquee)
   addPanel(innerW, 0.06, 0.24, 0, 1.51, 0.20, matteBlack, 0.22);
   const marquee = new THREE.Mesh(new THREE.PlaneGeometry(innerW, 0.19), new THREE.MeshBasicMaterial({ map: createArcadeMarqueeTex() }));
   marquee.position.set(0, 1.64, 0.332); marquee.rotation.x = -0.10; grp.add(marquee);
 
   addCollider(x, y + 0.88, z, 0.72, 1.76, 0.72);
 
-  let arcAccum = 0, arcCredits = 0, qIdx = 0;
-  const arcQuips = [
-    '🕹️ INSERT COIN! צליל של אולם משחקים מ-1986',
-    '🕹️ הכנסת אסימון! הטבלת שיאים מחכה',
-    '🕹️ עוד קרדיט! (השיא של המרתף הוא 99,900)'
-  ];
-  const onInsertCoin = () => {
+  let arcAccum = 0;
+  const onArcadeInteract = () => {
     if (!state.powerOn) { showToast('🔌 אין חשמל למכונת הארקייד'); return; }
-    arcCredits++;
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playSimpleTone(f, f, 0.09, 0.08, 'square', i * 0.055));
-    showToast(`${arcQuips[qIdx % arcQuips.length]} (קרדיטים: ${arcCredits})`);
-    qIdx++;
+    playSimpleTone(220, 160, 0.09, 0.06, 'square');
+    showToast('🪙 המכונה דורשת אסימון כדי להתחיל לשחק');
   };
-  [deck, kickPanel, arcScr].forEach(p => registerInteractable(p, '🕹️ הכנס מטבע למכונת הארקייד', onInsertCoin, 4.2));
+  [deck, kickPanel, arcScr].forEach(p => registerInteractable(p, '🕹️ מכונת ארקייד', onArcadeInteract, 4.2));
 
   addUpdater((dt, t) => {
     arcAccum += dt;
@@ -925,11 +865,9 @@ function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
     arcCtx.fillStyle = '#030712'; arcCtx.fillRect(0, 0, 256, 192);
     if (!state.powerOn) { arcTex.needsUpdate = true; return; }
 
-    // כוכבים נעים ברקע
     arcCtx.fillStyle = '#64748b';
     for (let i = 0; i < 18; i++) arcCtx.fillRect((i * 37) % 256, (t * 40 + i * 23) % 192, 2, 2);
 
-    // 3 שורות חייזרים צבעוניים זזים בסינכרון
     const ox = Math.sin(t * 2.2) * 26;
     const rowCols = ['#ec4899', '#38bdf8', '#22c55e'];
     for (let r = 0; r < 3; r++) {
@@ -940,29 +878,26 @@ function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
         arcCtx.fillRect(ax - 10, ay, 4, 5); arcCtx.fillRect(ax + 6, ay, 4, 5);
       }
     }
-    // חללית למטה וירייה עולה
     const sx = 128 + Math.cos(t * 2.6) * 68;
     arcCtx.fillStyle = '#facc15';
     arcCtx.beginPath(); arcCtx.moveTo(sx, 150); arcCtx.lineTo(sx - 12, 166); arcCtx.lineTo(sx + 12, 166); arcCtx.closePath(); arcCtx.fill();
     arcCtx.fillStyle = '#4ade80';
     arcCtx.fillRect(sx - 2, 150 - ((t * 160) % 110), 4, 12);
 
-    // כותרת וקרדיטים
     arcCtx.fillStyle = '#facc15'; arcCtx.font = 'bold 14px monospace'; arcCtx.textAlign = 'left';
     arcCtx.fillText('HI-SCORE 99900', 12, 18);
     if (Math.floor(t * 2.5) % 2 === 0) {
-      arcCtx.fillStyle = '#38bdf8'; arcCtx.font = 'bold 15px monospace'; arcCtx.textAlign = 'center';
-      arcCtx.fillText(arcCredits > 0 ? `CREDIT 0${arcCredits}  PRESS START` : 'INSERT COIN', 128, 126);
+      arcCtx.fillStyle = '#38bdf8'; arcCtx.font = 'bold 16px monospace'; arcCtx.textAlign = 'center';
+      arcCtx.fillText('INSERT TOKEN', 128, 126);
     }
-    // פסי CRT עדינים
     arcCtx.fillStyle = 'rgba(0,0,0,0.22)';
-    for (let y = 0; y < 192; y += 4) arcCtx.fillRect(0, y, 256, 1);
+    for (let py = 0; py < 192; py += 4) arcCtx.fillRect(0, py, 256, 1);
     arcTex.needsUpdate = true;
   });
 }
 
 // ==========================================
-// שולחן ביליארד אינטראקטיבי עם פיזיקת 2D אמיתית!
+// 4. מיני-גיים ביליארד מלא (כיוון מדויק + קו Ghost Ball + מד עוצמה + אנימציית מקל!)
 // ==========================================
 
 function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
@@ -998,6 +933,7 @@ function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
     p.position.set(cx + px, topY - 0.008, cz + pz); state.scene.add(p);
   });
 
+  // מנורת ביליארד תלויה מעל השולחן
   makeBox(1.56, 0.035, 0.035, matteBlack, cx, yBase + 2.48, cz, false, false);
   for (const sx of [-0.55, 0.55]) makeBox(0.02, 0.78, 0.02, chrome, cx + sx, yBase + 2.86, cz, false, false);
   const shadeGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.35, side: THREE.DoubleSide });
@@ -1008,11 +944,71 @@ function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
     b.position.set(cx + ox, yBase + 2.38, cz); state.scene.add(b);
   });
 
-  const cueStick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.015, 1.38, 10), oak);
-  cueStick.rotation.z = Math.PI / 2; cueStick.rotation.y = 0.08;
-  cueStick.position.set(cx - 0.32, topY + 0.072, cz + halfD + 0.07); state.scene.add(cueStick);
+  // מקל מונח על דופן השולחן כשלא במצב משחק
+  const restingCue = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.015, 1.28, 10), oak);
+  restingCue.rotation.z = Math.PI / 2; restingCue.rotation.y = 0.05;
+  restingCue.position.set(cx - 0.30, topY + 0.070, cz + halfD + 0.075);
+  state.scene.add(restingCue);
 
+  // מקל ביליארד מונפש למשחק (גיר כחול בקצה + עץ אלון + ידית עור שחורה)
   const ballR = 0.032, ballY = topY + ballR;
+  const cuePivot = new THREE.Group();
+  cuePivot.visible = false;
+  state.scene.add(cuePivot);
+
+  const cueTiltGrp = new THREE.Group();
+  cueTiltGrp.rotation.z = -0.10; // הטיה טבעית קלה כלפי מעלה בצד האחורי של המקל
+  cuePivot.add(cueTiltGrp);
+
+  const cueSlideGrp = new THREE.Group();
+  cueTiltGrp.add(cueSlideGrp);
+
+  const cueLen = 1.22;
+  const cueShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.015, cueLen, 12), oak);
+  cueShaft.rotation.z = -Math.PI / 2;
+  cueShaft.position.x = -ballR - 0.022 - cueLen / 2;
+  cueShaft.castShadow = true;
+  cueSlideGrp.add(cueShaft);
+
+  const cueWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0155, 0.38, 12), matteBlack);
+  cueWrap.rotation.z = -Math.PI / 2;
+  cueWrap.position.x = -ballR - 0.022 - cueLen + 0.21;
+  cueSlideGrp.add(cueWrap);
+
+  const cueTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.016, 10), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 }));
+  cueTip.rotation.z = -Math.PI / 2;
+  cueTip.position.x = -ballR - 0.014;
+  cueSlideGrp.add(cueTip);
+
+  // קו כיוון (Aim Line), עיגול פגיעה (Ghost Ball) וקו יעד לכדור המטרה
+  const aimLine = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 0.008),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false })
+  );
+  aimLine.rotation.x = -Math.PI / 2;
+  aimLine.visible = false;
+  aimLine.userData.ignoreRaycast = true;
+  state.scene.add(aimLine);
+
+  const ghostRing = new THREE.Mesh(
+    new THREE.RingGeometry(ballR * 0.85, ballR * 1.12, 20),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ghostRing.rotation.x = -Math.PI / 2;
+  ghostRing.visible = false;
+  ghostRing.userData.ignoreRaycast = true;
+  state.scene.add(ghostRing);
+
+  const targetLine = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 0.008),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.82, depthWrite: false })
+  );
+  targetLine.rotation.x = -Math.PI / 2;
+  targetLine.visible = false;
+  targetLine.userData.ignoreRaycast = true;
+  state.scene.add(targetLine);
+
+  // כדורי הביליארד (לבן + 6 כדורים צבעוניים במשולש)
   const balls = [
     { col: 0xf8fafc, isCue: true,  hx: -0.56, hz: 0 },
     { col: 0xfacc15, isCue: false, hx: 0.36,  hz: 0 },
@@ -1027,74 +1023,345 @@ function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
     return { ...def, mesh, x: def.hx, z: def.hz, vx: 0, vz: 0, potted: false };
   });
 
-  let racked = true, moving = false, shots = 0;
   const rackBalls = () => {
-    balls.forEach(b => { b.x = b.hx; b.z = b.hz; b.vx = 0; b.vz = 0; b.potted = false; b.mesh.visible = true; b.mesh.position.set(cx + b.x, ballY, cz + b.z); });
-    racked = true; moving = false; shots = 0;
+    balls.forEach(b => {
+      b.x = b.hx; b.z = b.hz; b.vx = 0; b.vz = 0; b.potted = false;
+      b.mesh.visible = true; b.mesh.position.set(cx + b.x, ballY, cz + b.z);
+    });
   };
   rackBalls();
 
-  const shootCue = () => {
-    const cue = balls[0];
-    const remaining = balls.filter(b => !b.isCue && !b.potted);
-    if (remaining.length === 0) { rackBalls(); playSimpleTone(440, 660, 0.14, 0.07); showToast('🎱 משולש חדש מסודר! מוכן לפתיחה'); return; }
-    if (cue.potted) { cue.potted = false; cue.mesh.visible = true; cue.x = -0.56; cue.z = 0; }
+  // --- ממשק מגע נקי למצב ביליארד ---
+  const ui = document.createElement('div');
+  ui.id = 'pool-ui'; ui.className = 'hidden';
+  ui.style.cssText = 'position:fixed;inset:0;z-index:56;pointer-events:auto;touch-action:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(12px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)) 14px;';
 
-    let dx = 1, dz = 0;
-    if (racked) { dx = 1; dz = (Math.random() - 0.5) * 0.06; racked = false; showToast('🎱 מכת פתיחה! הכדורים מתפזרים על השולחן'); }
-    else {
-      let nearest = remaining[0], bestD = 99;
-      remaining.forEach(b => { const d = Math.hypot(b.x - cue.x, b.z - cue.z); if (d < bestD) { bestD = d; nearest = b; } });
-      dx = nearest.x - cue.x + (Math.random() - 0.5) * 0.05;
-      dz = nearest.z - cue.z + (Math.random() - 0.5) * 0.05;
-      const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
-      showToast('🎱 מכה מדויקת!');
-    }
-    const power = shots === 0 ? 2.85 : (1.8 + Math.random() * 0.85);
-    cue.vx = dx * power; cue.vz = dz * power; moving = true; shots++;
-    playSimpleTone(620, 260, 0.07, 0.11, 'triangle');
+  const topRow = document.createElement('div');
+  topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+  const hudBadge = document.createElement('div');
+  hudBadge.style.cssText = 'background:rgba(15,23,42,0.88);border:1.5px solid rgba(34,197,94,0.55);border-radius:14px;padding:8px 13px;font-size:13.5px;font-weight:700;color:#fff;backdrop-filter:blur(6px);';
+  const topRight = document.createElement('div');
+  topRight.style.cssText = 'display:flex;gap:6px;';
+  const btnRack = document.createElement('button'); btnRack.className = 'pill-btn'; btnRack.textContent = '🔄 סדר מחדש';
+  const btnExit = document.createElement('button'); btnExit.className = 'pill-btn danger'; btnExit.textContent = '✖ יציאה';
+  topRight.appendChild(btnRack); topRight.appendChild(btnExit);
+  topRow.appendChild(hudBadge); topRow.appendChild(topRight);
+
+  const botArea = document.createElement('div');
+  botArea.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;';
+
+  // מד עוצמה (מופיע בזמן משיכת המקל)
+  const pwrWrap = document.createElement('div');
+  pwrWrap.style.cssText = 'width:190px;height:14px;background:rgba(15,23,42,0.85);border:1.5px solid rgba(255,255,255,0.45);border-radius:999px;overflow:hidden;opacity:0;transition:opacity 0.15s;';
+  const pwrFill = document.createElement('div');
+  pwrFill.style.cssText = 'height:100%;width:0%;background:linear-gradient(90deg, #22c55e, #facc15, #ef4444);';
+  pwrWrap.appendChild(pwrFill);
+
+  const ctrlRow = document.createElement('div');
+  ctrlRow.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;direction:ltr;';
+
+  const aimBtns = document.createElement('div');
+  aimBtns.style.cssText = 'display:flex;gap:8px;';
+  const makeAimBtn = (txt) => {
+    const b = document.createElement('button');
+    b.textContent = txt;
+    b.style.cssText = 'width:58px;height:58px;border-radius:16px;background:rgba(15,23,42,0.86);color:#fff;border:2px solid rgba(255,255,255,0.35);font-size:22px;font-weight:800;backdrop-filter:blur(6px);touch-action:none;';
+    return b;
+  };
+  const bAimL = makeAimBtn('⬅️');
+  const bAimR = makeAimBtn('➡️');
+  aimBtns.appendChild(bAimL); aimBtns.appendChild(bAimR);
+
+  const bShoot = document.createElement('button');
+  bShoot.textContent = '🎱 משוך והכה';
+  bShoot.style.cssText = 'min-width:162px;padding:16px 20px;border-radius:999px;background:linear-gradient(135deg, #16a34a, #059669);color:#fff;border:2.5px solid rgba(255,255,255,0.65);font-size:16px;font-weight:800;box-shadow:0 8px 22px rgba(22,163,74,0.48);touch-action:none;';
+
+  ctrlRow.appendChild(aimBtns);
+  ctrlRow.appendChild(bShoot);
+  botArea.appendChild(pwrWrap);
+  botArea.appendChild(ctrlRow);
+  ui.appendChild(topRow);
+  ui.appendChild(botArea);
+  document.body.appendChild(ui);
+
+  // מצב המיני-גיים
+  let active = false;
+  let phase = 'aim'; // 'aim' | 'strike' | 'rolling'
+  let aimAngle = 0;
+  let holdL = false, holdR = false;
+  let charging = false, power = 0.25, powerDir = 1;
+  let strikeT = 0, strikeStartPull = 0, strikePower = 0;
+  let shots = 0;
+  let savedHiddenItem = null;
+  let dragId = null, lastDragX = 0;
+
+  const updateHud = () => {
+    const rem = balls.filter(b => !b.isCue && !b.potted).length;
+    hudBadge.textContent = rem === 0
+      ? `🏆 ניקית את השולחן ב-${shots} מכות!`
+      : `🎱 נותרו ${rem} כדורים  •  מכות: ${shots}`;
   };
 
-  registerInteractable(
-    felt,
-    () => {
-      const rem = balls.filter(b => !b.isCue && !b.potted).length;
-      if (rem === 0) return '🎱 סדר משולש ביליארד מחדש';
-      return racked ? '🎱 מכת פתיחה בביליארד!' : `🎱 תן מכה בכדור הלבן (נותרו ${rem})`;
-    },
-    shootCue,
-    4.5
-  );
+  const respawnCueBall = () => {
+    const cue = balls[0];
+    cue.potted = false; cue.vx = 0; cue.vz = 0;
+    let sx = -0.56, sz = 0;
+    // מוודאים שלא מניחים על כדור אחר
+    for (let tries = 0; tries < 6; tries++) {
+      const clash = balls.some(b => !b.isCue && !b.potted && Math.hypot(b.x - sx, b.z - sz) < ballR * 2.4);
+      if (!clash) break;
+      sz = (tries % 2 ? 1 : -1) * (0.09 * Math.ceil((tries + 1) / 2));
+    }
+    cue.x = sx; cue.z = sz;
+    cue.mesh.visible = true;
+    cue.mesh.position.set(cx + cue.x, ballY, cz + cue.z);
+  };
+
+  const pointAtNearestBall = () => {
+    const cue = balls[0];
+    const rem = balls.filter(b => !b.isCue && !b.potted);
+    if (rem.length === 0) return;
+    let nearest = rem[0], bestD = 99;
+    rem.forEach(b => {
+      const d = Math.hypot(b.x - cue.x, b.z - cue.z);
+      if (d < bestD) { bestD = d; nearest = b; }
+    });
+    aimAngle = Math.atan2(nearest.z - cue.z, nearest.x - cue.x);
+  };
+
+  const openPool = () => {
+    active = true; state.inComputer = true;
+    if (state.heldItem) { savedHiddenItem = state.heldItem; savedHiddenItem.mesh.visible = false; }
+    restingCue.visible = false;
+    document.getElementById('joy-zone')?.classList.add('hidden');
+    document.getElementById('right-controls')?.classList.add('hidden');
+    document.getElementById('top-bar')?.classList.add('hidden');
+    ui.classList.remove('hidden');
+    if (balls[0].potted) respawnCueBall();
+    if (balls.filter(b => !b.isCue && !b.potted).length === 0) { rackBalls(); shots = 0; }
+    pointAtNearestBall();
+    phase = 'aim'; charging = false;
+    updateHud();
+    showToast('🎱 גרור על המסך לכיוון • לחץ והחזק להכאת המקל');
+  };
+
+  const closePool = () => {
+    if (!active) return;
+    active = false; state.inComputer = false;
+    charging = false; holdL = false; holdR = false; dragId = null;
+    cuePivot.visible = false; aimLine.visible = false; ghostRing.visible = false; targetLine.visible = false;
+    restingCue.visible = true;
+    pwrWrap.style.opacity = '0';
+    ui.classList.add('hidden');
+    document.getElementById('joy-zone')?.classList.remove('hidden');
+    document.getElementById('right-controls')?.classList.remove('hidden');
+    document.getElementById('top-bar')?.classList.remove('hidden');
+    if (savedHiddenItem) { savedHiddenItem.mesh.visible = true; savedHiddenItem = null; }
+    state.camera.rotation.order = 'YXZ';
+  };
+
+  const startCharge = () => {
+    if (!active || phase !== 'aim') return;
+    charging = true; power = 0.18; powerDir = 1;
+    pwrWrap.style.opacity = '1';
+    bShoot.textContent = '🚀 שחרר להכות!';
+    bShoot.style.background = 'linear-gradient(135deg, #ea580c, #dc2626)';
+  };
+
+  const releaseShot = () => {
+    if (!charging) return;
+    charging = false;
+    pwrWrap.style.opacity = '0';
+    bShoot.textContent = '🎱 משוך והכה';
+    bShoot.style.background = 'linear-gradient(135deg, #16a34a, #059669)';
+    if (!active || phase !== 'aim') return;
+    // מעבר לאנימציית חבטת המקל בכדור הלבן!
+    phase = 'strike';
+    strikeT = 0;
+    strikeStartPull = power * 0.44;
+    strikePower = power;
+    aimLine.visible = false; ghostRing.visible = false; targetLine.visible = false;
+  };
+
+  // גרירת אצבע ישירות על המסך לכיוון אינטואיטיבי במובייל
+  ui.addEventListener('pointerdown', (e) => {
+    if (e.target !== ui) return;
+    dragId = e.pointerId; lastDragX = e.clientX;
+  });
+  ui.addEventListener('pointermove', (e) => {
+    if (!active || e.pointerId !== dragId || phase !== 'aim') return;
+    const dx = e.clientX - lastDragX; lastDragX = e.clientX;
+    aimAngle += dx * 0.0055;
+  });
+  const endDrag = (e) => { if (e.pointerId === dragId) dragId = null; };
+  ui.addEventListener('pointerup', endDrag);
+  ui.addEventListener('pointercancel', endDrag);
+
+  const bindBtn = (el, onDown, onUp) => {
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); onDown(); });
+    el.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); onUp(); });
+    el.addEventListener('pointerleave', () => onUp());
+    el.addEventListener('pointercancel', () => onUp());
+  };
+  bindBtn(bAimL, () => { holdL = true; }, () => { holdL = false; });
+  bindBtn(bAimR, () => { holdR = true; }, () => { holdR = false; });
+  bindBtn(bShoot, startCharge, releaseShot);
+
+  btnRack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    rackBalls(); shots = 0; phase = 'aim'; charging = false;
+    pointAtNearestBall(); updateHud();
+    playSimpleTone(440, 660, 0.14, 0.07);
+    showToast('🎱 המשולש סודר מחדש');
+  });
+  btnExit.addEventListener('click', (e) => { e.stopPropagation(); closePool(); });
+
+  window.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') holdL = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') holdR = true;
+    if (e.code === 'Space' && !e.repeat) { e.preventDefault(); startCharge(); }
+    if (e.code === 'Escape') closePool();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (!active) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') holdL = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') holdR = false;
+    if (e.code === 'Space') { e.preventDefault(); releaseShot(); }
+  });
+
+  registerInteractable(felt, '🎱 שחק ביליארד', openPool, 4.5);
+
+  const updateAimGuides = () => {
+    const cue = balls[0];
+    const dx = Math.cos(aimAngle), dz = Math.sin(aimAngle);
+    const limX = halfW - ballR - 0.01, limZ = halfD - ballR - 0.01;
+    const tx = dx > 0.0001 ? (limX - cue.x) / dx : (dx < -0.0001 ? (-limX - cue.x) / dx : 99);
+    const tz = dz > 0.0001 ? (limZ - cue.z) / dz : (dz < -0.0001 ? (-limZ - cue.z) / dz : 99);
+    let minT = Math.max(0.02, Math.min(tx, tz));
+    let hitBall = null;
+
+    const r2 = (ballR * 2) * (ballR * 2);
+    for (const b of balls) {
+      if (b.isCue || b.potted) continue;
+      const ocx = b.x - cue.x, ocz = b.z - cue.z;
+      const proj = ocx * dx + ocz * dz;
+      if (proj <= 0) continue;
+      const perpSq = (ocx * ocx + ocz * ocz) - proj * proj;
+      if (perpSq < r2) {
+        const tHit = proj - Math.sqrt(r2 - perpSq);
+        if (tHit > 0 && tHit < minT) { minT = tHit; hitBall = b; }
+      }
+    }
+
+    const gx = cue.x + dx * minT, gz = cue.z + dz * minT;
+    aimLine.visible = true;
+    aimLine.scale.set(minT, 1, 1);
+    aimLine.position.set(cx + (cue.x + gx) / 2, topY + 0.006, cz + (cue.z + gz) / 2);
+    aimLine.rotation.z = -aimAngle;
+
+    ghostRing.visible = true;
+    ghostRing.position.set(cx + gx, topY + 0.007, cz + gz);
+
+    if (hitBall) {
+      const tdx = hitBall.x - gx, tdz = hitBall.z - gz;
+      const tAng = Math.atan2(tdz, tdx);
+      const tLen = 0.34;
+      targetLine.visible = true;
+      targetLine.scale.set(tLen, 1, 1);
+      targetLine.position.set(cx + hitBall.x + Math.cos(tAng) * (tLen / 2), topY + 0.006, cz + hitBall.z + Math.sin(tAng) * (tLen / 2));
+      targetLine.rotation.z = -tAng;
+    } else {
+      targetLine.visible = false;
+    }
+  };
 
   addUpdater((dt) => {
-    if (!moving) return;
-    const steps = 3, sdt = dt / steps;
+    // 1. מצלמה ובקרות בזמן משחק ביליארד
+    if (active) {
+      const aspect = state.camera.aspect || 1;
+      const camTarget = aspect < 1
+        ? new THREE.Vector3(cx - 1.12, topY + 2.38, cz)
+        : new THREE.Vector3(cx, topY + 2.02, cz + 1.15);
+      state.camera.position.lerp(camTarget, Math.min(1, dt * 8));
+      state.camera.lookAt(cx + (aspect < 1 ? 0.06 : 0), topY - 0.05, cz);
+
+      if (phase === 'aim') {
+        const rotSpd = 1.15;
+        if (holdL) aimAngle -= rotSpd * dt;
+        if (holdR) aimAngle += rotSpd * dt;
+
+        if (charging) {
+          power += powerDir * dt * 1.05;
+          if (power >= 1.0) { power = 1.0; powerDir = -1; }
+          if (power <= 0.14) { power = 0.14; powerDir = 1; }
+          pwrFill.style.width = `${Math.round(power * 100)}%`;
+        }
+
+        const cue = balls[0];
+        cuePivot.visible = true;
+        cuePivot.position.set(cx + cue.x, ballY, cz + cue.z);
+        cuePivot.rotation.y = -aimAngle;
+        const targetPull = charging ? power * 0.44 : 0.02;
+        cueSlideGrp.position.x += (-targetPull - cueSlideGrp.position.x) * Math.min(1, dt * 16);
+        updateAimGuides();
+      } else if (phase === 'strike') {
+        // אנימציית החבטה המהירה של המקל לתוך הכדור הלבן!
+        strikeT += dt / 0.10;
+        const u = Math.min(1, strikeT);
+        const pullNow = THREE.MathUtils.lerp(-strikeStartPull, 0.035, u * u);
+        cueSlideGrp.position.x = pullNow;
+
+        if (u >= 1) {
+          // רגע הפגיעה: מעבירים תנע לכדור הלבן!
+          const cue = balls[0];
+          const spd = 0.75 + strikePower * 2.85;
+          cue.vx = Math.cos(aimAngle) * spd;
+          cue.vz = Math.sin(aimAngle) * spd;
+          shots++;
+          updateHud();
+          playSimpleTone(640 + strikePower * 220, 220, 0.075, 0.13, 'triangle');
+          phase = 'rolling';
+          setTimeout(() => { if (phase === 'rolling') cuePivot.visible = false; }, 160);
+        }
+      }
+    }
+
+    // 2. פיזיקת 2D של כדורי הביליארד (פועלת תמיד כשיש תנועה)
+    if (phase !== 'rolling') return;
+    const steps = 4, sdt = dt / steps;
     let anyMoving = false;
+
     for (let s = 0; s < steps; s++) {
       for (const b of balls) {
         if (b.potted) continue;
         b.x += b.vx * sdt; b.z += b.vz * sdt;
-        const drag = Math.pow(0.28, sdt);
+        const drag = Math.pow(0.32, sdt);
         b.vx *= drag; b.vz *= drag;
-        if (Math.hypot(b.vx, b.vz) < 0.025) { b.vx = 0; b.vz = 0; } else anyMoving = true;
+        if (Math.hypot(b.vx, b.vz) < 0.024) { b.vx = 0; b.vz = 0; }
+        else anyMoving = true;
+
         const limX = halfW - ballR - 0.01, limZ = halfD - ballR - 0.01;
-        if (b.x > limX) { b.x = limX; b.vx = -Math.abs(b.vx) * 0.82; }
-        if (b.x < -limX) { b.x = -limX; b.vx = Math.abs(b.vx) * 0.82; }
-        if (b.z > limZ) { b.z = limZ; b.vz = -Math.abs(b.vz) * 0.82; }
-        if (b.z < -limZ) { b.z = -limZ; b.vz = Math.abs(b.vz) * 0.82; }
+        if (b.x > limX) { b.x = limX; b.vx = -Math.abs(b.vx) * 0.84; playSimpleTone(280, 160, 0.04, 0.04); }
+        if (b.x < -limX) { b.x = -limX; b.vx = Math.abs(b.vx) * 0.84; playSimpleTone(280, 160, 0.04, 0.04); }
+        if (b.z > limZ) { b.z = limZ; b.vz = -Math.abs(b.vz) * 0.84; playSimpleTone(280, 160, 0.04, 0.04); }
+        if (b.z < -limZ) { b.z = -limZ; b.vz = Math.abs(b.vz) * 0.84; playSimpleTone(280, 160, 0.04, 0.04); }
+
         for (const [px, pz] of pockets) {
-          if (Math.hypot(b.x - px, b.z - pz) < 0.078) {
+          if (Math.hypot(b.x - px, b.z - pz) < 0.082) {
             b.potted = true; b.vx = 0; b.vz = 0; b.mesh.visible = false;
             playSimpleTone(240, 110, 0.14, 0.1, 'sine');
             if (b.isCue) showToast('😅 הכדור הלבן נפל לכיס! (פאול)');
             else {
               const rem = balls.filter(x => !x.isCue && !x.potted).length;
-              showToast(rem === 0 ? '🏆 ניקית את כל השולחן! אלוף הביליארד!' : `🎱 כדור נכנס לכיס! נותרו ${rem}`);
+              showToast(rem === 0 ? `🏆 ניקית את כל השולחן ב-${shots} מכות!` : `🎱 כדור נכנס לכיס! נותרו ${rem}`);
             }
+            updateHud();
             break;
           }
         }
       }
+
       for (let i = 0; i < balls.length; i++) {
         const a = balls[i]; if (a.potted) continue;
         for (let j = i + 1; j < balls.length; j++) {
@@ -1105,21 +1372,33 @@ function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
             a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov;
             const vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
             if (vn > 0) {
-              const imp = vn * 0.92;
+              const imp = vn * 0.94;
               a.vx -= imp * nx; a.vz -= imp * nz; b.vx += imp * nx; b.vz += imp * nz;
-              if (vn > 0.35) playSimpleTone(950, 720, 0.04, 0.06, 'triangle');
+              if (vn > 0.30) playSimpleTone(980, 740, 0.04, Math.min(0.09, vn * 0.04), 'triangle');
             }
           }
         }
       }
     }
+
     balls.forEach(b => { if (!b.potted) b.mesh.position.set(cx + b.x, ballY, cz + b.z); });
-    moving = anyMoving;
+
+    if (!anyMoving) {
+      if (balls[0].potted) respawnCueBall();
+      const rem = balls.filter(b => !b.isCue && !b.potted).length;
+      if (rem === 0) {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playSimpleTone(f, f, 0.22, 0.08, 'triangle', i * 0.08));
+      } else if (active) {
+        pointAtNearestBall();
+      }
+      phase = 'aim';
+      updateHud();
+    }
   });
 }
 
 // ==========================================
-// מיני-גיים קליעה למטרה (2-Step Timing)
+// 5. מיני-גיים קליעה למטרה (2-Step Timing)
 // ==========================================
 
 function buildDartsMiniGame(dbX, dbY, dbZ, chromeMat, matteBlackMat) {
@@ -1379,7 +1658,7 @@ export function buildSpecialAndYard() {
   const p2 = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.88), new THREE.MeshStandardMaterial({ map: createPosterTex(1), roughness: 0.65 }));
   p2.position.set(5.45, -1.75, 5.835); p2.rotation.y = Math.PI; state.scene.add(p2);
 
-  // שולחן ביליארד במרכז
+  // שולחן ביליארד משודרג עם מצב משחק, קו כיוון, מד עוצמה ואנימציית מקל!
   buildPoolTable(2.45, 0.25, darkWood, oak, matteBlack, chrome);
 
   // פינת לאונג׳: שטיח + ספת עור קוגניאק
@@ -1398,16 +1677,16 @@ export function buildSpecialAndYard() {
     sitPlayer({ seatPos: new THREE.Vector3(5.45, -2.36, 5.24), yaw: 0, pitch: 0.04, toast: '🛋️ אחלה זולה במרתף מול הביליארד' });
   }, 4.5);
 
-  // מכונת ארקייד משודרגת (פרופיל קלאסי + T-Molding + דלת מטבעות + 2 ג׳ויסטיקים)
+  // מכונת ארקייד (דורשת אסימון)
   buildArcadeCabinet(6.42, -3.5, 3.72, -Math.PI / 2, matteBlack, chrome);
 
-  // מיני-מקרר משקאות משודרג (חלול אמיתי + דלת זכוכית נפתחת + 2 פחיות להרמה ושתייה)
+  // מיני-מקרר משקאות
   buildMiniFridge(6.52, -3.5, 2.52, -Math.PI / 2, matteBlack, chrome, glass);
 
-  // אופניים משודרגים (שלדת יהלום + שפיצים + בלמי דיסק + פדלים + מתקן רצפה)
+  // אופניים מפורטים
   buildDetailedBike(-6.34, -3.5, -0.1, matteBlack, chrome, goldMat);
 
-  // תרמיל טיולים ומזרן שטח ליד האופניים
+  // תרמיל טיולים ומזרן שטח
   const packMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 });
   makeRoundedBox(0.32, 0.64, 0.42, 0.06, packMat, -6.42, -3.18, 1.85, { col: true });
   makeRoundedBox(0.28, 0.14, 0.38, 0.04, matteBlack, -6.42, -2.84, 1.85);
@@ -1685,7 +1964,7 @@ export function buildSpecialAndYard() {
   buildDartsMiniGame(2.4, -1.76, 5.84, chrome, matteBlack);
 
   // ==========================================
-  // 2. כוננית הספרים הסודית (7 ספרים קריאים + כרוניקות הארגמן) + חדר הדיסקו
+  // 2. כוננית הספרים הסודית + חדר הדיסקו
   // ==========================================
   const neonWall = new THREE.MeshStandardMaterial({ color: 0x16123a, roughness: 0.68 });
   makeBox(4.2, 0.24, 5.2, neonWall, 9.1, -3.62, 0, true);
