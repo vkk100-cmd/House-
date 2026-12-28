@@ -77,7 +77,7 @@ function createGalleryArtTex(variant) {
 }
 
 // ==========================================
-// 1. טלסקופ + דגם מערכת השמש + יומן תצפיות ונעילה חיה על מטרות הנוף
+// 1. טלסקופ + דגם מערכת השמש + יומן תצפיות + אסימון עם הטלה באוויר
 // ==========================================
 
 function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
@@ -195,30 +195,99 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   });
 
   // ==========================================
-  // יומן תצפיות ברור + נעילה חיה בטלסקופ + פרס אסימון ארקייד
+  // אסימון מוזהב עם אנימציית הטלה אמיתית באוויר (בלי ספוילרים!)
   // ==========================================
   const targets = state.refs.sceneryTargets || [];
 
+  const headsQuips = [
+    '🪙 עץ! המטבע אמר את דברו',
+    '🪙 עץ! אם התלבטת — הנה התשובה',
+    '🪙 עץ! סיבוב מושלם באוויר',
+    '🪙 עץ! אי אפשר להתווכח עם המזל'
+  ];
+  const tailsQuips = [
+    '🪙 פלי! חוקי הכבידה הכריעו',
+    '🪙 פלי! תפיסה נקייה ישר ליד',
+    '🪙 פלי! עוד סיבוב או שזה סופי?',
+    '🪙 פלי! היקום בחר בשבילך'
+  ];
+
   let tokenSpawned = false;
+  let coinFlipState = null;
+
   const spawnArcadeToken = () => {
     if (tokenSpawned) return;
     tokenSpawned = true;
+
     const tokGrp = new THREE.Group();
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.010, 18), goldMat);
-    coin.position.y = 0.008; tokGrp.add(coin);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    star.position.y = 0.016; tokGrp.add(star);
+    const coinAnimGrp = new THREE.Group();
+    tokGrp.add(coinAnimGrp);
+
+    // גוף המטבע + צד "עץ" (כוכב תכלת) וצד "פלי" (טבעת כסף) כדי שיראו את הסיבוב באוויר!
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.011, 18), goldMat);
+    coin.position.y = 0.008; coinAnimGrp.add(coin);
+    const faceTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.015, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    faceTop.scale.set(1, 0.35, 1); faceTop.position.y = 0.014; coinAnimGrp.add(faceTop);
+    const faceBot = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 14), chrome);
+    faceBot.rotation.x = Math.PI / 2; faceBot.position.y = 0.002; coinAnimGrp.add(faceBot);
+
     tokGrp.position.set(ox - 0.24, Y + 0.785, oz + 0.22);
     state.scene.add(tokGrp);
-    registerPickable(tokGrp, '🪙 אסימון ארקייד', {
-      radius: 0.06, tag: 'arcade_token', useLabel: '🪙 הטל מטבע',
+
+    let hIdx = 0, tIdx = 0;
+    registerPickable(tokGrp, '🪙 אסימון מוזהב', {
+      radius: 0.06,
+      tag: 'arcade_token',
+      useLabel: '🪙 הטל מטבע',
       onUse: () => {
-        playSimpleTone(1580, 2100, 0.14, 0.07, 'sine');
-        showToast(Math.random() < 0.5 ? '🪙 עץ! אסימון מוזהב מבריק' : '🪙 פלי! נראה שמתאים למכונה במרתף');
+        if (coinFlipState?.active) return;
+        const isHeads = Math.random() < 0.5;
+        const isEdge = Math.random() < 0.06;
+        playSimpleTone(1480, 2240, 0.16, 0.07, 'sine');
+        playSimpleTone(2240, 1760, 0.14, 0.05, 'triangle', 0.12);
+        coinFlipState = {
+          active: true,
+          animGrp: coinAnimGrp,
+          t: 0,
+          dur: 0.78,
+          isHeads,
+          isEdge,
+          spins: isHeads ? 6 : 7,
+          onDone: () => {
+            playSimpleTone(1950, 1450, 0.09, 0.06, 'sine');
+            if (isEdge) {
+              showToast('🪙 רגע... זה כמעט נחת על הצד! טוב נו, עץ.');
+            } else if (isHeads) {
+              showToast(headsQuips[hIdx % headsQuips.length]); hIdx++;
+            } else {
+              showToast(tailsQuips[tIdx % tailsQuips.length]); tIdx++;
+            }
+          }
+        };
       }
     });
   };
 
+  addUpdater((dt) => {
+    if (!coinFlipState || !coinFlipState.active) return;
+    coinFlipState.t += dt / coinFlipState.dur;
+    const u = Math.min(1, coinFlipState.t);
+    const arc = Math.sin(u * Math.PI);
+    coinFlipState.animGrp.position.set(0, arc * 0.44, -arc * 0.07);
+    coinFlipState.animGrp.rotation.x = u * Math.PI * coinFlipState.spins;
+    coinFlipState.animGrp.rotation.z = Math.sin(u * Math.PI * 3) * 0.22;
+
+    if (u >= 1) {
+      coinFlipState.active = false;
+      coinFlipState.animGrp.position.set(0, 0, 0);
+      coinFlipState.animGrp.rotation.set(coinFlipState.isHeads ? 0 : Math.PI, 0, 0);
+      coinFlipState.onDone();
+    }
+  });
+
+  // ==========================================
+  // יומן תצפיות + הודעות משעשעות על מטרות ועל סתם דברים + הגבלת זום-אאוט קלה
+  // ==========================================
   const validIds = new Set(targets.map(t => t.id));
   let spottedSet = new Set();
   try {
@@ -230,7 +299,6 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   const scopeUi = document.getElementById('scope-ui');
   const scopeControls = document.querySelector('#scope-ui .scope-controls');
 
-  // כרטיס יומן תצפיות ברור בפינה העליונה של הטלסקופ
   let checklistEl = document.getElementById('scope-checklist');
   if (scopeUi && !checklistEl) {
     checklistEl = document.createElement('div');
@@ -262,7 +330,37 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
     scopeControls.insertBefore(spotBtn, scopeControls.firstChild);
   }
 
-  let lockedTarget = null;
+  // הודעות משעשעות כשמתמקדים על מטרה מהרשימה
+  const targetFocusQuips = {
+    lighthouse: ['🗼 המגדלור בפוקוס! שומר הים בדיוק הכין קפה', '🗼 יופי של אלומת אור — קלאסיקה של חוף'],
+    windmill:   ['🌬️ טחנת הרוח מסתובבת כאילו אין לה דאגות', '🌬️ דון קישוט היה מתעצבן לראות את זה'],
+    balloon:    ['🎈 הכדור הפורח מרחף בנחת — מקווה שהם לא שכחו מצלמה', '🎈 אחלה צבעים באוויר! נראה כמו גלויה'],
+    iss:        ['🛰️ תחנת החלל עפה שם ב-28,000 קמ״ש ונראית רגועה לגמרי', '🛰️ פוקוס חד על החלל! יש שם Wi-Fi?']
+  };
+
+  // אזורי "סתם דברים" בנוף עם הערות משעשעות
+  const ambientZones = [
+    { id: 'bay',      pos: new THREE.Vector3(52, 1, 70),   maxAng: 18, quips: ['⛵ הסירה שטה במעגלים כבר שעה... נראה שמישהו שכח את ההגה', '🌊 אחלה מים כחולים — רק חבל שאין פה דולפינים'] },
+    { id: 'village',  pos: new THREE.Vector3(-26, 2, 48),  maxAng: 16, quips: ['🏘️ הצצה קטנה לשכנים בכפר... הכל רגוע שם', '🏘️ כפר פסטורלי עם גגות אדומים — שוק הנדל״ן פה רותח'] },
+    { id: 'peaks',    pos: new THREE.Vector3(-15, 28, -110), maxAng: 26, quips: ['🏔️ שלג על הפסגות! אולי נעשה שם טיול בשבת?', '🏔️ הרים מרשימים — רק אל תחפש שם יטי'] },
+    { id: 'road',     pos: new THREE.Vector3(2, 0, 58),    maxAng: 14, quips: ['🛣️ כביש ריק לגמרי — אפילו פקק אחד אין פה', '🛣️ סוף סוף כביש בלי רמזורים'] }
+  ];
+  const randomSkyQuips = [
+    '☁️ הענן הזה נראה בול כמו כבשה... או טרקטור',
+    '🔭 ציפור? מטוס? לא, סתם אבק על העדשה',
+    '🔭 נוף יפה, אבל אין פה משהו מיוחד לתיעוד',
+    '🔭 פוקוס חד על כלום ושום דבר — אמנות מודרנית',
+    '🔭 אם תסתכל מספיק זמן בעננים, הם יתחילו להסתכל חזרה'
+  ];
+  const alreadySpottedQuips = [
+    (n) => `📸 ${n} כבר ביומן! לא צריך אלבום חתונה`,
+    (n) => `📸 צילמת את ${n} כבר — הוא מתחיל להסמיק`
+  ];
+
+  let randQuipIdx = 0, alreadyIdx = 0;
+  let lastFocusId = null, focusHoldTime = 0, lastFocusToastTime = 0;
+  let ambientHoldId = null, ambientHoldTime = 0;
+
   const findAimedTarget = () => {
     const camDir = new THREE.Vector3();
     state.camera.getWorldDirection(camDir);
@@ -278,20 +376,40 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
     return bestAng <= 8.0 ? best : null;
   };
 
+  const findAmbientZone = () => {
+    const camDir = new THREE.Vector3();
+    state.camera.getWorldDirection(camDir);
+    const camPos = state.camera.position;
+    for (const z of ambientZones) {
+      const toZ = z.pos.clone().sub(camPos).normalize();
+      const angDeg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(camDir.dot(toZ), -1, 1)));
+      if (angDeg <= z.maxAng) return z;
+    }
+    return null;
+  };
+
   if (spotBtn) {
     spotBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const hit = findAimedTarget();
       if (!hit) {
         playSimpleTone(260, 190, 0.08, 0.05);
-        showToast('🔭 כוון את הכוונת אל אחת המטרות שברשימה');
+        const amb = findAmbientZone();
+        if (amb) {
+          showToast(amb.quips[randQuipIdx % amb.quips.length]);
+        } else {
+          showToast(randomSkyQuips[randQuipIdx % randomSkyQuips.length]);
+        }
+        randQuipIdx++;
         return;
       }
+
       playSimpleTone(980, 1420, 0.08, 0.07, 'triangle');
       playSimpleTone(1420, 1760, 0.12, 0.06, 'sine', 0.06);
 
       if (spottedSet.has(hit.id)) {
-        showToast(`📸 ${hit.name} כבר מתועד ביומן!`);
+        showToast(alreadySpottedQuips[alreadyIdx % alreadySpottedQuips.length](hit.name));
+        alreadyIdx++;
         return;
       }
       spottedSet.add(hit.id);
@@ -308,19 +426,67 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
     });
   }
 
-  // עדכון חי של כפתור התיעוד כשהטלסקופ פתוח (נעילה ירוקה אוטומטית על מטרה!)
-  addUpdater(() => {
-    if (!scopeUi || scopeUi.classList.contains('hidden') || !spotBtn) return;
-    lockedTarget = findAimedTarget();
-    if (lockedTarget) {
-      const done = spottedSet.has(lockedTarget.id);
-      spotBtn.textContent = done ? `✅ ${lockedTarget.name}` : `📸 תעד: ${lockedTarget.name}!`;
-      spotBtn.style.background = done ? 'rgba(30,41,59,0.85)' : 'linear-gradient(135deg,#16a34a,#059669)';
-      spotBtn.style.borderColor = done ? 'rgba(74,222,128,0.5)' : '#fff';
+  // עדכון חי בזמן תצפית בטלסקופ: הגבלת זום-אאוט קלה + נעילה והודעות משעשעות
+  addUpdater((dt, t) => {
+    if (!scopeUi || scopeUi.classList.contains('hidden')) {
+      lastFocusId = null; focusHoldTime = 0;
+      ambientHoldId = null; ambientHoldTime = 0;
+      return;
+    }
+
+    // מאפשר טיפונת פחות זום-אאוט (מקסימום FOV 36°) לאתגר סריקה נעים
+    if (state.camera.fov > 36) {
+      state.camera.fov = 36;
+      state.camera.updateProjectionMatrix();
+    }
+
+    const locked = findAimedTarget();
+    if (spotBtn) {
+      if (locked) {
+        const done = spottedSet.has(locked.id);
+        spotBtn.textContent = done ? `✅ ${locked.name}` : `📸 תעד: ${locked.name}!`;
+        spotBtn.style.background = done ? 'rgba(30,41,59,0.85)' : 'linear-gradient(135deg,#16a34a,#059669)';
+        spotBtn.style.borderColor = done ? 'rgba(74,222,128,0.5)' : '#fff';
+      } else {
+        spotBtn.textContent = `📸 תעד (${spottedSet.size}/${targets.length})`;
+        spotBtn.style.background = 'rgba(15,23,42,0.82)';
+        spotBtn.style.borderColor = 'rgba(255,255,255,0.35)';
+      }
+    }
+
+    // הודעה משעשעת אוטומטית כשמתמקדים על מטרה או על סתם משהו בנוף (עם קולדאון כדי לא להציף)
+    if (locked) {
+      ambientHoldId = null; ambientHoldTime = 0;
+      if (locked.id === lastFocusId) {
+        focusHoldTime += dt;
+      } else {
+        lastFocusId = locked.id;
+        focusHoldTime = 0;
+      }
+      if (focusHoldTime > 0.55 && focusHoldTime < 1.2 && t - lastFocusToastTime > 5.0) {
+        const pool = targetFocusQuips[locked.id];
+        if (pool) showToast(pool[Math.floor(t) % pool.length]);
+        lastFocusToastTime = t;
+        focusHoldTime = 99;
+      }
     } else {
-      spotBtn.textContent = `📸 תעד (${spottedSet.size}/${targets.length})`;
-      spotBtn.style.background = 'rgba(15,23,42,0.82)';
-      spotBtn.style.borderColor = 'rgba(255,255,255,0.35)';
+      lastFocusId = null; focusHoldTime = 0;
+      const amb = findAmbientZone();
+      const ambKey = amb ? amb.id : 'sky';
+      if (ambKey === ambientHoldId) {
+        ambientHoldTime += dt;
+      } else {
+        ambientHoldId = ambKey;
+        ambientHoldTime = 0;
+      }
+      // כשעוצרים וממקדים זום על סתם משהו בנוף ל-1.8 שניות — הערה משעשעת
+      if (ambientHoldTime > 1.8 && ambientHoldTime < 2.5 && state.camera.fov < 26 && t - lastFocusToastTime > 7.5) {
+        if (amb) showToast(amb.quips[randQuipIdx % amb.quips.length]);
+        else showToast(randomSkyQuips[randQuipIdx % randomSkyQuips.length]);
+        randQuipIdx++;
+        lastFocusToastTime = t;
+        ambientHoldTime = 99;
+      }
     }
   });
 }
