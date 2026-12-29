@@ -8,47 +8,6 @@ import {
 } from './base.js';
 
 // ==========================================
-// טעינת תמונות חיצוניות ברקע (עם התאמת פרופורציות וגיבוי אוטומטי)
-// ==========================================
-
-function loadArtTexture(loader, url, fallbackTex, planeW, planeH, targetMat) {
-  loader.load(
-    url,
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      if (state.renderer?.capabilities) {
-        tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
-      }
-      const img = tex.image;
-      if (img && img.width && img.height) {
-        const imgAspect = img.width / img.height;
-        const planeAspect = planeW / planeH;
-        if (imgAspect > planeAspect) {
-          const rx = planeAspect / imgAspect;
-          tex.repeat.set(rx, 1);
-          tex.offset.set((1 - rx) / 2, 0);
-        } else {
-          const ry = imgAspect / planeAspect;
-          tex.repeat.set(1, ry);
-          tex.offset.set(0, (1 - ry) / 2);
-        }
-      }
-      targetMat.map = tex;
-      targetMat.color.setHex(0xffffff);
-      targetMat.needsUpdate = true;
-      if (fallbackTex && fallbackTex !== tex) fallbackTex.dispose();
-    },
-    undefined,
-    () => {
-      if (fallbackTex) {
-        targetMat.map = fallbackTex;
-        targetMat.needsUpdate = true;
-      }
-    }
-  );
-}
-
-// ==========================================
 // טקסטורות פרוצדורליות לסלון, חפצים, תקליטים ותמונות
 // ==========================================
 
@@ -1095,17 +1054,20 @@ function buildWestZones(shared) {
   buildDiningChair(dtX - 0.42, dtZ + 0.62, Math.PI, 0);
   buildDiningChair(dtX + 0.42, dtZ + 0.62, Math.PI, 0);
 
-  // 3 ציורי פינת האוכל החיצוניים (scandi_1.jpg - scandi_3.jpg, יחס 3:4)
   const artLoader = new THREE.TextureLoader();
   for (let i = 0; i < 3; i++) {
     const px = dtX + (i - 1) * 0.74;
-    makeBox(0.62, 0.80, 0.035, oak, px, 1.85, -5.85, false, true);
+    makeBox(0.58, 0.82, 0.035, oak, px, 1.85, -5.85, false, true);
     const fallbackTex = createScandiArtTex(i);
-    const artMat = new THREE.MeshStandardMaterial({ map: fallbackTex, roughness: 0.68 });
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.72), artMat);
-    art.position.set(px, 1.85, -5.825);
-    state.scene.add(art);
-    loadArtTexture(artLoader, `./assets/art/scandi_${i + 1}.jpg`, fallbackTex, 0.54, 0.72, artMat);
+    const artMat = new THREE.MeshStandardMaterial({ map: fallbackTex, roughness: 0.7 });
+    artLoader.load(`./assets/art/scandi_${i + 1}.jpg`, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      artMat.map = tex;
+      artMat.needsUpdate = true;
+      fallbackTex.dispose();
+    });
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.74), artMat);
+    art.position.set(px, 1.85, -5.825); state.scene.add(art);
   }
 }
 
@@ -1378,7 +1340,7 @@ export function buildLivingRoom() {
   );
 
   // ==========================================
-  // 4. ספה סקנדינבית מעוגלת
+  // 4. ספה סקנדינבית מעוגלת (ישיבה נוחה מכל כרית מושב!)
   // ==========================================
   const sofa = new THREE.Group();
   sofa.position.set(3.38, 0, tvZ);
@@ -1429,7 +1391,7 @@ export function buildLivingRoom() {
   addCollider(3.38, 0.48, tvZ, 0.96, 0.96, 2.58);
 
   // ==========================================
-  // 5. שולחן קפה אינטראקטיבי
+  // 5. שולחן קפה אינטראקטיבי (קערת פופקורן + שעון חול + אלבום + תחתיות)
   // ==========================================
   const tableX = 4.92, tableZ = tvZ;
   makeRoundedBox(0.82, 0.045, 1.38, 0.14, oak, tableX, 0.42, tableZ, { col: true });
@@ -1586,7 +1548,7 @@ export function buildLivingRoom() {
   }
 
   // ==========================================
-  // 7. מאוורר תקרה ומפסקים
+  // 7. מאוורר תקרה ומפסקים (תואם systems.js)
   // ==========================================
   const fanPivot = new THREE.Group();
   fanPivot.position.set(4.65, 3.26, 2.85);
