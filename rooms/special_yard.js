@@ -1,5 +1,6 @@
 import { getMats } from './base.js';
-import { buildPoolTable, buildArcadeCabinet, buildDartsMiniGame } from './basement_games.js';
+import { buildPoolTable, buildDartsMiniGame } from './basement_games.js';
+import { buildArcadeCabinet } from './arcade.js';
 import { buildBasementProps } from './basement_props.js';
 import { buildBasementBooksAndDisco } from './basement_books.js';
 import { buildScenery } from './scenery.js';
@@ -16,7 +17,7 @@ export function buildSpecialAndYard() {
   buildDartsMiniGame(2.4, -1.76, 5.84, chrome, matteBlack);
   buildBasementBooksAndDisco();
 
-  // נוף 360° מחוץ לחצר (נבנה לפני קומה 3 כדי לחבר את מטרות הטלסקופ)
+  // נוף 360° מחוץ לחצר
   buildScenery();
 
   // קומה 3 (מצפה כוכבים וסטודיו)
