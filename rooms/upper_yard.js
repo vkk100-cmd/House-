@@ -150,4 +150,62 @@ export function buildUpperAndYard() {
   }
   makeBox(0.45, 0.025, 0.06, chrome, 5.025, 0.42, -8.55);
 
-  const floatie = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.14, 12, 24), new THREE.MeshStandardMaterial({ color: 0xf472b6,
+  const floatie = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.14, 12, 24), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3 }));
+  floatie.rotation.x = Math.PI / 2; floatie.position.set(0.6, 0.32, -11.1); state.scene.add(floatie);
+  addUpdater((dt, t) => {
+    floatie.position.y = 0.32 + Math.sin(t * 2.2) * 0.03;
+    floatie.position.x = 0.6 + Math.sin(t * 0.5) * 0.45;
+    floatie.rotation.z = Math.sin(t * 1.4) * 0.12;
+  });
+  state.refs.pool = { mesh: poolW, minX: -1.8, maxX: 5.3, minZ: -13.0, maxZ: -8.7 };
+
+  const gx = -5.5, gz = -10.5;
+  makeRoundedBox(1.18, 0.88, 0.68, 0.02, matteBlack, gx, 0.44, gz, { col: true });
+  makeBox(1.18, 0.36, 0.06, matteBlack, gx, 1.06, gz - 0.31);
+  const coals = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.07, 0.52), new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 0.9 }));
+  coals.position.set(gx, 0.90, gz); state.scene.add(coals);
+  for (let i = 0; i < 8; i++) makeBox(0.014, 0.012, 0.50, chrome, gx - 0.42 + i * 0.12, 0.945, gz, false, false);
+
+  const burgerMat = new THREE.MeshStandardMaterial({ color: 0x5c2c0e, roughness: 0.85 });
+  const burgersGrp = new THREE.Group(); state.scene.add(burgersGrp);
+  [-0.24, 0.02, 0.28].forEach(ox => {
+    const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.082, 0.032, 12), burgerMat);
+    patty.position.set(gx + ox, 0.968, gz + 0.04); burgersGrp.add(patty);
+  });
+
+  const bbqSmoke = [];
+  const bbqSmokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.32, depthWrite: false });
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), bbqSmokeMat);
+    s.userData.ignoreRaycast = true; state.scene.add(s); bbqSmoke.push(s);
+  }
+
+  let grillOn = true;
+  registerInteractable(coals, () => (grillOn ? '🥩 כבה מנגל' : '🔥 הדלק מנגל'), () => {
+    grillOn = !grillOn;
+    coals.material.emissiveIntensity = grillOn ? 0.9 : 0.0;
+    bbqSmoke.forEach(s => { s.visible = grillOn; });
+    showToast(grillOn ? '🔥 המנגל דולק! ריח של על האש בכל החצר' : '🥩 המנגל כובה');
+  });
+
+  registerInteractable(burgersGrp, '🍔 טעם המבורגר מהאש', () => {
+    if (!grillOn) { showToast('🥶 ההמבורגר עוד קר — הדלק קודם את המנגל!'); return; }
+    playSimpleTone(320, 480, 0.14, 0.08); showToast('🍔 מממ... עשוי מדיום-וול על הגחלים! תענוג');
+  }, 4.2);
+
+  addUpdater((dt, t) => {
+    if (!grillOn) return;
+    bbqSmoke.forEach((s, i) => {
+      const p = (t * 0.4 + i * 0.2) % 1;
+      s.position.set(gx + Math.sin(t * 2 + i * 1.4) * 0.18, 1.05 + p * 0.95, gz + Math.cos(t * 1.5 + i) * 0.12);
+      s.scale.setScalar(0.5 + p * 1.2);
+    });
+  });
+
+  const gBench = makeRoundedBox(1.55, 0.08, 0.48, 0.02, oak, -2.8, 0.46, -10.8, { col: true });
+  makeRoundedBox(1.55, 0.42, 0.07, 0.02, oak, -2.8, 0.72, -11.02);
+  for (const lx of [-0.66, 0.66]) makeBox(0.06, 0.44, 0.42, matteBlack, -2.8 + lx, 0.22, -10.8);
+  registerInteractable(gBench, '🪑 שב על ספסל הגינה', () => {
+    sitPlayer({ seatPos: new THREE.Vector3(-2.8, 1.18, -10.75), yaw: -Math.PI / 2, pitch: 0, toast: '🌳 נחים בגינה מול הבריכה' });
+  }, 4.5);
+}
