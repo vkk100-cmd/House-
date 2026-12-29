@@ -5,6 +5,24 @@ import {
 
 export const FLOORS = [-3.5, 0, 3.5, 7.0, 10.5];
 
+const texLoader = new THREE.TextureLoader();
+
+function applyExternalTex(mat, url, rx = 1, ry = 1, resetColor = false) {
+  const fallback = mat.map;
+  texLoader.load(url, (tex) => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (state.renderer?.capabilities) {
+      tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
+    }
+    mat.map = tex;
+    if (resetColor) mat.color.setHex(0xffffff);
+    mat.needsUpdate = true;
+    if (fallback && fallback !== tex) fallback.dispose();
+  });
+}
+
 let mats = null;
 export function getMats() {
   if (mats) return mats;
@@ -32,6 +50,16 @@ export function getMats() {
     worldTile: new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), roughness: 0.5 }),
     worldPlaster: new THREE.MeshStandardMaterial({ map: createTex('plaster', 1, 1), roughness: 0.88 })
   };
+
+  applyExternalTex(mats.wood, './assets/tex/wood_floor.jpg', 4, 4);
+  applyExternalTex(mats.worldWood, './assets/tex/wood_floor.jpg', 1, 1);
+  applyExternalTex(mats.oak, './assets/tex/wood_oak.jpg', 1, 1, true);
+  applyExternalTex(mats.darkWood, './assets/tex/wood_dark.jpg', 2, 2);
+  applyExternalTex(mats.worldDarkWood, './assets/tex/wood_dark.jpg', 1, 1);
+  applyExternalTex(mats.concrete, './assets/tex/concrete.jpg', 4, 4);
+  applyExternalTex(mats.worldConcrete, './assets/tex/concrete.jpg', 1, 1);
+  applyExternalTex(mats.marble, './assets/tex/marble.jpg', 2, 1);
+
   return mats;
 }
 
@@ -236,6 +264,7 @@ export function buildDoor(x, y, z, rotY) {
   state.scene.add(pivot);
 
   const doorMat = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 2), roughness: 0.58 });
+  applyExternalTex(doorMat, './assets/tex/wood_dark.jpg', 1, 2);
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.65 });
   const handleMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.22 });
 
@@ -372,6 +401,7 @@ export function buildDrawer(parent, x, y, z, w, h, d, label, items = []) {
   const drawerRef = { isOpen: () => open, w, h, d, floorLocalY };
 
   const wood = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 1), roughness: 0.65 });
+  applyExternalTex(wood, './assets/tex/wood_dark.jpg', 1, 1);
   const frontMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.55 });
   const handleMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.85, roughness: 0.25 });
 
