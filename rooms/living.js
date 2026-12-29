@@ -8,6 +8,47 @@ import {
 } from './base.js';
 
 // ==========================================
+// טעינת תמונות חיצוניות ברקע (עם התאמת פרופורציות וגיבוי אוטומטי)
+// ==========================================
+
+function loadArtTexture(loader, url, fallbackTex, planeW, planeH, targetMat) {
+  loader.load(
+    url,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      if (state.renderer?.capabilities) {
+        tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
+      }
+      const img = tex.image;
+      if (img && img.width && img.height) {
+        const imgAspect = img.width / img.height;
+        const planeAspect = planeW / planeH;
+        if (imgAspect > planeAspect) {
+          const rx = planeAspect / imgAspect;
+          tex.repeat.set(rx, 1);
+          tex.offset.set((1 - rx) / 2, 0);
+        } else {
+          const ry = imgAspect / planeAspect;
+          tex.repeat.set(1, ry);
+          tex.offset.set(0, (1 - ry) / 2);
+        }
+      }
+      targetMat.map = tex;
+      targetMat.color.setHex(0xffffff);
+      targetMat.needsUpdate = true;
+      if (fallbackTex && fallbackTex !== tex) fallbackTex.dispose();
+    },
+    undefined,
+    () => {
+      if (fallbackTex) {
+        targetMat.map = fallbackTex;
+        targetMat.needsUpdate = true;
+      }
+    }
+  );
+}
+
+// ==========================================
 // טקסטורות פרוצדורליות לסלון, חפצים, תקליטים ותמונות
 // ==========================================
 
@@ -496,17 +537,13 @@ function createMultiVinylSynth() {
 function makeTvRemoteMesh(matteBlack) {
   const g = new THREE.Group();
   makeRoundedBox(0.052, 0.018, 0.185, 0.01, matteBlack, 0, 0.01, 0, { parent: g });
-  // כפתור הפעלה אדום
   const pwr = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
   pwr.position.set(-0.014, 0.021, -0.072); g.add(pwr);
-  // נורת IR בחזית השלט (מהבהבת בשימוש!)
   const irMat = new THREE.MeshBasicMaterial({ color: 0x450a0a });
   const irLed = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 8), irMat);
   irLed.position.set(0, 0.01, -0.094); g.add(irLed);
-  // גלגל ניווט
   const dpad = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 6, 14), new THREE.MeshStandardMaterial({ color: 0x475569 }));
   dpad.rotation.x = Math.PI / 2; dpad.position.set(0, 0.02, -0.032); g.add(dpad);
-  // 4 כפתורי צבע + כפתורי מספרים
   [0xef4444, 0x22c55e, 0xeab308, 0x3b82f6].forEach((c, i) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.008), new THREE.MeshStandardMaterial({ color: c }));
     b.position.set(-0.015 + i * 0.01, 0.02, 0.005); g.add(b);
@@ -525,28 +562,23 @@ function makeGamepadMesh(matteBlack) {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 });
   makeRoundedBox(0.15, 0.034, 0.075, 0.022, bodyMat, 0, 0.02, 0, { parent: g });
-  // שתי ידיות אחיזה ארגונומיות
   for (const sx of [-0.06, 0.06]) {
     const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.045, 6, 8), bodyMat);
     grip.rotation.x = Math.PI / 2; grip.rotation.z = sx < 0 ? 0.35 : -0.35;
     grip.position.set(sx, 0.018, 0.034); g.add(grip);
   }
-  // 2 ג׳ויסטיקים
   for (const sx of [-0.028, 0.028]) {
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.007, 0.016, 10), matteBlack);
     stick.position.set(sx, 0.042, 0.012); g.add(stick);
   }
-  // D-Pad שמאלי
   const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.008), matteBlack);
   d1.position.set(-0.048, 0.038, -0.01); g.add(d1);
   const d2 = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.006, 0.024), matteBlack);
   d2.position.set(-0.048, 0.038, -0.01); g.add(d2);
-  // 4 כפתורי ABXY צבעוניים
   [[0.048, -0.02, 0xeab308], [0.058, -0.01, 0xef4444], [0.048, 0.0, 0x22c55e], [0.038, -0.01, 0x3b82f6]].forEach(([bx, bz, col]) => {
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.006, 8), new THREE.MeshStandardMaterial({ color: col }));
     btn.position.set(bx, 0.039, bz); g.add(btn);
   });
-  // פס לד זוהר בחזית
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.006), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
   bar.position.set(0, 0.028, -0.038); g.add(bar);
   return g;
@@ -1063,11 +1095,17 @@ function buildWestZones(shared) {
   buildDiningChair(dtX - 0.42, dtZ + 0.62, Math.PI, 0);
   buildDiningChair(dtX + 0.42, dtZ + 0.62, Math.PI, 0);
 
+  // 3 ציורי פינת האוכל החיצוניים (scandi_1.jpg - scandi_3.jpg, יחס 3:4)
+  const artLoader = new THREE.TextureLoader();
   for (let i = 0; i < 3; i++) {
     const px = dtX + (i - 1) * 0.74;
-    makeBox(0.58, 0.82, 0.035, oak, px, 1.85, -5.85, false, true);
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.74), new THREE.MeshStandardMaterial({ map: createScandiArtTex(i), roughness: 0.7 }));
-    art.position.set(px, 1.85, -5.825); state.scene.add(art);
+    makeBox(0.62, 0.80, 0.035, oak, px, 1.85, -5.85, false, true);
+    const fallbackTex = createScandiArtTex(i);
+    const artMat = new THREE.MeshStandardMaterial({ map: fallbackTex, roughness: 0.68 });
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.72), artMat);
+    art.position.set(px, 1.85, -5.825);
+    state.scene.add(art);
+    loadArtTexture(artLoader, `./assets/art/scandi_${i + 1}.jpg`, fallbackTex, 0.54, 0.72, artMat);
   }
 }
 
@@ -1137,7 +1175,6 @@ export function buildLivingRoom() {
   }
   addCollider(6.58, 0.29, tvZ, 0.54, 0.58, 2.48);
 
-  // יצירת החפצים המשודרגים למגירות המזנון
   const remoteObj = makeTvRemoteMesh(matteBlack);
   const candleObj = makeScentedCandleMesh(glass);
   const globeObj = makeMiniGlobeMesh(oak);
@@ -1341,7 +1378,7 @@ export function buildLivingRoom() {
   );
 
   // ==========================================
-  // 4. ספה סקנדינבית מעוגלת (ישיבה נוחה מכל כרית מושב!)
+  // 4. ספה סקנדינבית מעוגלת
   // ==========================================
   const sofa = new THREE.Group();
   sofa.position.set(3.38, 0, tvZ);
@@ -1379,7 +1416,6 @@ export function buildLivingRoom() {
   for (const cx of [-0.74, 0, 0.74]) {
     const seatCush = makeRoundedBox(0.72, 0.15, 0.7, 0.055, cushionFabric, cx, 0.45, 0.06, { parent: sofa });
     makeRoundedBox(0.7, 0.38, 0.17, 0.065, cushionFabric, cx, 0.68, -0.18, { parent: sofa, rotX: -0.14 });
-    // כל כרית מושב מאפשרת ישיבה בדיוק במקום שלה!
     registerInteractable(seatCush, '🛋️ שב על הספה', () => sitOnSofaAt(tvZ - cx * 0.85), 4.5);
   }
   registerInteractable(sBase, '🛋️ שב על הספה', () => sitOnSofaAt(tvZ), 4.5);
@@ -1393,7 +1429,7 @@ export function buildLivingRoom() {
   addCollider(3.38, 0.48, tvZ, 0.96, 0.96, 2.58);
 
   // ==========================================
-  // 5. שולחן קפה אינטראקטיבי (קערת פופקורן + שעון חול + אלבום + תחתיות)
+  // 5. שולחן קפה אינטראקטיבי
   // ==========================================
   const tableX = 4.92, tableZ = tvZ;
   makeRoundedBox(0.82, 0.045, 1.38, 0.14, oak, tableX, 0.42, tableZ, { col: true });
@@ -1402,7 +1438,6 @@ export function buildLivingRoom() {
     leg.position.set(tableX + lx, 0.2, tableZ + lz); leg.castShadow = true; state.scene.add(leg);
   }
 
-  // א) קערת פופקורן מפורטת ואינטראקטיבית!
   const popGrp = new THREE.Group();
   popGrp.position.set(tableX - 0.04, 0.445, tableZ + 0.30);
   state.scene.add(popGrp);
@@ -1441,7 +1476,6 @@ export function buildLivingRoom() {
     }
   }, 4.5);
 
-  // ב) שעון חול מעץ וזכוכית עם חול שזורם בפועל!
   const hgGrp = new THREE.Group();
   hgGrp.position.set(tableX + 0.12, 0.445, tableZ - 0.06);
   state.scene.add(hgGrp);
@@ -1473,7 +1507,7 @@ export function buildLivingRoom() {
   const sandStream = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.08, 6), sandMat);
   sandStream.position.y = -0.04; sandStream.visible = false; hgBody.add(sandStream);
 
-  let hgProg = 1.0; // 1 = כל החול למטה
+  let hgProg = 1.0;
   let hgFlipTarget = 0;
   registerInteractable(hgGrp, '⏳ הפוך שעון חול', () => {
     hgProg = 0;
@@ -1499,7 +1533,6 @@ export function buildLivingRoom() {
     }
   });
 
-  // ג) שני אלבומי עיצוב מפורטים + 2 תחתיות עץ לכוסות
   const b1 = new THREE.Mesh(
     new THREE.BoxGeometry(0.24, 0.032, 0.30),
     new THREE.MeshStandardMaterial({ map: createCoffeeBookTex('#2f4538', 'NORDIC', 'HOMES'), roughness: 0.65 })
@@ -1517,7 +1550,6 @@ export function buildLivingRoom() {
     coaster.position.set(tableX + cx, 0.448, tableZ + cz); state.scene.add(coaster);
   }
 
-  // כורסת יחיד מול הקמין
   const chair = new THREE.Group();
   chair.position.set(4.32, 0, 0.85);
   chair.rotation.y = Math.PI * 0.34;
@@ -1554,7 +1586,7 @@ export function buildLivingRoom() {
   }
 
   // ==========================================
-  // 7. מאוורר תקרה ומפסקים (תואם systems.js)
+  // 7. מאוורר תקרה ומפסקים
   // ==========================================
   const fanPivot = new THREE.Group();
   fanPivot.position.set(4.65, 3.26, 2.85);
