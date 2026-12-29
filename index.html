@@ -49,6 +49,15 @@
 <body>
   <canvas id="c"></canvas>
 
+  <div id="loading-screen" style="position:fixed;inset:0;z-index:999;background:radial-gradient(circle at top,#1e293b,#0f172a);color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;transition:opacity 0.4s ease;">
+    <div style="font-size:44px;">🏠</div>
+    <div style="font-size:22px;font-weight:800;letter-spacing:0.5px;">House Sim 3D</div>
+    <div style="width:min(280px,78vw);height:10px;background:rgba(255,255,255,0.12);border-radius:999px;overflow:hidden;">
+      <div id="load-fill" style="width:8%;height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);border-radius:999px;transition:width 0.25s ease;"></div>
+    </div>
+    <div id="load-text" style="font-size:14px;color:#cbd5e1;min-height:20px;">⚙️ טוען מנוע תלת-ממד...</div>
+  </div>
+
   <div id="err-box" class="hidden"></div>
 
   <div id="top-bar">
@@ -115,7 +124,17 @@
 
   <script type="module">
     const errBox = document.getElementById('err-box');
+    const loadScreen = document.getElementById('loading-screen');
+    const loadFill = document.getElementById('load-fill');
+    const loadText = document.getElementById('load-text');
+
+    const setProgress = (pct, text) => {
+      if (loadFill) loadFill.style.width = pct + '%';
+      if (loadText && text) loadText.textContent = text;
+    };
+
     const showErr = (e) => {
+      if (loadScreen) loadScreen.style.display = 'none';
       errBox.classList.remove('hidden');
       errBox.textContent = 'שגיאה בטעינת הסימולציה:\n' + (e?.stack || e?.message || e);
     };
@@ -123,14 +142,25 @@
     window.addEventListener('unhandledrejection', (ev) => showErr(ev.reason));
 
     try {
+      setProgress(18, '📦 טוען קבצי משחק...');
       const { initEngine, startLoop } = await import('./engine.js');
       const { buildHouse } = await import('./house.js');
       const { initSystems } = await import('./systems.js');
 
+      setProgress(28, '🎬 מאתחל תאורה ומצלמה...');
       initEngine(document.getElementById('c'));
-      buildHouse();
+      await buildHouse(setProgress);
+
+      setProgress(96, '🎮 מפעיל מערכות ושליטה...');
       initSystems();
       startLoop();
+
+      setProgress(100, '✨ הבית מוכן!');
+      setTimeout(() => {
+        if (!loadScreen) return;
+        loadScreen.style.opacity = '0';
+        setTimeout(() => { loadScreen.style.display = 'none'; }, 420);
+      }, 220);
     } catch (e) {
       showErr(e);
     }
