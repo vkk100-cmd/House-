@@ -15,7 +15,7 @@ function createPianoAudio() {
   let master = null;
   let timer = null;
   let step = 0;
-  let songIdx = -1; // -1 = כבוי, 0 = ליל כוכבים, 1 = שקיעה
+  let songIdx = -1;
 
   const ensureMaster = () => {
     const ctx = getSyAudio();
@@ -155,7 +155,6 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
   const studioRug = makeBox(2.5, 0.015, 2.2, new THREE.MeshStandardMaterial({ color: 0xd6cfc4, roughness: 0.96 }), -5.2, Y + 0.008, 4.35, false, true);
   studioRug.castShadow = false;
 
-  // --- כן ציור תלת-ממדי מעץ אלון ---
   const ex = -4.85, ez = 4.25;
   const easelGrp = new THREE.Group();
   easelGrp.position.set(ex, Y, ez);
@@ -168,15 +167,13 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
     m.castShadow = true; m.receiveShadow = true; easelGrp.add(m);
     return m;
   };
-  // 2 רגליים קדמיות + רגל אחורית תומכת + מדף צבעים
   addWood(0.045, 1.82, 0.045, -0.30, 0.90, 0.02, -0.10, -0.10);
   addWood(0.045, 1.82, 0.045,  0.30, 0.90, 0.02, -0.10,  0.10);
   addWood(0.045, 1.78, 0.045,  0.00, 0.86, -0.38, 0.36,  0.00, darkWood);
   addWood(0.68, 0.045, 0.04, 0, 0.56, 0.05, -0.10, 0);
-  addWood(0.92, 0.04, 0.12, 0, 0.94, 0.07, -0.10, 0, darkWood); // מדף לתחתית הקנבס
-  addWood(0.24, 0.05, 0.06, 0, 1.69, -0.05, -0.10, 0, darkWood); // תפסן עליון
+  addWood(0.92, 0.04, 0.12, 0, 0.94, 0.07, -0.10, 0, darkWood);
+  addWood(0.24, 0.05, 0.06, 0, 1.69, -0.05, -0.10, 0, darkWood);
 
-  // הקנבס החי על הכן (512x384)
   const artCv = document.createElement('canvas');
   artCv.width = 512; artCv.height = 384;
   const artCtx = artCv.getContext('2d');
@@ -198,7 +195,6 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
   const artTex = new THREE.CanvasTexture(artCv);
   artTex.colorSpace = THREE.SRGBColorSpace;
 
-  // טעינת ציור שמור אם קיים
   const savedArt = localStorage.getItem('hs_floor3_art');
   if (savedArt) {
     const img = new Image();
@@ -231,14 +227,12 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
 
   addCollider(ex, Y + 0.85, ez, 0.92, 1.7, 0.92);
 
-  // --- שולחן ציוד אמנות ליד הכן ---
   const ax = -6.22, az = 4.55;
   makeRoundedBox(0.56, 0.045, 0.98, 0.02, oak, ax, Y + 0.72, az, { col: true });
   makeBox(0.48, 0.03, 0.88, darkWood, ax, Y + 0.24, az);
   for (const [lx, lz] of [[-0.22, -0.42], [0.22, -0.42], [-0.22, 0.42], [0.22, 0.42]]) {
     makeBox(0.035, 0.72, 0.035, matteBlack, ax + lx, Y + 0.36, az + lz);
   }
-  // צנצנת מכחולים
   makeLathe([[0, 0], [0.048, 0], [0.052, 0.13], [0.046, 0.13], [0.044, 0.01], [0, 0.01]], ceramic, ax - 0.06, Y + 0.74, az - 0.26, { segments: 12 });
   [[0xef4444, 0.12], [0x2563eb, -0.14], [0xfacc15, 0.04], [0x22c55e, -0.06]].forEach(([col, tilt], i) => {
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.24, 6), new THREE.MeshStandardMaterial({ color: col }));
@@ -246,7 +240,6 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
     stick.rotation.z = tilt; stick.rotation.x = tilt * 0.7;
     state.scene.add(stick);
   });
-  // פלטת צבעים מעץ + כתמי צבע
   const pal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.012, 18), oak);
   pal.scale.set(1.15, 1, 0.85);
   pal.position.set(ax + 0.04, Y + 0.75, az + 0.16);
@@ -259,7 +252,6 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
     state.scene.add(blob);
   });
 
-  // --- ממשק הציור האינטראקטיבי למגע ---
   const modal = document.createElement('div');
   modal.id = 'paint-modal';
   modal.className = 'hidden';
@@ -281,7 +273,6 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
   drawCv.style.cssText = 'width:100%;aspect-ratio:4/3;background:#faf5eb;border-radius:10px;border:2px solid #94a3b8;touch-action:none;cursor:crosshair;';
   const dCtx = drawCv.getContext('2d');
 
-  // סרגל צבעים
   const palRow = document.createElement('div');
   palRow.style.cssText = 'display:flex;justify-content:center;flex-wrap:wrap;gap:8px;';
   const COLORS = ['#111827', '#dc2626', '#f97316', '#facc15', '#16a34a', '#0284c7', '#7c3aed', '#9a4e32', '#faf5eb'];
@@ -301,7 +292,6 @@ function buildPaintingStudio(Y, oak, darkWood, matteBlack) {
     palRow.appendChild(b);
   });
 
-  // סרגל כלים (עובי מברשת + ביטול + ניקוי)
   const toolRow = document.createElement('div');
   toolRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;';
 
@@ -422,10 +412,8 @@ function buildPianoCorner(Y, oak, darkWood, matteBlack, brassMat) {
   pGrp.position.set(px, Y, pz);
   state.scene.add(pGrp);
 
-  // גוף פסנתר חשמלי מודרני (אלון + שחור מט) פונה צפונה (-Z) כך שיושבים עם הפנים לנוף הדרומי!
   makeRoundedBox(1.38, 0.16, 0.42, 0.02, darkWood, 0, 0.74, 0, { parent: pGrp });
-  makeBox(1.38, 0.06, 0.22, matteBlack, 0, 0.84, 0.10, false, false);
-  // 2 רגליים צדדיות + קורת פדלים + 3 פדלי פליז
+  makeBox(1.38, 0.06, 0.22, matteBlack, px, Y + 0.84, pz + 0.10, false, false);
   for (const sx of [-0.62, 0.62]) {
     makeBox(0.05, 0.70, 0.36, darkWood, px + sx, Y + 0.35, pz);
   }
@@ -434,7 +422,6 @@ function buildPianoCorner(Y, oak, darkWood, matteBlack, brassMat) {
     makeBox(0.025, 0.02, 0.08, brassMat, px + fx, Y + 0.07, pz + 0.02, false, false);
   }
 
-  // קלידים לבנים ושחורים תלת-ממדיים
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 });
   const keyBed = new THREE.Group();
   keyBed.position.set(0, 0.815, -0.07);
@@ -451,20 +438,17 @@ function buildPianoCorner(Y, oak, darkWood, matteBlack, brassMat) {
     }
   }
 
-  // מעמד תווים עם דף תווים פתוח
   const rest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.015), darkWood);
   rest.position.set(0, 0.98, 0.14); rest.rotation.x = 0.24; pGrp.add(rest);
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.24), new THREE.MeshStandardMaterial({ map: createSheetMusicTex(), roughness: 0.8 }));
   sheet.position.set(0, 0.98, 0.13); sheet.rotation.y = Math.PI; sheet.rotation.x = -0.24; pGrp.add(sheet);
 
-  // נורת חיווי קטנה
   const pLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const pLed = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 8), pLedMat);
   pLed.position.set(0.58, 0.86, 0.0); pGrp.add(pLed);
 
   addCollider(px, Y + 0.46, pz, 1.44, 0.92, 0.48);
 
-  // ספסל פסנתר מרופד מול הקלידים
   const benchSeat = makeRoundedBox(0.76, 0.08, 0.34, 0.03, matteBlack, px, Y + 0.48, pz - 0.62, { col: true });
   for (const [lx, lz] of [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.12], [0.32, 0.12]]) {
     makeBox(0.04, 0.45, 0.04, darkWood, px + lx, Y + 0.225, pz - 0.62 + lz);
@@ -473,7 +457,6 @@ function buildPianoCorner(Y, oak, darkWood, matteBlack, brassMat) {
     sitPlayer({ seatPos: new THREE.Vector3(px, Y + 1.18, pz - 0.62), yaw: Math.PI, pitch: 0.04, toast: '🎹 מבט ישר אל המפרץ והאופק' });
   }, 4.2);
 
-  // --- ממשק מקלדת המגע + 2 מנגינות אווירה ---
   const pianoAudio = createPianoAudio();
 
   const modal = document.createElement('div');
@@ -503,7 +486,6 @@ function buildPianoCorner(Y, oak, darkWood, matteBlack, brassMat) {
   songBtnsWrap.appendChild(bSong1); songBtnsWrap.appendChild(bSong2); songBtnsWrap.appendChild(bStop); songBtnsWrap.appendChild(bClose);
   topBar.appendChild(songBtnsWrap);
 
-  // מקלדת: 8 קלידים לבנים (C4..C5) + 5 שחורים
   const keysWrap = document.createElement('div');
   keysWrap.style.cssText = 'position:relative;width:100%;height:152px;display:flex;gap:3px;direction:ltr;user-select:none;touch-action:none;';
 
