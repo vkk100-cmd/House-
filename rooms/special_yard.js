@@ -5,6 +5,7 @@ import { buildBasementProps } from './basement_props.js';
 import { buildBasementBooksAndDisco } from './basement_books.js';
 import { buildScenery } from './scenery.js';
 import { buildFloor3 } from './floor3.js';
+import { buildFloor3Studio } from './floor3_studio.js';
 import { buildUpperAndYard } from './upper_yard.js';
 
 export function buildSpecialAndYard() {
@@ -20,8 +21,9 @@ export function buildSpecialAndYard() {
   // נוף 360° מחוץ לחצר
   buildScenery();
 
-  // קומה 3 (מצפה כוכבים וסטודיו)
+  // קומה 3 (מצפה כוכבים, לאונג׳, סטודיו ציור ופסנתר)
   buildFloor3();
+  buildFloor3Studio();
 
   // גג וחצר
   buildUpperAndYard();
