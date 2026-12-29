@@ -7,11 +7,22 @@ import { buildSpecialAndYard } from './rooms/special_yard.js';
 
 export { FLOORS, toggleRoomLight };
 
-export function buildHouse() {
+const yieldFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+export async function buildHouse(onProgress = () => {}) {
   state.refs = { blinds: [], jacuzziBubbles: [] };
-  buildShell();
-  buildLivingRoom();
-  buildKitchen();
-  buildFloor2();
-  buildSpecialAndYard();
+
+  const steps = [
+    { pct: 35, label: '🏗️ בונה שלד, קומות ומדרגות...', fn: buildShell },
+    { pct: 50, label: '🛋️ מעצב את הסלון...', fn: buildLivingRoom },
+    { pct: 65, label: '🍳 בונה את המטבח...', fn: buildKitchen },
+    { pct: 78, label: '🛏️ מסדר את קומה 2...', fn: buildFloor2 },
+    { pct: 92, label: '🌳 בונה מרתף, קומה 3 וחצר...', fn: buildSpecialAndYard }
+  ];
+
+  for (const step of steps) {
+    onProgress(step.pct, step.label);
+    await yieldFrame();
+    step.fn();
+  }
 }
