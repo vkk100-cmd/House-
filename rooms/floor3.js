@@ -8,6 +8,43 @@ import {
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
+function loadArtTexture(loader, url, fallbackTex, planeW, planeH, targetMat) {
+  loader.load(
+    url,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      if (state.renderer?.capabilities) {
+        tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
+      }
+      const img = tex.image;
+      if (img && img.width && img.height) {
+        const imgAspect = img.width / img.height;
+        const planeAspect = planeW / planeH;
+        if (imgAspect > planeAspect) {
+          const rx = planeAspect / imgAspect;
+          tex.repeat.set(rx, 1);
+          tex.offset.set((1 - rx) / 2, 0);
+        } else {
+          const ry = imgAspect / planeAspect;
+          tex.repeat.set(1, ry);
+          tex.offset.set(0, (1 - ry) / 2);
+        }
+      }
+      targetMat.map = tex;
+      targetMat.color.setHex(0xffffff);
+      targetMat.needsUpdate = true;
+      if (fallbackTex && fallbackTex !== tex) fallbackTex.dispose();
+    },
+    undefined,
+    () => {
+      if (fallbackTex) {
+        targetMat.map = fallbackTex;
+        targetMat.needsUpdate = true;
+      }
+    }
+  );
+}
+
 function createLoftRugTex() {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 256;
@@ -275,7 +312,7 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   });
 
   // ==========================================
-  // יומן תצפיות (מתאפס בכל טעינה / 🔄 אפס — מתחיל תמיד ב-0/4!)
+  // יומן תצפיות (מתאפס בכל טעינה / 🔄 אפס — מתחיל תמיד ב-0/4)
   // ==========================================
   const spottedSet = new Set();
 
@@ -667,13 +704,17 @@ export function buildFloor3() {
   buildPottedPlant(6.28, Y, -5.28, 1.18);
   buildPottedPlant(1.38, Y, -5.28, 1.08);
 
+  // גלריית הקיר המערבי — תמונות חיצוניות (gallery_1.jpg - gallery_3.jpg)
+  const artLoader = new THREE.TextureLoader();
   [-1.2, 0.3, 1.8].forEach((az, i) => {
     makeBox(0.04, 1.04, 0.80, oak, -6.85, Y + 1.72, az, false, true);
-    const art = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.70, 0.94),
-      new THREE.MeshStandardMaterial({ map: createGalleryArtTex(i), roughness: 0.65 })
-    );
-    art.position.set(-6.825, Y + 1.72, az); art.rotation.y = Math.PI / 2; state.scene.add(art);
+    const fallbackTex = createGalleryArtTex(i);
+    const artMat = new THREE.MeshStandardMaterial({ map: fallbackTex, roughness: 0.65 });
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.70, 0.94), artMat);
+    art.position.set(-6.825, Y + 1.72, az);
+    art.rotation.y = Math.PI / 2;
+    state.scene.add(art);
+    loadArtTexture(artLoader, `./assets/art/gallery_${i + 1}.jpg`, fallbackTex, 0.70, 0.94, artMat);
     makeBox(0.10, 0.025, 0.42, matteBlack, -6.78, Y + 2.32, az, false, false);
     makeBox(0.04, 0.012, 0.36, new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), -6.76, Y + 2.305, az, false, false);
   });
