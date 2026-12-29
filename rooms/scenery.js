@@ -37,7 +37,20 @@ export function buildScenery() {
   scene.add(world);
 
   // חומרים משותפים (חסכוני בביצועים למובייל)
-  const meadowMat = new THREE.MeshStandardMaterial({ map: createMeadowTex(), roughness: 0.96 });
+  const meadowFallback = createMeadowTex();
+  const meadowMat = new THREE.MeshStandardMaterial({ map: meadowFallback, roughness: 0.96 });
+  new THREE.TextureLoader().load('./assets/tex/grass.jpg', (tex) => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(14, 14);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (state.renderer?.capabilities) {
+      tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
+    }
+    meadowMat.map = tex;
+    meadowMat.needsUpdate = true;
+    meadowFallback.dispose();
+  });
+
   const hillGreen1 = new THREE.MeshStandardMaterial({ color: 0x3f6e34, roughness: 0.94 });
   const hillGreen2 = new THREE.MeshStandardMaterial({ color: 0x4f7f3e, roughness: 0.94 });
   const mountainMat = new THREE.MeshStandardMaterial({ color: 0x526072, roughness: 0.92 });
