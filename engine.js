@@ -825,7 +825,9 @@ const centerNDC = new THREE.Vector2(0, 0);
 function getFloorHeight(x, z, curY) {
   let floorY = -100;
   const inHouseFootprint = x > -7.1 && x < 7.1 && z > -6.1 && z < 6.1;
-  if (!inHouseFootprint) floorY = 0;
+  // החרגת חדר הדיסקו התת-קרקעי כדי למנוע טלפורטציה אל החצר
+  const inDiscoUnderground = x >= 6.8 && x <= 11.4 && z >= -2.8 && z <= 2.8 && curY < -1.0;
+  if (!inHouseFootprint && !inDiscoUnderground) floorY = 0;
 
   for (const r of state.ramps) {
     if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
@@ -986,8 +988,8 @@ function updatePlayer(dt, elapsed) {
   const badge = document.getElementById('loc-badge');
   const y = p.pos.y;
   const outside = Math.abs(p.pos.x) > 7.1 || Math.abs(p.pos.z) > 6.1;
-  if (outside && y < 1.5) badge.textContent = '🌳 חצר ומגרש';
-  else if (y < -1.5) badge.textContent = '🕳️ מרתף (B)';
+  if (y < -1.5) badge.textContent = p.pos.x > 6.9 ? '🪩 מועדון סודי (B)' : '🕳️ מרתף (B)';
+  else if (outside && y < 1.5) badge.textContent = '🌳 חצר ומגרש';
   else if (y < 2.5) badge.textContent = '🛋️ קומה 1 · סלון ומטבח';
   else if (y < 6.0) badge.textContent = '🛏️ קומה 2 · שינה ומשרד';
   else if (y < 9.5) badge.textContent = '🔭 קומה 3 · מרפסת תצפית';
@@ -1159,7 +1161,6 @@ export function startLoop() {
     const dt = Math.min(0.05, state.clock.getDelta());
     const elapsed = state.clock.elapsedTime;
 
-    // מחזור יום / שקיעה / לילה אוטומטי (הכפתור למעלה נשאר זמין לבדיקה ידנית)
     if (state.autoTimeCycle) {
       timePhaseElapsed += dt;
       const limit = TIME_DURATIONS[state.timeMode] || 90;
