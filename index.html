@@ -34,7 +34,8 @@
       './rooms/upper_yard.js'
     ];
     const imports = {
-      'three': 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'
+      'three': 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+      'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/'
     };
     for (const file of localModules) {
       const absUrl = new URL(file, location.href).href;
