@@ -3,7 +3,7 @@ import {
   addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import {
-  getMats, makeBox, makeWorldBox, makeRoundedBox, placeModel
+  getMats, makeBox, makeWorldBox, makeRoundedBox, makeLathe, makeTube, placeModel
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
@@ -167,16 +167,13 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
   const buildFenceRunZ = (x1, x2, z) => {
     const len = x2 - x1;
     const cx = (x1 + x2) / 2;
-    // בסיס אבן/בטון נמוך + קוליידר מלא למניעת יציאה
     makeWorldBox(len, 0.56, 0.28, concrete, cx, 0.28, z, 2.0, false, true);
     addCollider(cx, 1.0, z, len, 2.0, 0.34);
 
-    // 5 סרגלי עץ אופקיים מרווחים לנוף פתוח
     for (const sy of slatHeights) {
       makeBox(len, 0.15, 0.055, oak, cx, sy, z, false, true);
     }
 
-    // עמודי מתכת שחורים כל ~3.2 מטר
     const steps = Math.max(1, Math.round(len / 3.2));
     for (let i = 0; i <= steps; i++) {
       const px = x1 + (len * i) / steps;
@@ -201,14 +198,12 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
     }
   };
 
-  // גדרות היקף (בדרום פתח לשער הכניסה ב-x = 0.7..3.3)
   buildFenceRunZ(-16.0, 0.7, 16.0);
   buildFenceRunZ(3.3, 16.0, 16.0);
   buildFenceRunZ(-16.0, 16.0, -16.0);
   buildFenceRunX(-16.0, 16.0, 16.0);
   buildFenceRunX(-16.0, 16.0, -16.0);
 
-  // --- שער כניסה מעוצב (x = 2.0, z = 16.0) ---
   const gateLampMat = new THREE.MeshStandardMaterial({
     color: 0xfff7e6, emissive: 0xffc870, emissiveIntensity: 0.0, roughness: 0.3
   });
@@ -217,17 +212,11 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
   for (const px of [0.7, 3.3]) {
     makeWorldBox(0.46, 2.12, 0.46, concrete, px, 1.06, 16.0, 1.5, true, true);
     makeBox(0.54, 0.08, 0.54, matteBlack, px, 2.15, 16.0, false, true);
-    // פנס ראש עמוד
     const capLamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.24), gateLampMat);
     capLamp.position.set(px, 2.28, 16.0);
     state.scene.add(capLamp);
     makeBox(0.30, 0.04, 0.30, matteBlack, px, 2.38, 16.0, false, false);
   }
-
-  // כנפי השער (סרגלי עץ כהים + מסגרת ברזל)
-  const gateGrp = new THREE.Group();
-  gateGrp.position.set(2.0, 0, 16.0);
-  state.scene.add(gateGrp);
 
   makeBox(2.14, 0.08, 0.08, matteBlack, 2.0, 1.88, 16.0, false, true);
   makeBox(2.14, 0.08, 0.08, matteBlack, 2.0, 0.16, 16.0, false, true);
@@ -239,7 +228,6 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
   }
   addCollider(2.0, 1.0, 16.0, 2.3, 2.0, 0.24);
 
-  // שלט מספר בית על העמוד הימני
   const plaqueCv = document.createElement('canvas');
   plaqueCv.width = 128; plaqueCv.height = 64;
   const pctx = plaqueCv.getContext('2d');
@@ -273,105 +261,34 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
 }
 
 // ==========================================
-// 3. ערוגות מוגבהות, גינון, סלעים ופנסי גינה
+// 3. אזור הבריכה: דק, תאורה תת-מימית, מיטות שיזוף + שמשייה, מקלחת חוץ
 // ==========================================
-function buildPlanterBed(x, z, w, d, darkWood, soilMat) {
-  const h = 0.24;
-  makeRoundedBox(w, h, d, 0.02, darkWood, x, h / 2, z, { col: true });
-  makeBox(w - 0.16, 0.04, d - 0.16, soilMat, x, h - 0.01, z, false, true);
-}
+function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
+  const { oak, darkWood, marble, matteBlack, chrome } = mats;
+  const linenMat = new THREE.MeshStandardMaterial({ color: 0xf1ece1, roughness: 0.9 });
+  const oliveMat = new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.88 });
 
-function buildBollardLight(x, z, matteBlack, lensMat) {
-  const grp = new THREE.Group();
-  grp.position.set(x, 0, z);
-  state.scene.add(grp);
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.44, 10), matteBlack);
-  base.position.y = 0.22; base.castShadow = true; grp.add(base);
-
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.14, 10), lensMat);
-  lens.position.y = 0.51; grp.add(lens);
-
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.04, 10), matteBlack);
-  cap.position.y = 0.60; grp.add(cap);
-}
-
-export function buildUpperAndYard() {
-  const mats = getMats();
-  const { oak, darkWood, concrete, marble, matteBlack, chrome } = mats;
-
-  // מוודא שהטרמפולינה הוסרה לגמרי
-  state.refs.trampoline = null;
-
-  // 1. גג
-  buildRoof(mats);
-
-  // 2. חומרי חוץ (דשא, דק עץ חדש, ריצוף אבן חדש)
-  const grassMat = new THREE.MeshStandardMaterial({ map: createTex('grass', 1, 1), roughness: 0.95 });
-  loadRepeatingTex(grassMat, './assets/tex/grass.jpg', 1, 1);
-
-  const deckMat = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 1), roughness: 0.72 });
-  loadRepeatingTex(deckMat, './assets/tex/deck_wood.jpg', 1, 1);
-
-  const paverMat = new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), color: 0xe6ddd0, roughness: 0.85 });
-  loadRepeatingTex(paverMat, './assets/tex/stone_paver.jpg', 1, 1);
-
-  const patioMat = new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), color: 0xe6ddd0, roughness: 0.85 });
-  loadRepeatingTex(patioMat, './assets/tex/stone_paver.jpg', 3.5, 3.5);
-
-  const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.98 });
-
-  // משטחי הדשא סביב הבית
-  const addGrassRect = (x1, x2, z1, z2) => {
-    const w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-    const geo = new THREE.PlaneGeometry(w, d);
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (cx + pos.getX(i)) / 3.4, (cz - pos.getY(i)) / 3.4);
-    uv.needsUpdate = true;
-    const mesh = new THREE.Mesh(geo, grassMat);
-    mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, -0.02, cz); mesh.receiveShadow = true;
-    state.scene.add(mesh);
-  };
-  addGrassRect(-17, 17, 6.0, 17);
-  addGrassRect(-17, 17, -17, -6.0);
-  addGrassRect(-17, -7.0, -6.0, 6.0);
-  addGrassRect(7.0, 17, -6.0, 6.0);
-
-  // תאורת לילה אוטומטית לחצר
-  const nightEmissives = [];
-  const nightLights = [];
-
-  // 3. גדר סרגלי עץ + שער כניסה
-  buildSlattedFenceAndGate(mats, nightEmissives);
-
-  // 4. שביל כניסה קדמי (אבני מדרך + פנסי גינה)
-  for (let i = 0; i < 6; i++) {
-    const pz = 7.0 + i * 1.48;
-    makeWorldBox(2.15, 0.06, 1.08, paverMat, 2.0, 0.02, pz, 1.6, false, true);
-  }
-
-  // 5. דק עץ צפוני רחב + בריכה שקועה (מפוצל נקי סביב חלל הבריכה)
   const deckH = 0.14;
-  const deckY = 0.08 - deckH / 2; // פני הדק בגובה y = 0.08
-  // רצועה צמודה לבית (בין הדלת האחורית לבריכה)
-  makeWorldBox(13.6, deckH, 2.7, deckMat, 0.0, deckY, -7.35, 1.8, true, true);
-  // רצועה מאחורי הבריכה
-  makeWorldBox(13.6, deckH, 1.7, deckMat, 0.0, deckY, -13.95, 1.8, true, true);
-  // רחבת מערב הדק (מוכנה למטבח חוץ + שולחן אוכל בשלב 2)
-  makeWorldBox(5.0, deckH, 4.4, deckMat, -4.3, deckY, -10.9, 1.8, true, true);
-  // רצועת מזרח הבריכה
-  makeWorldBox(1.4, deckH, 4.4, deckMat, 6.1, deckY, -10.9, 1.8, true, true);
+  const deckTopY = 0.08;
+  const deckY = deckTopY - deckH / 2;
 
-  // מסגרת אבן סביב הבריכה + מים
+  // דק עץ צפוני מפוצל נקי סביב הבריכה + הרחבה מזרחית למיטות השיזוף
+  makeWorldBox(13.6, deckH, 2.7, deckMat, 0.0, deckY, -7.35, 1.8, true, true);
+  makeWorldBox(13.6, deckH, 1.7, deckMat, 0.0, deckY, -13.95, 1.8, true, true);
+  makeWorldBox(5.0, deckH, 4.4, deckMat, -4.3, deckY, -10.9, 1.8, true, true);
+  makeWorldBox(4.8, deckH, 4.4, deckMat, 7.8, deckY, -10.9, 1.8, true, true);
+
   const pMinX = -1.8, pMaxX = 5.4, pMinZ = -13.1, pMaxZ = -8.7;
   const pCx = (pMinX + pMaxX) / 2, pCz = (pMinZ + pMaxZ) / 2;
   const pW = pMaxX - pMinX, pD = pMaxZ - pMinZ;
 
+  // מסגרת שיש סביב הבריכה
   makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMinZ - 0.11, 1.6, false, true);
   makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMaxZ + 0.11, 1.6, false, true);
   makeWorldBox(0.22, 0.035, pD, marble, pMinX - 0.11, 0.095, pCz, 1.6, false, true);
   makeWorldBox(0.22, 0.035, pD, marble, pMaxX + 0.11, 0.095, pCz, 1.6, false, true);
 
+  // קרקעית + מדרגות כניסה + מים
   const poolFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(pW, pD),
     new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
@@ -379,6 +296,23 @@ export function buildUpperAndYard() {
   poolFloor.rotation.x = -Math.PI / 2;
   poolFloor.position.set(pCx, -0.01, pCz);
   state.scene.add(poolFloor);
+
+  // מדרגות ירידה בפינה הדרום-מזרחית
+  makeBox(1.15, 0.05, 0.42, marble, 4.78, 0.015, -8.92, false, false);
+  makeBox(1.15, 0.03, 0.72, marble, 4.78, 0.005, -9.12, false, false);
+
+  // פסי תאורה תת-מימיים שנדלקים בלילה
+  const poolLedMat = new THREE.MeshStandardMaterial({
+    color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.0, roughness: 0.2
+  });
+  nightEmissives.push(poolLedMat);
+  makeBox(pW - 0.2, 0.025, 0.04, poolLedMat, pCx, 0.025, pMinZ + 0.04, false, false);
+  makeBox(pW - 0.2, 0.025, 0.04, poolLedMat, pCx, 0.025, pMaxZ - 0.04, false, false);
+
+  const poolGlowLight = new THREE.PointLight(0x22d3ee, 0, 11, 1.5);
+  poolGlowLight.position.set(pCx, 0.75, pCz);
+  state.scene.add(poolGlowLight);
+  nightLights.push({ light: poolGlowLight, max: 6.5 });
 
   const poolW = new THREE.Mesh(
     new THREE.PlaneGeometry(pW, pD),
@@ -410,7 +344,445 @@ export function buildUpperAndYard() {
 
   state.refs.pool = { mesh: poolW, minX: pMinX, maxX: pMaxX, minZ: pMinZ, maxZ: pMaxZ };
 
-  // 6. רחבת המדורה במערב + אבני מדרך שמחברות את כל החצר
+  // --- מיטות שיזוף + שמשייה על הרחבה המזרחית של הבריכה ---
+  const lX = 8.15;
+  for (const lz of [-9.75, -12.05]) {
+    const fb = new THREE.Group();
+    state.scene.add(fb);
+    makeRoundedBox(1.82, 0.22, 0.72, 0.03, oak, lX, deckTopY + 0.12, lz, { parent: fb });
+    makeRoundedBox(1.72, 0.08, 0.64, 0.04, linenMat, lX, deckTopY + 0.27, lz, { parent: fb });
+
+    addCollider(lX, deckTopY + 0.28, lz, 1.85, 0.55, 0.76);
+    placeModel('./assets/models/sun_lounger.glb', lX, deckTopY, lz, {
+      maxSize: 1.85,
+      rotY: Math.PI,
+      fallback: fb
+    });
+
+    const sitHit = makeBox(1.85, 0.48, 0.76, new THREE.MeshBasicMaterial({ visible: false }), lX, deckTopY + 0.28, lz, false, false);
+    registerInteractable(sitHit, '☀️ שכב ליד הבריכה', () => {
+      sitPlayer({ seatPos: new THREE.Vector3(lX + 0.35, deckTopY + 0.72, lz), yaw: Math.PI / 2, pitch: 0.32, isBed: true, toast: '🏖️ רגל על רגל ליד הבריכה!' });
+    }, 4.5);
+  }
+
+  // שמשייה מעוצבת בין מיטות השיזוף
+  const umbX = 8.55, umbZ = -10.9;
+  const umbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.12, 12), matteBlack);
+  umbBase.position.set(umbX, deckTopY + 0.06, umbZ); umbBase.castShadow = true; state.scene.add(umbBase);
+  const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 2.48, 10), oak);
+  umbPole.position.set(umbX, deckTopY + 1.30, umbZ); umbPole.castShadow = true; state.scene.add(umbPole);
+  addCollider(umbX, deckTopY + 1.2, umbZ, 0.45, 2.4, 0.45);
+
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.85, side: THREE.DoubleSide });
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.46, 8, 1, true), canopyMat);
+  canopy.position.set(umbX, deckTopY + 2.38, umbZ); canopy.castShadow = true; state.scene.add(canopy);
+  const canopyCap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), oak);
+  canopyCap.position.set(umbX, deckTopY + 2.62, umbZ); state.scene.add(canopyCap);
+
+  // שולחן צד קטן עם כוס לימונדה
+  const stX = 7.75, stZ = -10.9;
+  makeRoundedBox(0.46, 0.04, 0.46, 0.08, oak, stX, deckTopY + 0.42, stZ);
+  makeBox(0.05, 0.40, 0.05, matteBlack, stX, deckTopY + 0.20, stZ);
+  const poolCup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.13, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25 }));
+  poolCup.position.set(stX, deckTopY + 0.505, stZ); state.scene.add(poolCup);
+  registerInteractable(poolCup, '🧊 שתה מים קרים', () => {
+    playSimpleTone(460, 660, 0.14, 0.07);
+    showToast('🧊 מרענן! מושלם אחרי שחייה');
+  }, 4.2);
+
+  // --- מקלחת חוץ פעילה ליד הבריכה (על הקיר הצפוני של הבית) ---
+  const shX = 6.05, shZ = -6.18;
+  for (let i = 0; i < 6; i++) {
+    makeBox(0.11, 2.22, 0.04, darkWood, shX - 0.35 + i * 0.14, deckTopY + 1.11, shZ, false, true);
+  }
+  makeBox(0.03, 1.98, 0.03, chrome, shX, deckTopY + 1.05, shZ - 0.05, false, true);
+  makeTube([[shX, deckTopY + 2.02, shZ - 0.05], [shX, deckTopY + 2.18, shZ - 0.18], [shX, deckTopY + 2.12, shZ - 0.42]], 0.014, chrome, { tubularSegments: 10, radialSegments: 7 });
+  const shHead = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.035, 14), chrome);
+  shHead.position.set(shX, deckTopY + 2.10, shZ - 0.42); state.scene.add(shHead);
+  const shHandle = makeRoundedBox(0.14, 0.05, 0.06, 0.01, chrome, shX, deckTopY + 1.12, shZ - 0.08);
+  addCollider(shX, deckTopY + 1.1, shZ, 0.85, 2.2, 0.2);
+
+  const shDrops = [];
+  const dropMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.78 });
+  const shStreamGrp = new THREE.Group();
+  shStreamGrp.visible = false;
+  state.scene.add(shStreamGrp);
+  for (let i = 0; i < 10; i++) {
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 6), dropMat);
+    d.position.set(shX + (Math.random() - 0.5) * 0.16, deckTopY + 0.2 + Math.random() * 1.8, shZ - 0.42 + (Math.random() - 0.5) * 0.16);
+    d.userData.ignoreRaycast = true;
+    shStreamGrp.add(d);
+    shDrops.push(d);
+  }
+
+  let outShowerOn = false;
+  registerInteractable(shHandle, () => (outShowerOn ? '🚿 סגור מקלחת חוץ' : '🚿 פתח מקלחת חוץ'), () => {
+    outShowerOn = !outShowerOn;
+    shStreamGrp.visible = outShowerOn;
+    playSimpleTone(outShowerOn ? 620 : 380, outShowerOn ? 480 : 280, 0.1, 0.06);
+    showToast(outShowerOn ? '🚿 שטיפה מרעננת אחרי הבריכה!' : '🚿 מקלחת החוץ נסגרה');
+  }, 4.2);
+
+  addUpdater((dt) => {
+    if (!outShowerOn) return;
+    shDrops.forEach((d) => {
+      d.position.y -= dt * 3.8;
+      if (d.position.y < deckTopY + 0.08) d.position.y = deckTopY + 2.02;
+    });
+  });
+
+  // 2 עציצים גדולים שממסגרים את היציאה מהדלת האחורית
+  placeModel('./assets/models/bush (3).glb', -0.4, deckTopY, -6.55, { maxSize: 1.5, col: [1.4, 0.78, 0.55] });
+  placeModel('./assets/models/bush (3).glb', 4.4, deckTopY, -6.55, { maxSize: 1.5, col: [1.4, 0.78, 0.55] });
+}
+
+// ==========================================
+// 4. מטבח חוץ + מנגל פתוח + שולחן אוכל + גרילנדות
+// ==========================================
+function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLights) {
+  const { oak, darkWood, concrete, matteBlack, chrome } = mats;
+  const deckTopY = 0.08;
+
+  // --- דלפק מטבח חוץ מאבן (צפון-מערב הדק) ---
+  const kx = -4.4, kz = -14.1;
+  makeWorldBox(3.76, 0.86, 0.70, paverMat, kx, deckTopY + 0.43, kz, 1.4, true, true);
+  makeRoundedBox(3.86, 0.06, 0.78, 0.02, concrete, kx, deckTopY + 0.89, kz);
+  // דלתות ארון תחתון מעץ כהה
+  for (const dx of [-1.25, -0.42, 0.42, 1.25]) {
+    makeRoundedBox(0.74, 0.68, 0.03, 0.01, darkWood, kx + dx, deckTopY + 0.44, kz + 0.36);
+    makeBox(0.025, 0.16, 0.03, chrome, kx + dx + 0.26, deckTopY + 0.46, kz + 0.38, false, false);
+  }
+
+  // --- מנגל גחלים פתוח בנוי בתוך הדלפק ---
+  const gx = -5.25, gz = -14.08;
+  const gTopY = deckTopY + 0.92;
+  makeRoundedBox(1.12, 0.14, 0.56, 0.015, matteBlack, gx, gTopY + 0.05, gz);
+  const coalsMat = new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 0.95, roughness: 0.85 });
+  const coals = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 0.44), coalsMat);
+  coals.position.set(gx, gTopY + 0.11, gz); state.scene.add(coals);
+
+  for (let i = 0; i < 9; i++) {
+    makeBox(0.012, 0.01, 0.46, chrome, gx - 0.44 + i * 0.11, gTopY + 0.155, gz, false, false);
+  }
+
+  const burgerMat = new THREE.MeshStandardMaterial({ color: 0x5c2c0e, roughness: 0.85 });
+  const burgersGrp = new THREE.Group();
+  state.scene.add(burgersGrp);
+  [[-0.28, 0.06], [-0.04, -0.05], [0.22, 0.05]].forEach(([ox, oz]) => {
+    const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.078, 0.03, 12), burgerMat);
+    patty.position.set(gx + ox, gTopY + 0.175, gz + oz);
+    burgersGrp.add(patty);
+  });
+
+  const bbqSmoke = [];
+  const bbqSmokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.30, depthWrite: false });
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), bbqSmokeMat);
+    s.userData.ignoreRaycast = true;
+    state.scene.add(s);
+    bbqSmoke.push(s);
+  }
+
+  let grillOn = true;
+  registerInteractable(coals, () => (grillOn ? '🥩 כבה מנגל' : '🔥 הדלק מנגל'), () => {
+    grillOn = !grillOn;
+    coalsMat.emissiveIntensity = grillOn ? 0.95 : 0.0;
+    bbqSmoke.forEach((s) => { s.visible = grillOn; });
+    playSimpleTone(grillOn ? 320 : 220, grillOn ? 520 : 140, 0.12, 0.07);
+    showToast(grillOn ? '🔥 המנגל דולק! ריח של על האש בכל החצר' : '🥩 המנגל כובה');
+  }, 4.5);
+
+  registerInteractable(burgersGrp, '🍔 טעם המבורגר מהאש', () => {
+    if (!grillOn) { showToast('🥶 ההמבורגר עוד קר — הדלק קודם את המנגל!'); return; }
+    playSimpleTone(340, 520, 0.14, 0.08);
+    showToast('🍔 מדיום-וול מושלם ישר מהגחלים! תענוג');
+  }, 4.2);
+
+  addUpdater((dt, t) => {
+    if (!grillOn) return;
+    coalsMat.emissiveIntensity = 0.85 + Math.sin(t * 6.5) * 0.18;
+    bbqSmoke.forEach((s, i) => {
+      const p = (t * 0.42 + i * 0.2) % 1;
+      s.position.set(gx + Math.sin(t * 2 + i * 1.4) * 0.16, gTopY + 0.24 + p * 0.92, gz + Math.cos(t * 1.5 + i) * 0.10);
+      s.scale.setScalar(0.5 + p * 1.15);
+    });
+  });
+
+  // --- עמדת הגשה ולימונדה בצד ימין של הדלפק ---
+  makeRoundedBox(0.52, 0.03, 0.34, 0.015, oak, -3.55, gTopY + 0.015, -14.08);
+  const pitcher = new THREE.Group();
+  pitcher.position.set(-2.95, gTopY, -14.06);
+  state.scene.add(pitcher);
+  const glassPitcherMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72, roughness: 0.12 });
+  makeLathe([[0, 0], [0.068, 0], [0.075, 0.16], [0.058, 0.22], [0.064, 0.24]], glassPitcherMat, 0, 0, 0, { parent: pitcher, segments: 14 });
+  registerInteractable(pitcher, '🍋 מזוג לימונדה קרה', () => {
+    playSimpleTone(520, 760, 0.16, 0.07);
+    showToast('🍋 לימונדה קרה עם נענע — בדיוק מה שצריך ליד המנגל!');
+  }, 4.2);
+
+  // --- שולחן אוכל חיצוני מעץ אלון + 2 ספסלים ---
+  const tx = -4.3, tz = -10.9;
+  makeRoundedBox(2.05, 0.07, 0.96, 0.025, oak, tx, deckTopY + 0.76, tz, { col: true });
+  for (const lx of [-0.82, 0.82]) {
+    makeBox(0.07, 0.74, 0.76, matteBlack, tx + lx, deckTopY + 0.37, tz, false, true);
+  }
+  // עששית קטנה במרכז השולחן
+  const tblLanternMat = new THREE.MeshStandardMaterial({ color: 0xfff7e6, emissive: 0xffb347, emissiveIntensity: 0.0, roughness: 0.3 });
+  nightEmissives.push(tblLanternMat);
+  makeBox(0.14, 0.22, 0.14, matteBlack, tx, deckTopY + 0.905, tz, false, true);
+  const tCore = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 10), tblLanternMat);
+  tCore.position.set(tx, deckTopY + 0.905, tz); state.scene.add(tCore);
+
+  // 2 ספסלי עץ משני צידי השולחן
+  [
+    { bz: tz - 0.78, yaw: Math.PI },
+    { bz: tz + 0.78, yaw: 0 }
+  ].forEach(({ bz, yaw }) => {
+    const benchTop = makeRoundedBox(1.88, 0.06, 0.38, 0.02, oak, tx, deckTopY + 0.45, bz, { col: true });
+    for (const lx of [-0.74, 0.74]) {
+      makeBox(0.06, 0.42, 0.32, matteBlack, tx + lx, deckTopY + 0.21, bz, false, true);
+    }
+    registerInteractable(benchTop, '🍽️ שב בשולחן הגינה', () => {
+      sitPlayer({ seatPos: new THREE.Vector3(tx, deckTopY + 1.18, bz), yaw, pitch: -0.05, toast: '🍔 אחלה שולחן לארוחת ערב בחצר!' });
+    }, 4.5);
+  });
+
+  // --- גרילנדות נורות תלויות מעל הדק המערבי ---
+  const postH = 2.86;
+  const postTopY = deckTopY + postH;
+  const posts = [
+    [-6.55, -14.55],
+    [-2.05, -14.55],
+    [-6.55, -8.85],
+    [-2.05, -8.85]
+  ];
+  posts.forEach(([px, pz]) => {
+    makeBox(0.08, postH, 0.08, matteBlack, px, deckTopY + postH / 2, pz, true, true);
+  });
+
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8dc, emissive: 0xffc66d, emissiveIntensity: 0.0, roughness: 0.2
+  });
+  const bulbGeo = new THREE.SphereGeometry(0.042, 8, 8);
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.8 });
+
+  const addStringLine = (p1, p2, sag = 0.34, bulbs = 7) => {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8;
+      const bx = p1[0] + (p2[0] - p1[0]) * u;
+      const bz = p1[1] + (p2[1] - p1[1]) * u;
+      const by = postTopY - Math.sin(u * Math.PI) * sag;
+      pts.push([bx, by, bz]);
+    }
+    makeTube(pts, 0.008, wireMat, { tubularSegments: 14, radialSegments: 5, shadow: false });
+    for (let i = 1; i <= bulbs; i++) {
+      const u = i / (bulbs + 1);
+      const bx = p1[0] + (p2[0] - p1[0]) * u;
+      const bz = p1[1] + (p2[1] - p1[1]) * u;
+      const by = postTopY - Math.sin(u * Math.PI) * sag - 0.045;
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(bx, by, bz);
+      bulb.userData.ignoreRaycast = true;
+      state.scene.add(bulb);
+    }
+  };
+
+  addStringLine(posts[0], posts[3], 0.38, 8);
+  addStringLine(posts[1], posts[2], 0.38, 8);
+  addStringLine(posts[0], posts[1], 0.26, 6);
+  addStringLine(posts[2], posts[3], 0.26, 6);
+
+  const garlandLight = new THREE.PointLight(0xffcf7d, 0, 14, 1.35);
+  garlandLight.position.set(-4.3, deckTopY + 2.55, -11.5);
+  state.scene.add(garlandLight);
+
+  let garlandOverride = null; // null = אוטומטי לפי שעה, true/false = ידני
+  const swGarland = makeRoundedBox(0.11, 0.16, 0.06, 0.01, matteBlack, -2.05, deckTopY + 1.25, -8.81);
+  registerInteractable(swGarland, () => (garlandLight.intensity > 0.5 ? '✨ כבה גרילנדות' : '✨ הדלק גרילנדות'), () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל לגרילנדות'); return; }
+    const isCurrentlyOn = garlandLight.intensity > 0.5;
+    garlandOverride = !isCurrentlyOn;
+    playSimpleTone(garlandOverride ? 880 : 520, garlandOverride ? 1100 : 380, 0.07, 0.05);
+    showToast(garlandOverride ? '✨ הגרילנדות דולקות! אווירת אירוח' : '✨ הגרילנדות כובו');
+  }, 4.5);
+
+  let lastTimeMode = state.timeMode;
+  addUpdater((dt) => {
+    if (state.timeMode !== lastTimeMode) {
+      lastTimeMode = state.timeMode;
+      garlandOverride = null; // חוזר לאוטומטי כשמחליפים יום/שקיעה/לילה
+    }
+    const autoOn = state.timeMode === 'night' || state.timeMode === 'sunset';
+    const wantOn = state.powerOn && (garlandOverride !== null ? garlandOverride : autoOn);
+    const target = wantOn ? (state.timeMode === 'sunset' && garlandOverride === null ? 0.72 : 1.0) : 0.0;
+    const cur = bulbMat.emissiveIntensity;
+    if (Math.abs(cur - target * 1.45) < 0.01) return;
+    const next = cur + (target * 1.45 - cur) * Math.min(1, dt * 4);
+    bulbMat.emissiveIntensity = next;
+    garlandLight.intensity = (next / 1.45) * 14.0;
+  });
+}
+
+// ==========================================
+// 5. שדרוג מגרש הכדורסל (רשת אחורית, פרוז׳קטור לילה וספסל שחקנים)
+// ==========================================
+function buildBasketballUpgrades(mats) {
+  const { oak, matteBlack } = mats;
+
+  // רשת הגנה גבוהה מאחורי הסל (z = 15.15, x = 7.4..15.0)
+  const netZ = 15.15, netH = 4.1;
+  [7.4, 9.9, 12.5, 15.0].forEach((px) => {
+    makeBox(0.08, netH, 0.08, matteBlack, px, netH / 2, netZ, false, true);
+  });
+  makeBox(7.68, 0.07, 0.07, matteBlack, 11.2, netH, netZ, false, false);
+
+  const netMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.6, netH - 0.1, 22, 12),
+    new THREE.MeshBasicMaterial({ color: 0x1e293b, wireframe: true, transparent: true, opacity: 0.45 })
+  );
+  netMesh.position.set(11.2, netH / 2, netZ);
+  netMesh.userData.ignoreRaycast = true;
+  state.scene.add(netMesh);
+  addCollider(11.2, netH / 2, netZ, 7.6, netH, 0.16);
+
+  // עמוד פרוז׳קטור למשחקי לילה (x = 7.45, z = 14.2)
+  const flX = 7.45, flZ = 14.2;
+  makeBox(0.10, 4.6, 0.10, matteBlack, flX, 2.3, flZ, true, true);
+  const headGrp = new THREE.Group();
+  headGrp.position.set(flX + 0.18, 4.55, flZ - 0.18);
+  headGrp.rotation.y = Math.PI * 0.25;
+  headGrp.rotation.x = 0.42;
+  state.scene.add(headGrp);
+
+  const headHousing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.12), matteBlack);
+  headGrp.add(headHousing);
+  const floodPanelMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe0f2fe, emissiveIntensity: 0.0, roughness: 0.2 });
+  const floodPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.18), floodPanelMat);
+  floodPanel.position.z = -0.065; floodPanel.rotation.y = Math.PI; headGrp.add(floodPanel);
+
+  const floodLight = new THREE.PointLight(0xeef6ff, 0, 18, 1.25);
+  floodLight.position.set(9.4, 4.3, 12.2);
+  state.scene.add(floodLight);
+
+  let floodOverride = null;
+  const swFlood = makeRoundedBox(0.12, 0.18, 0.08, 0.01, matteBlack, flX + 0.07, 1.32, flZ);
+  registerInteractable(swFlood, () => (floodLight.intensity > 0.5 ? '💡 כבה פרוז׳קטור מגרש' : '🏀 הדלק פרוז׳קטור מגרש'), () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל לפרוז׳קטור'); return; }
+    floodOverride = !(floodLight.intensity > 0.5);
+    playSimpleTone(floodOverride ? 720 : 420, floodOverride ? 980 : 300, 0.08, 0.06);
+    showToast(floodOverride ? '🏀 המגרש מואר — אפשר לשחק גם בלילה!' : '💡 הפרוז׳קטור כובה');
+  }, 4.5);
+
+  let lastMode = state.timeMode;
+  addUpdater((dt) => {
+    if (state.timeMode !== lastMode) {
+      lastMode = state.timeMode;
+      floodOverride = null;
+    }
+    const wantOn = state.powerOn && (floodOverride !== null ? floodOverride : state.timeMode === 'night');
+    const target = wantOn ? 1.0 : 0.0;
+    const cur = floodPanelMat.emissiveIntensity;
+    if (Math.abs(cur - target * 1.6) < 0.01) return;
+    const next = cur + (target * 1.6 - cur) * Math.min(1, dt * 4);
+    floodPanelMat.emissiveIntensity = next;
+    floodLight.intensity = (next / 1.6) * 22.0;
+  });
+
+  // ספסל שחקנים לצד המגרש (x = 7.05, z = 9.8)
+  const bx = 7.05, bz = 9.8;
+  const benchSeat = makeRoundedBox(0.42, 0.06, 1.65, 0.02, oak, bx, 0.45, bz, { col: true });
+  for (const lz of [-0.62, 0.62]) {
+    makeBox(0.36, 0.42, 0.06, matteBlack, bx, 0.21, bz + lz, false, true);
+  }
+  registerInteractable(benchSeat, '🏀 שב על ספסל השחקנים', () => {
+    sitPlayer({ seatPos: new THREE.Vector3(bx + 0.05, 1.16, bz), yaw: -Math.PI / 2, pitch: 0.05, toast: '🏀 פסק זמן קצר לפני השלשה הבאה' });
+  }, 4.5);
+}
+
+// ==========================================
+// 6. ערוגות מוגבהות, גינון, סלעים ופנסי גינה
+// ==========================================
+function buildPlanterBed(x, z, w, d, darkWood, soilMat) {
+  const h = 0.24;
+  makeRoundedBox(w, h, d, 0.02, darkWood, x, h / 2, z, { col: true });
+  makeBox(w - 0.16, 0.04, d - 0.16, soilMat, x, h - 0.01, z, false, true);
+}
+
+function buildBollardLight(x, z, matteBlack, lensMat) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  state.scene.add(grp);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.44, 10), matteBlack);
+  base.position.y = 0.22; base.castShadow = true; grp.add(base);
+
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.14, 10), lensMat);
+  lens.position.y = 0.51; grp.add(lens);
+
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.04, 10), matteBlack);
+  cap.position.y = 0.60; grp.add(cap);
+}
+
+export function buildUpperAndYard() {
+  const mats = getMats();
+  const { darkWood, matteBlack } = mats;
+
+  state.refs.trampoline = null;
+
+  // 1. גג
+  buildRoof(mats);
+
+  // 2. חומרי חוץ
+  const grassMat = new THREE.MeshStandardMaterial({ map: createTex('grass', 1, 1), roughness: 0.95 });
+  loadRepeatingTex(grassMat, './assets/tex/grass.jpg', 1, 1);
+
+  const deckMat = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 1), roughness: 0.72 });
+  loadRepeatingTex(deckMat, './assets/tex/deck_wood.jpg', 1, 1);
+
+  const paverMat = new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), color: 0xe6ddd0, roughness: 0.85 });
+  loadRepeatingTex(paverMat, './assets/tex/stone_paver.jpg', 1, 1);
+
+  const patioMat = new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), color: 0xe6ddd0, roughness: 0.85 });
+  loadRepeatingTex(patioMat, './assets/tex/stone_paver.jpg', 3.5, 3.5);
+
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.98 });
+
+  const addGrassRect = (x1, x2, z1, z2) => {
+    const w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+    const geo = new THREE.PlaneGeometry(w, d);
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (cx + pos.getX(i)) / 3.4, (cz - pos.getY(i)) / 3.4);
+    uv.needsUpdate = true;
+    const mesh = new THREE.Mesh(geo, grassMat);
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, -0.02, cz); mesh.receiveShadow = true;
+    state.scene.add(mesh);
+  };
+  addGrassRect(-17, 17, 6.0, 17);
+  addGrassRect(-17, 17, -17, -6.0);
+  addGrassRect(-17, -7.0, -6.0, 6.0);
+  addGrassRect(7.0, 17, -6.0, 6.0);
+
+  const nightEmissives = [];
+  const nightLights = [];
+
+  // 3. גדר סרגלי עץ + שער כניסה
+  buildSlattedFenceAndGate(mats, nightEmissives);
+
+  // 4. שביל כניסה קדמי
+  for (let i = 0; i < 6; i++) {
+    const pz = 7.0 + i * 1.48;
+    makeWorldBox(2.15, 0.06, 1.08, paverMat, 2.0, 0.02, pz, 1.6, false, true);
+  }
+
+  // 5. אזור הבריכה, מטבח החוץ, שולחן האוכל והגרילנדות
+  buildPoolZone(mats, deckMat, nightEmissives, nightLights);
+  buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLights);
+
+  // 6. שדרוג מגרש הכדורסל
+  buildBasketballUpgrades(mats);
+
+  // 7. רחבת המדורה במערב + אבני מדרך מחברות
   const firePatio = new THREE.Mesh(
     new THREE.CylinderGeometry(3.35, 3.45, 0.08, 16),
     patioMat
@@ -419,20 +791,17 @@ export function buildUpperAndYard() {
   firePatio.receiveShadow = true;
   state.scene.add(firePatio);
 
-  // אבני מדרך: מהדק הצפוני לרחבת המדורה
   [[-7.8, -6.4], [-9.0, -5.3], [-10.0, -4.1]].forEach(([sx, sz], i) => {
     const st = makeWorldBox(0.95, 0.05, 0.72, paverMat, sx, 0.015, sz, 1.4, false, true);
     st.rotation.y = 0.55 + i * 0.1;
   });
 
-  // אבני מדרך: משביל הכניסה הדרומי לרחבת המדורה
   [[0.1, 8.2], [-1.5, 8.3], [-3.1, 8.3], [-4.7, 8.2], [-6.3, 7.9], [-7.8, 7.0], [-9.1, 5.7], [-10.2, 4.3]].forEach(([sx, sz], i) => {
     const st = makeWorldBox(0.95, 0.05, 0.72, paverMat, sx, 0.015, sz, 1.4, false, true);
     st.rotation.y = i >= 5 ? -0.65 : 0;
   });
 
-  // 7. ערוגות מוגבהות, עצים, שיחים וסלעים
-  // ערוגת חזית משמאל לדלת הכניסה
+  // 8. ערוגות מוגבהות, עצים, שיחים וסלעים
   buildPlanterBed(-3.6, 6.75, 4.8, 1.1, darkWood, soilMat);
   placeModel('./assets/models/bush (1).glb', -5.2, 0.24, 6.75, { height: 0.92, rotY: 0.4 });
   placeModel('./assets/models/bush.glb', -3.6, 0.24, 6.75, { height: 0.98, rotY: 1.5, alphaTest: 0.45 });
@@ -440,7 +809,6 @@ export function buildUpperAndYard() {
   placeRock(1, -4.4, 0.24, 6.9, 0.46, 0.6);
   placeRock(2, -2.7, 0.24, 6.85, 0.55, 1.8);
 
-  // ערוגה ליד הקיר המערבי של הבית
   buildPlanterBed(-7.7, 0.0, 1.0, 5.4, darkWood, soilMat);
   placeModel('./assets/models/bush (1).glb', -7.7, 0.24, -1.7, { height: 0.9, rotY: 1.1 });
   placeModel('./assets/models/bush.glb', -7.7, 0.24, 0.0, { height: 0.95, rotY: 0.3, alphaTest: 0.45 });
@@ -448,7 +816,6 @@ export function buildUpperAndYard() {
   placeRock(2, -7.7, 0.24, -0.85, 0.52, 0.9);
   placeRock(1, -7.7, 0.24, 0.9, 0.42, 2.1);
 
-  // עצים בפינות החצר בתוך גינון סלעים ושיחים (בלי לחסום את מגרש הכדורסל)
   const treeSpots = [
     [-13.4, -13.0, 1.18],
     [13.2, -12.8, 1.12],
@@ -467,7 +834,6 @@ export function buildUpperAndYard() {
     });
   });
 
-  // שיחי גבול לאורך הגדר הצפונית והמערבית
   [-10.2, -6.5, 8.8, 11.4].forEach((bx, i) => {
     placeModel(i % 2 === 0 ? './assets/models/bush (1).glb' : './assets/models/bush.glb', bx, 0, -15.1, {
       height: 1.05,
@@ -483,7 +849,7 @@ export function buildUpperAndYard() {
     });
   });
 
-  // 8. פנסי גינה נמוכים (נדלקים אוטומטית בשקיעה ובלילה)
+  // 9. פנסי גינה נמוכים ותאורת לילה אוטומטית
   const bollardLensMat = new THREE.MeshStandardMaterial({
     color: 0xfff8e7, emissive: 0xffc870, emissiveIntensity: 0.0, roughness: 0.25
   });
@@ -498,11 +864,9 @@ export function buildUpperAndYard() {
   ];
   bollardCoords.forEach(([lx, lz]) => buildBollardLight(lx, lz, matteBlack, bollardLensMat));
 
-  // 4 נקודות אור חמות לחצר בלילה (אופטימלי למובייל)
   [
     [2.0, 2.4, 11.0, 12, 14],
     [2.0, 2.6, 15.2, 10, 11],
-    [-1.0, 2.5, -10.5, 13, 15],
     [-11.2, 2.4, 0.0, 11, 13]
   ].forEach(([lx, ly, lz, intensity, dist]) => {
     const pt = new THREE.PointLight(0xffd28a, 0, dist, 1.4);
