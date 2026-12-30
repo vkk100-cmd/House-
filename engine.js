@@ -189,6 +189,81 @@ let boostBarEl = null;
 let freezeFxEl = null;
 let standTransition = 0;
 
+// --- שמיים גרדיאנט וכוכבים ---
+let skyMat = null;
+let skyTexCache = {};
+let starField = null;
+
+function getSkyTex(mode) {
+  if (skyTexCache[mode]) return skyTexCache[mode];
+  const cv = document.createElement('canvas');
+  cv.width = 4; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  if (mode === 'day') {
+    g.addColorStop(0.0, '#2563eb');
+    g.addColorStop(0.32, '#60a5fa');
+    g.addColorStop(0.50, '#bae6fd');
+    g.addColorStop(0.58, '#e0f2fe');
+    g.addColorStop(1.0, '#93c5fd');
+  } else if (mode === 'sunset') {
+    g.addColorStop(0.0, '#1e1b4b');
+    g.addColorStop(0.24, '#6d28d9');
+    g.addColorStop(0.42, '#ea580c');
+    g.addColorStop(0.52, '#fb923c');
+    g.addColorStop(0.58, '#fde047');
+    g.addColorStop(1.0, '#7c2d12');
+  } else {
+    g.addColorStop(0.0, '#020617');
+    g.addColorStop(0.35, '#0b132b');
+    g.addColorStop(0.52, '#1e293b');
+    g.addColorStop(1.0, '#0f172a');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  skyTexCache[mode] = tex;
+  return tex;
+}
+
+function initSkyAndStars(scene) {
+  skyMat = new THREE.MeshBasicMaterial({
+    map: getSkyTex('day'),
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 24, 16), skyMat);
+  skyDome.userData.ignoreRaycast = true;
+  scene.add(skyDome);
+
+  const count = 450;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(0.08 + Math.random() * 0.92);
+    const r = 172;
+    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = r * Math.cos(phi);
+    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const starMat = new THREE.PointsMaterial({
+    color: 0xf8fafc,
+    size: 1.35,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0,
+    fog: false,
+    depthWrite: false
+  });
+  starField = new THREE.Points(starGeo, starMat);
+  starField.userData.ignoreRaycast = true;
+  scene.add(starField);
+}
+
 function updateStandButton() {
   if (!btnStandEl) return;
   const sd = state.player.sitData;
@@ -253,26 +328,38 @@ export function setTimeMode(mode) {
   state.timeMode = mode;
   const btn = document.getElementById('btn-time');
   const { sun, hemi, ambient } = state.lights;
+
+  if (skyMat) {
+    skyMat.map = getSkyTex(mode);
+    skyMat.needsUpdate = true;
+  }
+
   if (mode === 'day') {
-    state.scene.background = new THREE.Color(0x93d0f5);
-    state.scene.fog = new THREE.Fog(0x93d0f5, 32, 105);
+    state.scene.background = new THREE.Color(0xbae6fd);
+    state.scene.fog = new THREE.Fog(0xcce9fb, 42, 138);
     sun.intensity = 2.15; sun.color.setHex(0xfff9ed); sun.position.set(18, 28, 16);
-    hemi.intensity = 1.15;
-    ambient.intensity = 0.72;
+    hemi.color.setHex(0xf0f8ff); hemi.groundColor.setHex(0x9c8f7e); hemi.intensity = 1.15;
+    ambient.intensity = 0.68;
+    if (state.renderer) state.renderer.toneMappingExposure = 1.15;
+    if (starField) { starField.visible = false; starField.material.opacity = 0; }
     btn.textContent = '☀️ יום';
   } else if (mode === 'sunset') {
     state.scene.background = new THREE.Color(0xe68a65);
-    state.scene.fog = new THREE.Fog(0xd47d5d, 28, 95);
-    sun.intensity = 1.45; sun.color.setHex(0xffa764); sun.position.set(-22, 11, 16);
-    hemi.intensity = 0.75;
-    ambient.intensity = 0.48;
+    state.scene.fog = new THREE.Fog(0xe08d63, 34, 122);
+    sun.intensity = 1.55; sun.color.setHex(0xff9e54); sun.position.set(-24, 10, 16);
+    hemi.color.setHex(0xffcfa3); hemi.groundColor.setHex(0x6b4c3b); hemi.intensity = 0.82;
+    ambient.intensity = 0.45;
+    if (state.renderer) state.renderer.toneMappingExposure = 1.08;
+    if (starField) { starField.visible = true; starField.material.opacity = 0.28; }
     btn.textContent = '🌅 שקיעה';
   } else {
-    state.scene.background = new THREE.Color(0x0f172a);
-    state.scene.fog = new THREE.Fog(0x0f172a, 24, 100);
-    sun.intensity = 0.38; sun.color.setHex(0x93c5fd); sun.position.set(-14, 24, -14);
-    hemi.intensity = 0.42;
-    ambient.intensity = 0.28;
+    state.scene.background = new THREE.Color(0x0b132b);
+    state.scene.fog = new THREE.Fog(0x131d36, 30, 128);
+    sun.intensity = 0.42; sun.color.setHex(0x93c5fd); sun.position.set(-14, 24, -14);
+    hemi.color.setHex(0x3b5998); hemi.groundColor.setHex(0x1e293b); hemi.intensity = 0.46;
+    ambient.intensity = 0.26;
+    if (state.renderer) state.renderer.toneMappingExposure = 0.96;
+    if (starField) { starField.visible = true; starField.material.opacity = 0.92; }
     btn.textContent = '🌙 לילה';
   }
 }
@@ -465,7 +552,6 @@ function triggerPrimaryAction() {
 }
 
 function setupDynamicHUD() {
-  // תגית בוסט קפאין בולטת עם מד זמן חי
   boostHudEl = document.createElement('div');
   boostHudEl.id = 'boost-hud';
   boostHudEl.className = 'hidden';
@@ -496,7 +582,6 @@ function setupDynamicHUD() {
   boostHudEl.appendChild(barWrap);
   document.body.appendChild(boostHudEl);
 
-  // שכבת אפקט בריין פריז (מסגרת קרח כחולה)
   freezeFxEl = document.createElement('div');
   freezeFxEl.id = 'freeze-fx';
   freezeFxEl.style.cssText = [
@@ -672,12 +757,12 @@ export function initEngine(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 220);
 
-  const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+  const ambient = new THREE.AmbientLight(0xffffff, 0.68);
   scene.add(ambient);
 
   const hemi = new THREE.HemisphereLight(0xf0f8ff, 0x9c8f7e, 1.15);
@@ -692,7 +777,10 @@ export function initEngine(canvas) {
   sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
   sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
   sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun);
+
+  initSkyAndStars(scene);
 
   state.scene = scene;
   state.camera = camera;
@@ -779,7 +867,6 @@ function updatePlayer(dt, elapsed) {
   if (p.speedBoost > 0) p.speedBoost = Math.max(0, p.speedBoost - dt);
   if (p.brainFreeze > 0) p.brainFreeze = Math.max(0, p.brainFreeze - dt);
 
-  // עדכון HUD של בוסט הקפאין ושכבת הבריין פריז
   if (boostHudEl) {
     if (p.speedBoost > 0) {
       boostHudEl.classList.remove('hidden');
@@ -1035,6 +1122,7 @@ export function startLoop() {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, state.clock.getDelta());
     const elapsed = state.clock.elapsedTime;
+    if (starField && starField.visible) starField.rotation.y += dt * 0.008;
     updatePlayer(dt, elapsed);
     updatePickables(dt);
     updateReticle(dt);
