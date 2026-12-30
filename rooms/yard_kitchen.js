@@ -16,9 +16,11 @@ function addLocalBox(parent, w, h, d, mat, x, y, z, shadow = true) {
   return m;
 }
 
-// ==========================================
-// יצרני חפצים למטבח החוץ (קציצה, לחמנייה, המבורגר, כוס לימונדה)
-// ==========================================
+const pickQuip = (arr, ref) => {
+  const msg = arr[ref.i % arr.length];
+  ref.i++;
+  return msg;
+};
 
 function makePattyMesh() {
   const g = new THREE.Group();
@@ -84,16 +86,12 @@ function makeLemonadeCup(glassMat) {
   return { mesh: g, liquid, straw };
 }
 
-// ==========================================
-// ארון בסיס כפול נפתח על צירים (חלול מבפנים)
-// ==========================================
 function buildCounterCabinet(cx, yBot, cz, w, h, d, cabMat, doorMat, handleMat, label) {
   const grp = new THREE.Group();
   grp.position.set(cx, yBot, cz);
   state.scene.add(grp);
 
   const t = 0.03;
-  // גב, תחתית, צדדים ומדף אמצעי
   addLocalBox(grp, w, h, t, cabMat, 0, h / 2, -d / 2 + t / 2, true);
   addLocalBox(grp, w, t, d, cabMat, 0, t / 2, 0, true);
   addLocalBox(grp, t, h, d, cabMat, -w / 2 + t / 2, h / 2, 0, true);
@@ -132,9 +130,6 @@ function buildCounterCabinet(cx, yBot, cz, w, h, d, cabMat, doorMat, handleMat, 
   };
 }
 
-// ==========================================
-// בניית מטבח החוץ, המנגל, עמדת הלימונדה, שולחן האוכל והגרילנדות
-// ==========================================
 export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   const { oak, darkWood, matteBlack, chrome, glass } = mats;
   const deckTopY = 0.08;
@@ -142,21 +137,18 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   const slateTopMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.34, metalness: 0.18 });
   const cabBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b3834, roughness: 0.78 });
 
-  // --- 1. שלד דלפק מטבח החוץ + 2 ארונות נפתחים ---
   const kx = -4.4, kz = -14.1;
   const counterH = 0.86;
   const gTopY = deckTopY + counterH + 0.06;
 
-  // צדדים דקורטיביים מאבן + משטח עליון מאבן צפחה כהה (במקום בטון)
   makeWorldBox(0.24, counterH, 0.74, paverMat, kx - 1.82, deckTopY + counterH / 2, kz, 1.4, true, true);
   makeWorldBox(0.24, counterH, 0.74, paverMat, kx + 1.82, deckTopY + counterH / 2, kz, 1.4, true, true);
   makeRoundedBox(3.96, 0.06, 0.82, 0.02, slateTopMat, kx, deckTopY + counterH + 0.03, kz, { col: true });
   addCollider(kx, deckTopY + counterH / 2, kz, 3.84, counterH, 0.74);
 
-  const leftCab = buildCounterCabinet(kx - 0.85, deckTopY, kz, 1.66, counterH, 0.70, cabBodyMat, darkWood, chrome, 'ארון מצרכים למנגל');
-  const rightCab = buildCounterCabinet(kx + 0.85, deckTopY, kz, 1.66, counterH, 0.70, cabBodyMat, darkWood, chrome, 'ארון כלים ורטבים');
+  const leftCab = buildCounterCabinet(kx - 0.85, deckTopY, kz, 1.66, counterH, 0.70, cabBodyMat, darkWood, chrome, 'ארון שמאלי');
+  const rightCab = buildCounterCabinet(kx + 0.85, deckTopY, kz, 1.66, counterH, 0.70, cabBodyMat, darkWood, chrome, 'ארון ימני');
 
-  // --- 2. מצרכים בתוך הארון השמאלי (3 קציצות נאות + 3 לחמניות) ---
   const rawCol = new THREE.Color(0xb94a48);
   const cookedCol = new THREE.Color(0x4a2511);
 
@@ -175,14 +167,19 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     const bunMesh = makeBunMesh();
     bunMesh.position.set(bx, leftCab.shelfBotY, kz + 0.06);
     state.scene.add(bunMesh);
-    registerPickable(bunMesh, 'לחמניית המבורגר', { radius: 0.078, tag: 'bun' });
+    registerPickable(bunMesh, 'לחמנייה', { radius: 0.078, tag: 'bun' });
   }
 
-  // רטבים (קטשופ וחרדל) בארון הימני
   [
-    { ox: -0.22, col: 0xdc2626, name: 'בקבוק קטשופ', msg: '🍅 שפריץ קטשופ! אין המבורגר בלעדיו' },
-    { ox: 0.04, col: 0xeab308, name: 'בקבוק חרדל', msg: '🌭 חרדל דיז׳ון חריף — בחירה של מביני עניין' }
-  ].forEach(({ ox, col, name, msg }) => {
+    {
+      ox: -0.22, col: 0xdc2626, name: 'קטשופ',
+      quips: ['🍅 פפפט! בדיוק כמות סבירה (כלומר חצי בקבוק)', '🍅 קלאסיקה שלא מתווכחים איתה']
+    },
+    {
+      ox: 0.04, col: 0xeab308, name: 'חרדל',
+      quips: ['🌭 חרדל דיז׳ון. טעם נרכש של אנשים רציניים', '🌭 חריף בדיוק במידה שמעירה את הסינוסים']
+    }
+  ].forEach(({ ox, col, name, quips }) => {
     const bGrp = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.14, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 }));
     body.position.y = 0.07; bGrp.add(body);
@@ -190,14 +187,15 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     nozzle.position.y = 0.16; bGrp.add(nozzle);
     bGrp.position.set(kx + 0.85 + ox, rightCab.shelfMidY, kz + 0.06);
     state.scene.add(bGrp);
+    const qRef = { i: 0 };
     registerPickable(bGrp, name, {
       radius: 0.06,
-      useLabel: `✨ לחץ על ${name}`,
-      onUse: () => { playSimpleTone(240, 140, 0.1, 0.06); showToast(msg); }
+      useLabel: `✨ שפריץ ${name}`,
+      onUse: () => { playSimpleTone(240, 140, 0.1, 0.06); showToast(pickQuip(quips, qRef)); }
     });
   });
 
-  // --- 3. מנגל גחלים פתוח + 3 עמדות צלייה אינטראקטיביות ---
+  // --- מנגל גחלים פתוח ---
   const gx = -5.25, gz = -14.08;
   makeRoundedBox(1.12, 0.14, 0.56, 0.015, matteBlack, gx, gTopY + 0.05, gz);
   const coalsMat = new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 0.95, roughness: 0.85 });
@@ -223,20 +221,27 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     { pos: new THREE.Vector3(gx + 0.28, gTopY + 0.162, gz + 0.04), item: null }
   ];
 
+  const grillOnQuips = [
+    '🔥 הגחלים לוחשות. השכנים כבר פותחים חלון',
+    '🔥 טמפרטורת עבודה מושלמת',
+    '🔥 עכשיו רק חסר נפנף מפלסטיק'
+  ];
+  const gOnQ = { i: 0 };
+
   let grillOn = true;
   const grillHit = makeBox(1.06, 0.24, 0.52, new THREE.MeshBasicMaterial({ visible: false }), gx, gTopY + 0.14, gz, false, false);
 
   registerInteractable(
     grillHit,
     () => {
-      if (state.heldItem?.tag === 'raw_patty') return '🥩 הנח קציצה לצלייה על האש';
+      if (state.heldItem?.tag === 'raw_patty') return '🥩 הנח על הרשת';
       return grillOn ? '🥩 כבה מנגל' : '🔥 הדלק מנגל';
     },
     () => {
       const held = state.heldItem;
       if (held && held.tag === 'raw_patty') {
         const emptySlot = grillSlots.find((sl) => !sl.item || sl.item.held);
-        if (!emptySlot) { showToast('🔥 הרשת מלאה! תוריד קודם קציצה אחת'); return; }
+        if (!emptySlot) { showToast('🔥 אין מקום על הרשת — פה זה לא אולם אירועים'); return; }
 
         held.held = false; held.dynamic = false; held.vel.set(0, 0, 0);
         state.heldItem = null;
@@ -246,7 +251,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
         emptySlot.item = held;
 
         playSimpleTone(320, 480, 0.12, 0.07);
-        showToast(grillOn ? '🔥 פססס! הקציצה על הגחלים — תוך כמה שניות היא מוכנה' : '🥩 הנחת את הקציצה (הדלק את המנגל כדי לצלות)');
+        showToast(grillOn ? '🔥 פססס! הצליל הכי טוב בעולם' : '🥩 שקט חשוד על הרשת...');
         return;
       }
 
@@ -254,12 +259,12 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
       coalsMat.emissiveIntensity = grillOn ? 0.95 : 0.0;
       bbqSmoke.forEach((s) => { s.visible = grillOn; });
       playSimpleTone(grillOn ? 320 : 220, grillOn ? 520 : 140, 0.12, 0.07);
-      showToast(grillOn ? '🔥 המנגל דולק! ריח של על האש בכל החצר' : '🥩 המנגל כובה');
+      showToast(grillOn ? pickQuip(grillOnQuips, gOnQ) : '🥩 המנגל כובה');
     },
     4.5
   );
 
-  // --- 4. עמדת הרכבת המבורגר (קרש חיתוך באמצע הדלפק) ---
+  // --- קרש חיתוך להרכבת המבורגר ---
   const boardX = -3.72, boardZ = -14.08;
   const cutBoard = makeRoundedBox(0.56, 0.032, 0.38, 0.015, oak, boardX, gTopY + 0.016, boardZ);
 
@@ -272,14 +277,20 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   const botLettuce = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.080, 0.008, 12), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 }));
   botLettuce.position.y = 0.027; boardBunVisual.add(botLettuce);
 
+  const burgerEatQuips = [
+    '🍔 מדיום-וול של מסעדת שף, רק בלי חשבון של 98 ₪',
+    '🍔 ביס אחד ואתה שוכח למה בכלל קמת מהספה',
+    '🍔 איזון מושלם בין בשר, גבינה ורגשות אשם אפסיים'
+  ];
+  const eatQ = { i: 0 };
+
   let hasBunOnBoard = false;
   registerInteractable(
     cutBoard,
     () => {
-      if (state.heldItem?.tag === 'bun' && !hasBunOnBoard) return '🍞 הנח לחמנייה על הקרש';
-      if (state.heldItem?.tag === 'cooked_patty' && hasBunOnBoard) return '🍔 הרכב המבורגר שלם!';
-      if (state.heldItem?.tag === 'raw_patty') return '🥩 צריך לצלות את הקציצה קודם על המנגל';
-      return hasBunOnBoard ? '🍔 ממתין לקציצה צלויה מהמנגל' : '🔪 קרש הכנת המבורגרים';
+      if (state.heldItem?.tag === 'bun' && !hasBunOnBoard) return '🍞 הנח לחמנייה';
+      if (state.heldItem?.tag === 'cooked_patty' && hasBunOnBoard) return '🍔 הרכב המבורגר';
+      return '🔪 קרש חיתוך';
     },
     () => {
       const held = state.heldItem;
@@ -288,7 +299,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
         hasBunOnBoard = true;
         boardBunVisual.visible = true;
         playSimpleTone(420, 520, 0.09, 0.06);
-        showToast('🍞 הלחמנייה מוכנה על הקרש! עכשיו תביא קציצה צלויה מהאש');
+        showToast('🍞 לחמנייה טרייה עם חסה — התחלה מבטיחה');
       } else if (held?.tag === 'cooked_patty' && hasBunOnBoard) {
         consumeHeldItem();
         hasBunOnBoard = false;
@@ -297,7 +308,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
         const burgerMesh = makeFullBurgerMesh();
         burgerMesh.position.set(boardX, gTopY + 0.032, boardZ);
         state.scene.add(burgerMesh);
-        registerPickable(burgerMesh, 'המבורגר שלם', {
+        registerPickable(burgerMesh, 'המבורגר', {
           radius: 0.085,
           tag: 'burger',
           useLabel: '🍔 אכול המבורגר',
@@ -305,21 +316,21 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
             consumeHeldItem();
             state.player.speedBoost = Math.max(state.player.speedBoost, 12);
             playSimpleTone(360, 580, 0.14, 0.08);
-            showToast('🍔 וואו!! ההמבורגר הכי טוב בשכונה — בתיאבון!');
+            showToast(pickQuip(burgerEatQuips, eatQ));
           }
         });
         [523.25, 659.25, 783.99].forEach((f, i) => playSimpleTone(f, f, 0.14, 0.07, 'triangle', i * 0.06));
-        showToast('🍔 ההמבורגר מוכן על הקרש! תרים אותו ותאכל');
+        showToast('🍔 יצירת אמנות. אפילו הגבינה נמסה בזמן');
       } else if (held?.tag === 'raw_patty') {
-        showToast('🔥 הקציצה עדיין נאה! שים אותה קודם על המנגל');
+        showToast('🤨 טרטר בקר זה לא הקונספט של החצר הזו');
       } else {
-        showToast('🍔 פתח את הארון השמאלי למטה — יש שם קציצות ולחמניות!');
+        showToast('🔪 קרש אלון נקי ומסודר');
       }
     },
     4.5
   );
 
-  // --- 5. עמדת לימונדה מעוצבת + אנימציית מזיגה לכוסות ---
+  // --- עמדת לימונדה + מזיגה ---
   const pitchX = -2.98, pitchZ = -14.08;
   const pitcherGrp = new THREE.Group();
   pitcherGrp.position.set(pitchX, gTopY, pitchZ);
@@ -328,7 +339,6 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   const pitcherPivot = new THREE.Group();
   pitcherGrp.add(pitcherPivot);
 
-  // גוף קנקן זכוכית + ידית + נוזל לימונדה + פלחי לימון ונענע
   makeLathe([
     [0, 0], [0.072, 0], [0.080, 0.05], [0.074, 0.18], [0.056, 0.22], [0.065, 0.255], [0.061, 0.255], [0.053, 0.21], [0.068, 0.04], [0, 0.01]
   ], glass, 0, 0, 0, { parent: pitcherPivot, segments: 16 });
@@ -356,7 +366,6 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     pitcherPivot.add(leaf);
   }
 
-  // זרם מזיגה צהוב (מופיע רק בזמן מזיגה)
   const pourStream = new THREE.Mesh(
     new THREE.CylinderGeometry(0.007, 0.009, 0.24, 8),
     new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
@@ -365,7 +374,13 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   pourStream.userData.ignoreRaycast = true;
   state.scene.add(pourStream);
 
-  // 2 כוסות זכוכית ליד הקנקן (שאפשר למלא, להרים ולשתות)
+  const lemDrinkQuips = [
+    '🍋 חמוץ-מתוק עם נענע. כמעט שווה את החום בחוץ',
+    '🍋 טעם של מרפסת בקיץ',
+    '🍋 מי בכלל צריך בית קפה'
+  ];
+  const lemQ = { i: 0 };
+
   const cupSpots = [
     new THREE.Vector3(-2.68, gTopY, -13.96),
     new THREE.Vector3(-2.68, gTopY, -14.20)
@@ -375,23 +390,23 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     cObj.mesh.position.copy(pos);
     state.scene.add(cObj.mesh);
 
-    const cupItem = registerPickable(cObj.mesh, `כוס לימונדה ${idx + 1}`, { radius: 0.055, tag: 'lemonade_cup' });
+    const cupItem = registerPickable(cObj.mesh, `כוס ${idx + 1}`, { radius: 0.055, tag: 'lemonade_cup' });
     cupItem.filled = false;
     cupItem.fill = () => {
       cupItem.filled = true;
       cObj.liquid.visible = true;
       cObj.straw.visible = true;
-      cupItem.name = 'כוס לימונדה קרה';
-      cupItem.useLabel = '🍋 שתה לימונדה קרה';
+      cupItem.name = 'כוס לימונדה';
+      cupItem.useLabel = '🍋 שתה לימונדה';
       cupItem.onUse = () => {
         cupItem.filled = false;
         cObj.liquid.visible = false;
         cObj.straw.visible = false;
-        cupItem.name = `כוס ריקה ${idx + 1}`;
+        cupItem.name = `כוס ${idx + 1}`;
         cupItem.useLabel = null;
         cupItem.onUse = null;
         playSimpleTone(540, 820, 0.16, 0.08);
-        showToast('🍋 אההה! לימונדה קרה עם נענע — מרענן בטירוף');
+        showToast(pickQuip(lemDrinkQuips, lemQ));
       };
     };
     return cupItem;
@@ -402,11 +417,10 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
 
   registerInteractable(
     pitcherGrp,
-    () => (pourTimer > 0 ? '🍋 מוזג לימונדה...' : '🍋 מזוג לימונדה לכוס'),
+    () => (pourTimer > 0 ? '🍋 מוזג...' : '🍋 מזוג לימונדה'),
     () => {
       if (pourTimer > 0) return;
 
-      // מחפש כוס ריקה שנמצאת על הדלפק ליד הקנקן (או כוס ריקה ביד השחקן)
       let target = null;
       if (state.heldItem?.tag === 'lemonade_cup' && !state.heldItem.filled) {
         target = state.heldItem;
@@ -420,7 +434,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
       }
 
       if (!target) {
-        showToast('🍋 כל הכוסות שליד הקנקן כבר מלאות! תרים אחת ותשתה');
+        showToast('🍋 הכוסות כבר מלאות עד השפה');
         return;
       }
 
@@ -429,12 +443,10 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
       pourStream.position.set(target.mesh.position.x, gTopY + 0.16, target.mesh.position.z);
       pourStream.visible = true;
       playSimpleTone(380, 620, 0.35, 0.06, 'sine');
-      showToast('🍋 מוזג לימונדה קרה לכוס...');
     },
     4.5
   );
 
-  // --- 6. לולאת עדכון למנגל, צליית קציצות ומזיגת לימונדה ---
   addUpdater((dt, t) => {
     if (grillOn) {
       coalsMat.emissiveIntensity = 0.85 + Math.sin(t * 6.5) * 0.18;
@@ -444,7 +456,6 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
         s.scale.setScalar(0.5 + p * 1.15);
       });
 
-      // צלייה הדרגתית של קציצות שמונחות על הרשת
       for (const sl of grillSlots) {
         const it = sl.item;
         if (!it) continue;
@@ -459,13 +470,12 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
             it.tag = 'cooked_patty';
             it.name = 'קציצה צלויה';
             playSimpleTone(640, 880, 0.14, 0.07);
-            showToast('🍔 הקציצה צלויה ומוכנה! קח אותה אל הלחמנייה על הקרש');
+            showToast('🔥 הקציצה עשויה בול במידה');
           }
         }
       }
     }
 
-    // אנימציית מזיגת לימונדה
     if (pourTimer > 0 && pourTargetCup) {
       pourTimer = Math.max(0, pourTimer - dt);
       const tx = pourTargetCup.mesh.position.x - 0.14;
@@ -479,7 +489,6 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
         pourStream.visible = false;
         pourTargetCup.fill();
         pourTargetCup = null;
-        showToast('🍋 הכוס מלאה! אפשר להרים ולשתות');
       }
     } else {
       pitcherGrp.position.x += (pitchX - pitcherGrp.position.x) * Math.min(1, dt * 7);
@@ -489,7 +498,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     }
   });
 
-  // --- 7. שולחן אוכל חיצוני מעץ אלון + 2 ספסלים ---
+  // --- שולחן אוכל חיצוני ---
   const tx = -4.3, tz = -10.9;
   makeRoundedBox(2.05, 0.07, 0.96, 0.025, oak, tx, deckTopY + 0.76, tz, { col: true });
   for (const lx of [-0.82, 0.82]) {
@@ -501,6 +510,13 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   const tCore = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 10), tblLanternMat);
   tCore.position.set(tx, deckTopY + 0.905, tz); state.scene.add(tCore);
 
+  const tableQuips = [
+    '🍽️ שולחן של ארוחת שישי שמתארכת עד חצות',
+    '🍽️ חסרה רק קערת סלט שאף אחד לא נוגע בה',
+    '🍽️ נוף למנגל מצד אחד, לבריכה מצד שני'
+  ];
+  const tblQ = { i: 0 };
+
   [
     { bz: tz - 0.78, yaw: Math.PI },
     { bz: tz + 0.78, yaw: 0 }
@@ -509,12 +525,12 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
     for (const lx of [-0.74, 0.74]) {
       makeBox(0.06, 0.42, 0.32, matteBlack, tx + lx, deckTopY + 0.21, bz, false, true);
     }
-    registerInteractable(benchTop, '🍽️ שב בשולחן הגינה', () => {
-      sitPlayer({ seatPos: new THREE.Vector3(tx, deckTopY + 1.18, bz), yaw, pitch: -0.05, standLabel: '🧍 קום מהשולחן', toast: '🍔 אחלה שולחן לארוחת ערב בחצר!' });
+    registerInteractable(benchTop, '🍽️ שב בשולחן', () => {
+      sitPlayer({ seatPos: new THREE.Vector3(tx, deckTopY + 1.18, bz), yaw, pitch: -0.05, standLabel: '🧍 קום מהשולחן', toast: pickQuip(tableQuips, tblQ) });
     }, 4.5);
   });
 
-  // --- 8. גרילנדות נורות תלויות מעל הדק המערבי ---
+  // --- גרילנדות ---
   const postH = 2.86;
   const postTopY = deckTopY + postH;
   const posts = [
@@ -567,11 +583,11 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   let garlandOverride = null;
   const swGarland = makeRoundedBox(0.11, 0.16, 0.06, 0.01, matteBlack, -2.05, deckTopY + 1.25, -8.81);
   registerInteractable(swGarland, () => (garlandLight.intensity > 0.5 ? '✨ כבה גרילנדות' : '✨ הדלק גרילנדות'), () => {
-    if (!state.powerOn) { showToast('🔌 אין חשמל לגרילנדות'); return; }
+    if (!state.powerOn) { showToast('🔌 הפקק למטה — אין אור ואין אווירה'); return; }
     const isCurrentlyOn = garlandLight.intensity > 0.5;
     garlandOverride = !isCurrentlyOn;
     playSimpleTone(garlandOverride ? 880 : 520, garlandOverride ? 1100 : 380, 0.07, 0.05);
-    showToast(garlandOverride ? '✨ הגרילנדות דולקות! אווירת אירוח' : '✨ הגרילנדות כובו');
+    showToast(garlandOverride ? '✨ תאורת פאב יווני בחצר' : '✨ חזרה לחושך טבעי');
   }, 4.5);
 
   let lastTimeMode = state.timeMode;
