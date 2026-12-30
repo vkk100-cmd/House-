@@ -352,7 +352,7 @@ export function initBasketball() {
 
     // אזור ירוק נוח יותר מקרוב ומאתגר יותר משלוש
     const sweetCenter = THREE.MathUtils.clamp(0.46 + (dist - 1.5) * 0.072, 0.52, 0.82);
-    const sweetHalf = dist < 3.2 ? 0.115 : (dist < 4.5 ? 0.088 : 0.068);
+const sweetHalf = dist < 3.2 ? 0.165 : (dist < 4.5 ? 0.135 : 0.105);
     return { dist, sweetCenter, sweetHalf, aimAngle };
   };
 
@@ -385,7 +385,7 @@ export function initBasketball() {
     const absErr = Math.abs(err);
 
     // סלחנות כיוון של ~10 מעלות, מעבר לזה הכדור סוטה הצידה
-    const deadzone = 0.18;
+const deadzone = 0.22;
     const excessAim = Math.abs(ctx.aimAngle) > deadzone
       ? Math.sign(ctx.aimAngle) * (Math.abs(ctx.aimAngle) - deadzone)
       : 0;
@@ -395,12 +395,12 @@ export function initBasketball() {
     let ty = rimY + 0.08;
     let tz = rimZ;
 
-    if (absErr <= ctx.sweetHalf && Math.abs(aimOffsetX) < 0.20) {
-      tz = rimZ;
+if (absErr <= ctx.sweetHalf && Math.abs(aimOffsetX) < 0.24) {
+  tz = rimZ;
       ty = rimY + 0.06;
     } else if (absErr <= ctx.sweetHalf + 0.12) {
-      const lucky = Math.random() < 0.42 && Math.abs(aimOffsetX) < 0.25;
-      tx += (Math.random() - 0.5) * (lucky ? 0.12 : 0.34);
+const lucky = Math.random() < 0.55 && Math.abs(aimOffsetX) < 0.28;
+  tx += (Math.random() - 0.5) * (lucky ? 0.12 : 0.34);
       tz = rimZ + (err > 0 ? 0.24 : -0.24);
       ty = rimY + 0.13;
       playSimpleTone(180, 115, 0.09, 0.05);
