@@ -128,7 +128,7 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   const focusKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 12), brassMat);
   focusKnob.rotation.z = Math.PI / 2; focusKnob.position.set(0, -0.02, -0.56); otaGrp.add(focusKnob);
 
-  // מודל טלסקופ תלת-ממדי + קופסת פגיעה בתוך scopeGrp לשימור האינטראקציה ב-systems.js
+  // מודל טלסקופ תלת-ממדי מסובב 90 מעלות שמאלה
   const scopeHit = new THREE.Mesh(
     new THREE.BoxGeometry(0.95, 1.68, 1.15),
     new THREE.MeshBasicMaterial({ visible: false })
@@ -139,7 +139,7 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   placeModel('./assets/models/telescope.glb', 0, 0, 0, {
     parent: scopeGrp,
     height: 1.68,
-    rotY: 0,
+    rotY: Math.PI / 2,
     fallback: scopeFallback
   });
   state.refs.telescope = scopeGrp;
