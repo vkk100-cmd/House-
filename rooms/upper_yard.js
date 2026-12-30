@@ -509,80 +509,7 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
 }
 
 // ==========================================
-// 4. שדרוג מגרש הכדורסל (רשת אחורית, פרוז׳קטור לילה וספסל שחקנים)
-// ==========================================
-function buildBasketballUpgrades(mats) {
-  const { oak, matteBlack } = mats;
-
-  const netZ = 15.15, netH = 4.1;
-  [7.4, 9.9, 12.5, 15.0].forEach((px) => {
-    makeBox(0.08, netH, 0.08, matteBlack, px, netH / 2, netZ, false, true);
-  });
-  makeBox(7.68, 0.07, 0.07, matteBlack, 11.2, netH, netZ, false, false);
-
-  const netMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.6, netH - 0.1, 22, 12),
-    new THREE.MeshBasicMaterial({ color: 0x1e293b, wireframe: true, transparent: true, opacity: 0.45 })
-  );
-  netMesh.position.set(11.2, netH / 2, netZ);
-  netMesh.userData.ignoreRaycast = true;
-  state.scene.add(netMesh);
-  addCollider(11.2, netH / 2, netZ, 7.6, netH, 0.16);
-
-  const flX = 7.45, flZ = 14.2;
-  makeBox(0.10, 4.6, 0.10, matteBlack, flX, 2.3, flZ, true, true);
-  const headGrp = new THREE.Group();
-  headGrp.position.set(flX + 0.18, 4.55, flZ - 0.18);
-  headGrp.rotation.y = Math.PI * 0.25;
-  headGrp.rotation.x = 0.42;
-  state.scene.add(headGrp);
-
-  const headHousing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.12), matteBlack);
-  headGrp.add(headHousing);
-  const floodPanelMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe0f2fe, emissiveIntensity: 0.0, roughness: 0.2 });
-  const floodPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.18), floodPanelMat);
-  floodPanel.position.z = -0.065; floodPanel.rotation.y = Math.PI; headGrp.add(floodPanel);
-
-  const floodLight = new THREE.PointLight(0xeef6ff, 0, 18, 1.25);
-  floodLight.position.set(9.4, 4.3, 12.2);
-  state.scene.add(floodLight);
-
-  let floodOverride = null;
-  const swFlood = makeRoundedBox(0.12, 0.18, 0.08, 0.01, matteBlack, flX + 0.07, 1.32, flZ);
-  registerInteractable(swFlood, () => (floodLight.intensity > 0.5 ? '💡 כבה פרוז׳קטור מגרש' : '🏀 הדלק פרוז׳קטור מגרש'), () => {
-    if (!state.powerOn) { showToast('🔌 אין חשמל לפרוז׳קטור'); return; }
-    floodOverride = !(floodLight.intensity > 0.5);
-    playSimpleTone(floodOverride ? 720 : 420, floodOverride ? 980 : 300, 0.08, 0.06);
-    showToast(floodOverride ? '🏀 המגרש מואר — אפשר לשחק גם בלילה!' : '💡 הפרוז׳קטור כובה');
-  }, 4.5);
-
-  let lastMode = state.timeMode;
-  addUpdater((dt) => {
-    if (state.timeMode !== lastMode) {
-      lastMode = state.timeMode;
-      floodOverride = null;
-    }
-    const wantOn = state.powerOn && (floodOverride !== null ? floodOverride : state.timeMode === 'night');
-    const target = wantOn ? 1.0 : 0.0;
-    const cur = floodPanelMat.emissiveIntensity;
-    if (Math.abs(cur - target * 1.6) < 0.01) return;
-    const next = cur + (target * 1.6 - cur) * Math.min(1, dt * 4);
-    floodPanelMat.emissiveIntensity = next;
-    floodLight.intensity = (next / 1.6) * 22.0;
-  });
-
-  const bx = 7.05, bz = 9.8;
-  const benchSeat = makeRoundedBox(0.42, 0.06, 1.65, 0.02, oak, bx, 0.45, bz, { col: true });
-  for (const lz of [-0.62, 0.62]) {
-    makeBox(0.36, 0.42, 0.06, matteBlack, bx, 0.21, bz + lz, false, true);
-  }
-  registerInteractable(benchSeat, '🏀 שב על ספסל השחקנים', () => {
-    sitPlayer({ seatPos: new THREE.Vector3(bx + 0.05, 1.16, bz), yaw: -Math.PI / 2, pitch: 0.05, toast: '🏀 פסק זמן קצר לפני השלשה הבאה' });
-  }, 4.5);
-}
-
-// ==========================================
-// 5. ערוגות מוגבהות, גינון, סלעים ופנסי גינה
+// 4. ערוגות מוגבהות, גינון, סלעים ופנסי גינה
 // ==========================================
 function buildPlanterBed(x, z, w, d, darkWood, soilMat) {
   const h = 0.24;
@@ -663,10 +590,7 @@ export function buildUpperAndYard() {
   buildPoolZone(mats, deckMat, nightEmissives, nightLights);
   buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives);
 
-  // 6. שדרוג מגרש הכדורסל
-  buildBasketballUpgrades(mats);
-
-  // 7. רחבת המדורה במערב + אבני מדרך מחברות
+  // 6. רחבת המדורה במערב + אבני מדרך מחברות
   const firePatio = new THREE.Mesh(
     new THREE.CylinderGeometry(3.35, 3.45, 0.08, 16),
     patioMat
@@ -685,10 +609,10 @@ export function buildUpperAndYard() {
     st.rotation.y = i >= 5 ? -0.65 : 0;
   });
 
-  // 8. פינת המדורה, הערסל, תיבת הדואר וסככת האופניים
+  // 7. פינת המדורה, הערסל, תיבת הדואר וסככת האופניים
   buildYardWest(mats);
 
-  // 9. ערוגות מוגבהות, עצים, שיחים וסלעים
+  // 8. ערוגות מוגבהות, עצים, שיחים וסלעים
   buildPlanterBed(-3.6, 6.75, 4.8, 1.1, darkWood, soilMat);
   placeModel('./assets/models/bush (1).glb', -5.2, 0.24, 6.75, { height: 0.92, rotY: 0.4 });
   placeModel('./assets/models/bush.glb', -3.6, 0.24, 6.75, { height: 0.98, rotY: 1.5, alphaTest: 0.45 });
@@ -736,7 +660,7 @@ export function buildUpperAndYard() {
     });
   });
 
-  // 10. פנסי גינה נמוכים ותאורת לילה אוטומטית
+  // 9. פנסי גינה נמוכים ותאורת לילה אוטומטית
   const bollardLensMat = new THREE.MeshStandardMaterial({
     color: 0xfff8e7, emissive: 0xffc870, emissiveIntensity: 0.0, roughness: 0.25
   });
