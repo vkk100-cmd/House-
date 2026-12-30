@@ -433,10 +433,10 @@ function getBookReader() {
 }
 
 const VINYL_RECORDS = [
-  { id: 'lofi', name: 'Lo-Fi שקיעה', short: 'LO-FI', labelColor: 0xd97706, bg: '#1e293b', accent: '#f59e0b', bpmMs: 420, toast: '🌅 מנגן: Lo-Fi שקיעה — אווירה של בית קפה חמים' },
-  { id: 'synth', name: 'Synthwave 84', short: 'SYNTH 84', labelColor: 0xec4899, bg: '#1e1b4b', accent: '#ec4899', bpmMs: 220, toast: '🌆 מנגן: Synthwave 84 — אייטיז ניאון בסלון!' },
-  { id: 'bossa', name: 'Bossa Café', short: 'BOSSA', labelColor: 0x10b981, bg: '#064e3b', accent: '#34d399', bpmMs: 310, toast: '🌴 מנגן: Bossa Café — קצב ברזילאי קליל' },
-  { id: 'disco', name: 'Space Disco', short: 'DISCO', labelColor: 0x38bdf8, bg: '#0c4a6e', accent: '#38bdf8', bpmMs: 245, toast: '🪩 מנגן: Space Disco — הרגליים זזות לבד!' }
+  { id: 'lofi', name: 'Lo-Fi שקיעה', short: 'LO-FI', labelColor: 0xd97706, bg: '#1e293b', accent: '#f59e0b', bpmMs: 420, url: './assets/audio/vinyl_1.mp3', toast: '🌅 מנגן: Lo-Fi שקיעה — אווירה של בית קפה חמים' },
+  { id: 'synth', name: 'Synthwave 84', short: 'SYNTH 84', labelColor: 0xec4899, bg: '#1e1b4b', accent: '#ec4899', bpmMs: 220, url: './assets/audio/vinyl_2.mp3', toast: '🌆 מנגן: Synthwave 84 — אייטיז ניאון בסלון!' },
+  { id: 'bossa', name: 'Bossa Café', short: 'BOSSA', labelColor: 0x10b981, bg: '#064e3b', accent: '#34d399', bpmMs: 310, url: './assets/audio/vinyl_3.mp3', toast: '🌴 מנגן: Bossa Café — קצב ברזילאי קליל' },
+  { id: 'disco', name: 'Space Disco', short: 'DISCO', labelColor: 0x38bdf8, bg: '#0c4a6e', accent: '#38bdf8', bpmMs: 245, url: './assets/audio/vinyl_4.mp3', toast: '🪩 מנגן: Space Disco — הרגליים זזות לבד!' }
 ];
 
 function createMultiVinylSynth() {
@@ -486,6 +486,68 @@ function createMultiVinylSynth() {
   return {
     start: (track) => { if (track) curTrack = track; if (timer) clearInterval(timer); step = 0; tick(); timer = setInterval(tick, curTrack.bpmMs); },
     stop: () => { if (timer) { clearInterval(timer); timer = null; } }
+  };
+}
+
+function createVinylPlayer(sourceX, sourceZ) {
+  const synthFallback = createMultiVinylSynth();
+  const cache = new Map();
+  let curAudio = null;
+  let curVol = 0.45;
+  let usingFallback = false;
+
+  const stopAll = () => {
+    synthFallback.stop();
+    usingFallback = false;
+    if (curAudio) {
+      curAudio.pause();
+      curAudio.currentTime = 0;
+      curAudio = null;
+    }
+  };
+
+  const getSpatialTarget = () => {
+    const p = state.player.pos;
+    const dist = Math.hypot(p.x - sourceX, p.z - sourceZ);
+    const dy = Math.abs(p.y);
+    const floorAtten = dy < 1.8 ? 1.0 : Math.max(0, 1 - (dy - 1.8) * 0.45);
+    const distAtten = dist <= 3.5 ? 1.0 : Math.max(0, 1 - (dist - 3.5) / 10.5);
+    return 0.55 * floorAtten * distAtten;
+  };
+
+  return {
+    start: (track) => {
+      stopAll();
+      if (!track?.url) {
+        usingFallback = true;
+        synthFallback.start(track);
+        return;
+      }
+      let audio = cache.get(track.url);
+      if (!audio) {
+        audio = new Audio(track.url);
+        audio.loop = true;
+        audio.preload = 'none';
+        cache.set(track.url, audio);
+      }
+      curAudio = audio;
+      curVol = getSpatialTarget();
+      audio.volume = Math.max(0, Math.min(1, curVol));
+      audio.play().catch(() => {
+        if (curAudio === audio) {
+          curAudio = null;
+          usingFallback = true;
+          synthFallback.start(track);
+        }
+      });
+    },
+    stop: stopAll,
+    updateVolume: (active, dt) => {
+      if (!curAudio || usingFallback) return;
+      const target = active ? getSpatialTarget() : 0;
+      curVol += (target - curVol) * Math.min(1, dt * 6);
+      curAudio.volume = Math.max(0, Math.min(1, curVol));
+    }
   };
 }
 
@@ -852,7 +914,7 @@ function buildWestZones(shared) {
   umbBody.position.set(-1.24, 0.36, 5.56); umbBody.rotation.z = 0.08; state.scene.add(umbBody);
   makeTube([[0, 0, 0], [0, 0.09, 0], [0.04, 0.13, 0], [0.08, 0.09, 0]], 0.009, oak, { x: -1.27, y: 0.68, z: 5.56, tubularSegments: 10, radialSegments: 6 });
 
-  // --- 2. פינת מוזיקה וקריאה (פטיפון + 4 תקליטים) ---
+  // --- 2. פינת מוזיקה וקריאה (פטיפון + 4 תקליטי MP3 ב-Lazy Loading) ---
   const credX = -5.35, credZ = 5.56;
   makeRoundedBox(1.56, 0.56, 0.46, 0.025, darkWood, credX, 0.44, credZ, { col: true });
   for (const [lx, lz] of [[-0.66, -0.16], [0.66, -0.16], [-0.66, 0.16], [0.66, 0.16]]) {
@@ -888,7 +950,7 @@ function buildWestZones(shared) {
   const crateGrp = new THREE.Group(); crateGrp.position.set(crateX, 0.72, crateZ); state.scene.add(crateGrp);
   const crateBase = makeRoundedBox(0.38, 0.18, 0.34, 0.01, oak, 0, 0.09, 0, { parent: crateGrp });
 
-  const synth = createMultiVinylSynth();
+  const player = createVinylPlayer(credX, credZ);
   let curRecordIdx = 0, vinylPlaying = false, armAngle = 0;
   const sleeveSlots = [
     new THREE.Vector3(crateX - 0.10, 0.88, crateZ),
@@ -915,7 +977,7 @@ function buildWestZones(shared) {
         slot++;
       }
     });
-    if (autoPlay && state.powerOn) { vinylPlaying = true; synth.start(rec); showToast(rec.toast); }
+    if (autoPlay && state.powerOn) { vinylPlaying = true; player.start(rec); showToast(rec.toast); }
     else if (!state.powerOn) showToast('💿 התקליט הונח, אבל אין חשמל לפטיפון');
   };
 
@@ -941,15 +1003,16 @@ function buildWestZones(shared) {
       if (state.heldItem?.tag === 'vinyl') { selectRecord(state.heldItem.recIdx, true); return; }
       if (!state.powerOn) { showToast('🔌 אין חשמל לפטיפון'); return; }
       vinylPlaying = !vinylPlaying;
-      if (vinylPlaying) { synth.start(VINYL_RECORDS[curRecordIdx]); showToast(VINYL_RECORDS[curRecordIdx].toast); }
-      else { synth.stop(); showToast('⏸️ הפטיפון נעצר'); }
+      if (vinylPlaying) { player.start(VINYL_RECORDS[curRecordIdx]); showToast(VINYL_RECORDS[curRecordIdx].toast); }
+      else { player.stop(); showToast('⏸️ הפטיפון נעצר'); }
     },
     4.5
   );
   registerInteractable(crateBase, '📀 החלף לתקליט הבא', () => selectRecord((curRecordIdx + 1) % VINYL_RECORDS.length, true), 4.5);
 
   addUpdater((dt) => {
-    if (vinylPlaying && !state.powerOn) { vinylPlaying = false; synth.stop(); }
+    if (vinylPlaying && !state.powerOn) { vinylPlaying = false; player.stop(); }
+    player.updateVolume(vinylPlaying && state.powerOn, dt);
     armAngle += ((vinylPlaying ? 0.44 : 0.0) - armAngle) * Math.min(1, dt * 5);
     armPivot.rotation.y = armAngle;
     if (vinylPlaying) vinylGrp.rotation.y -= dt * 3.4;
