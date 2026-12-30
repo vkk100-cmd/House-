@@ -1071,7 +1071,7 @@ function updatePickables(dt) {
 
     if (charging) {
       // מד עוצמה הלוך-חזור (עולה ויורד כדי שצריך לתזמן את השחרור)
-const spd = state.heldItem.isBasketball ? 1.05 : 1.15;
+const spd = state.heldItem.isBasketball ? 1.22 : 1.15;
       chargeVal += chargeDir * dt * spd;
       if (chargeVal >= 1) { chargeVal = 1; chargeDir = -1; }
       else if (chargeVal <= 0) { chargeVal = 0; chargeDir = 1; }
