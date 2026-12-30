@@ -4,7 +4,7 @@ import {
 } from '../engine.js';
 import {
   getMats, makeBox, makeRoundedBox, makeLathe, makeTube,
-  buildDrawer, buildPottedPlant, toggleRoomLight
+  buildDrawer, buildPottedPlant, toggleRoomLight, placeModel
 } from './base.js';
 
 // ==========================================
@@ -174,7 +174,7 @@ function createFireGlowTex() {
 }
 
 // ==========================================
-// סאונד Web Audio: פטיפון, מפתחות, פופקורן, קליק שלט, אח ודפדוף
+// סאונד Web Audio: פטיפון, גיטרה, מפתחות, פופקורן, קליק שלט ודפדוף
 // ==========================================
 
 let sharedAudioCtx = null;
@@ -278,6 +278,40 @@ function playDuckQuackSound() {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
     osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
     osc.start(now); osc.stop(now + 0.24);
+  } catch (_) {}
+}
+
+const GUITAR_CHORDS = [
+  [196.0, 246.94, 293.66, 392.0, 493.88],
+  [220.0, 261.63, 329.63, 440.0, 523.25],
+  [174.61, 220.0, 261.63, 349.23, 440.0],
+  [164.81, 196.0, 246.94, 329.63, 392.0]
+];
+let guitarChordIdx = 0;
+
+function playGuitarStrum() {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const notes = GUITAR_CHORDS[guitarChordIdx % GUITAR_CHORDS.length];
+    guitarChordIdx++;
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.032;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1800, t);
+      filter.frequency.exponentialRampToValueAtTime(420, t + 1.1);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.075, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 1.3);
+    });
   } catch (_) {}
 }
 
@@ -914,7 +948,7 @@ function buildWestZones(shared) {
   umbBody.position.set(-1.24, 0.36, 5.56); umbBody.rotation.z = 0.08; state.scene.add(umbBody);
   makeTube([[0, 0, 0], [0, 0.09, 0], [0.04, 0.13, 0], [0.08, 0.09, 0]], 0.009, oak, { x: -1.27, y: 0.68, z: 5.56, tubularSegments: 10, radialSegments: 6 });
 
-  // --- 2. פינת מוזיקה וקריאה (פטיפון + 4 תקליטי MP3 ב-Lazy Loading) ---
+  // --- 2. פינת מוזיקה וקריאה (פטיפון + 4 תקליטי MP3 + אוזניות + גיטרה + מנורת עמידה + כורסה) ---
   const credX = -5.35, credZ = 5.56;
   makeRoundedBox(1.56, 0.56, 0.46, 0.025, darkWood, credX, 0.44, credZ, { col: true });
   for (const [lx, lz] of [[-0.66, -0.16], [0.66, -0.16], [-0.66, 0.16], [0.66, 0.16]]) {
@@ -945,6 +979,25 @@ function buildWestZones(shared) {
   spkCone.rotation.x = Math.PI / 2; spkCone.position.set(credX + 0.58, 0.83, credZ - 0.122); state.scene.add(spkCone);
   const spkTweet = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12), mustardMat);
   spkTweet.rotation.x = Math.PI / 2; spkTweet.position.set(credX + 0.58, 0.94, credZ - 0.122); state.scene.add(spkTweet);
+
+  // אוזניות על הרמקול בפינת המוזיקה
+  placeModel('./assets/models/headphones.glb', credX + 0.58, 1.02, credZ - 0.02, {
+    maxSize: 0.23,
+    rotY: -0.45
+  });
+
+  // גיטרה שעונה בפינת המוזיקה עם פריטת אקורד
+  placeModel('./assets/models/guitar.glb', -6.54, 0, 5.45, {
+    height: 1.08,
+    rotY: Math.PI * 0.72,
+    rotX: -0.14,
+    col: [0.4, 1.05, 0.35]
+  });
+  const guitarHit = makeBox(0.45, 1.08, 0.45, new THREE.MeshBasicMaterial({ visible: false }), -6.54, 0.54, 5.45, false, false);
+  registerInteractable(guitarHit, '🎸 פרוט על הגיטרה', () => {
+    playGuitarStrum();
+    showToast('🎸 פריטה חמימה בסלון!');
+  }, 4.5);
 
   const crateX = credX + 0.18, crateZ = credZ - 0.01;
   const crateGrp = new THREE.Group(); crateGrp.position.set(crateX, 0.72, crateZ); state.scene.add(crateGrp);
@@ -1021,16 +1074,44 @@ function buildWestZones(shared) {
   const roundRug = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.014, 28), new THREE.MeshStandardMaterial({ color: 0xe2d9cb, roughness: 0.96 }));
   roundRug.position.set(-5.45, 0.007, 3.85); roundRug.receiveShadow = true; state.scene.add(roundRug);
 
+  // מנורת עמידה מעוצבת ליד פינת הקריאה
+  placeModel('./assets/models/floor_lamp.glb', -6.48, 0, 3.72, {
+    height: 1.72,
+    col: [0.35, 1.72, 0.35]
+  });
+  const floorLampLight = new THREE.PointLight(0xffdfb0, 6.5, 7, 1.5);
+  floorLampLight.position.set(-6.48, 1.56, 3.72);
+  state.scene.add(floorLampLight);
+  let floorLampOn = true;
+  const lampHit = makeBox(0.42, 1.72, 0.42, new THREE.MeshBasicMaterial({ visible: false }), -6.48, 0.86, 3.72, false, false);
+  registerInteractable(lampHit, () => (floorLampOn ? '🛋️ כבה מנורת קריאה' : '💡 הדלק מנורת קריאה'), () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל למנורה'); return; }
+    floorLampOn = !floorLampOn;
+    playClickSound(1100);
+    floorLampLight.intensity = floorLampOn ? 6.5 : 0;
+  }, 4.5);
+  addUpdater(() => {
+    floorLampLight.intensity = (floorLampOn && state.powerOn) ? 6.5 : 0;
+  });
+
+  // כורסת פינת הקריאה (מודל armchair.glb + גיבוי)
   const readChair = new THREE.Group(); readChair.position.set(-5.45, 0, 3.85); readChair.rotation.y = Math.PI * 0.15; state.scene.add(readChair);
   for (const [lx, lz] of [[-0.28, -0.26], [0.28, -0.26], [-0.28, 0.26], [0.28, 0.26]]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.22, 8), oak);
     leg.position.set(lx, 0.11, lz); leg.castShadow = true; readChair.add(leg);
   }
-  const rSeat = makeRoundedBox(0.72, 0.18, 0.70, 0.06, oliveMat, 0, 0.31, 0, { parent: readChair });
+  makeRoundedBox(0.72, 0.18, 0.70, 0.06, oliveMat, 0, 0.31, 0, { parent: readChair });
   makeRoundedBox(0.70, 0.46, 0.18, 0.07, oliveMat, 0, 0.60, -0.26, { parent: readChair, rotX: -0.15 });
   for (const ax of [-0.33, 0.33]) makeRoundedBox(0.09, 0.26, 0.62, 0.035, oak, ax, 0.47, -0.02, { parent: readChair });
-  addCollider(-5.45, 0.45, 3.85, 0.78, 0.9, 0.78);
-  registerInteractable(rSeat, '📖 שב בפינת הקריאה', () => {
+  addCollider(-5.45, 0.45, 3.85, 0.82, 0.9, 0.82);
+
+  placeModel('./assets/models/armchair.glb', -5.45, 0, 3.85, {
+    height: 0.92,
+    rotY: Math.PI * 0.15,
+    fallback: readChair
+  });
+  const readHit = makeBox(0.84, 0.88, 0.84, new THREE.MeshBasicMaterial({ visible: false }), -5.45, 0.44, 3.85, false, false);
+  registerInteractable(readHit, '📖 שב בפינת הקריאה', () => {
     sitPlayer({ seatPos: new THREE.Vector3(-5.42, 1.15, 3.88), yaw: Math.PI, pitch: 0, toast: '📖 זמן למוזיקה טובה וספר' });
   }, 4.2);
 
@@ -1454,7 +1535,7 @@ export function buildLivingRoom() {
   addCollider(3.38, 0.48, tvZ, 0.96, 0.96, 2.58);
 
   // ==========================================
-  // 5. שולחן קפה אינטראקטיבי (קערת פופקורן + שעון חול + אלבום + תחתיות)
+  // 5. שולחן קפה אינטראקטיבי + כורסה מעוצבת מול הקמין
   // ==========================================
   const tableX = 4.92, tableZ = tvZ;
   makeRoundedBox(0.82, 0.045, 1.38, 0.14, oak, tableX, 0.42, tableZ, { col: true });
@@ -1575,6 +1656,7 @@ export function buildLivingRoom() {
     coaster.position.set(tableX + cx, 0.448, tableZ + cz); state.scene.add(coaster);
   }
 
+  // כורסה מול הקמין (מודל armchair.glb + גיבוי)
   const chair = new THREE.Group();
   chair.position.set(4.32, 0, 0.85);
   chair.rotation.y = Math.PI * 0.34;
@@ -1584,12 +1666,19 @@ export function buildLivingRoom() {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.22, 8), oak);
     leg.position.set(lx, 0.11, lz); leg.castShadow = true; chair.add(leg);
   }
-  const cSeat = makeRoundedBox(0.74, 0.18, 0.72, 0.06, cushionFabric, 0, 0.31, 0, { parent: chair });
+  makeRoundedBox(0.74, 0.18, 0.72, 0.06, cushionFabric, 0, 0.31, 0, { parent: chair });
   makeRoundedBox(0.72, 0.46, 0.18, 0.07, sofaFabric, 0, 0.6, -0.27, { parent: chair, rotX: -0.15 });
   for (const ax of [-0.34, 0.34]) makeRoundedBox(0.1, 0.28, 0.66, 0.04, oak, ax, 0.48, -0.02, { parent: chair });
   makeRoundedBox(0.28, 0.26, 0.1, 0.05, mustardMat, 0.06, 0.54, -0.12, { parent: chair, rotZ: -0.1 });
-  addCollider(4.32, 0.45, 0.85, 0.8, 0.9, 0.8);
-  registerInteractable(cSeat, '🪑 שב בכורסה מול הקמין', () => {
+  addCollider(4.32, 0.45, 0.85, 0.84, 0.9, 0.84);
+
+  placeModel('./assets/models/armchair.glb', 4.32, 0, 0.85, {
+    height: 0.94,
+    rotY: Math.PI * 0.34,
+    fallback: chair
+  });
+  const chairHit = makeBox(0.86, 0.9, 0.86, new THREE.MeshBasicMaterial({ visible: false }), 4.32, 0.45, 0.85, false, false);
+  registerInteractable(chairHit, '🪑 שב בכורסה מול הקמין', () => {
     sitPlayer({ seatPos: new THREE.Vector3(4.38, 1.15, 0.85), yaw: -Math.PI * 0.38, pitch: 0, toast: '🔥 חמים ונעים מול האש' });
   });
 
