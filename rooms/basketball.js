@@ -124,7 +124,7 @@ export function initBasketball() {
   court.receiveShadow = true;
   state.scene.add(court);
 
-  // --- 2. כלוב רשת מלא מ-4 כיוונים (גובה 4 מ׳) עם פתח כניסה מערבי ---
+  // --- 2. כלוב רשת עם 2 פתחים: כניסה ממערב + יציאה לצפון (להקפת החצר) ---
   const cageH = 4.0;
   const netMat = new THREE.MeshBasicMaterial({
     color: 0x1e293b, wireframe: true, transparent: true, opacity: 0.36
@@ -159,9 +159,21 @@ export function initBasketball() {
     addCollider(x, cageH / 2, midZ, 0.16, cageH, len);
   };
 
+  // דרום ומזרח סגורים
   addFenceWallZ(minX, maxX, maxZ);
-  addFenceWallZ(minX, maxX, minZ);
   addFenceWallX(minZ, maxZ, maxX);
+
+  // צפון עם פתח יציאה (x = 10.0..12.4) לצד המזרחי של הבית והבריכה
+  addFenceWallZ(minX, 10.0, minZ);
+  addFenceWallZ(12.4, maxX, minZ);
+  makeBox(2.45, 0.08, 0.08, matteBlack, 11.2, 2.45, minZ, false, true);
+  makeBox(2.45, 0.06, 0.06, matteBlack, 11.2, cageH, minZ, false, false);
+  const topNorthNet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, cageH - 2.45, 6, 4), netMat);
+  topNorthNet.position.set(11.2, 2.45 + (cageH - 2.45) / 2, minZ);
+  topNorthNet.userData.ignoreRaycast = true;
+  state.scene.add(topNorthNet);
+
+  // מערב עם פתח כניסה (z = 7.6..9.8)
   addFenceWallX(minZ, 7.6, minX);
   addFenceWallX(9.8, maxZ, minX);
   makeBox(0.08, 0.08, 2.25, matteBlack, minX, 2.45, 8.7, false, true);
@@ -307,7 +319,7 @@ export function initBasketball() {
     balls.push(item);
   });
 
-  // --- 7. מד תזמון זריקה חכם (Sweet Spot תלוי מרחק + חשיבות לכיוון) ---
+  // --- 7. מד תזמון זריקה מאוזן ---
   const chargeWrap = document.getElementById('charge-wrap');
   const sweetZoneEl = document.createElement('div');
   sweetZoneEl.id = 'bb-sweet-zone';
@@ -333,15 +345,14 @@ export function initBasketball() {
     toHoop.normalize();
 
     const dot = lookDir.dot(toHoop);
-    if (dot < 0.65) return null;
+    if (dot < 0.62) return null;
 
-    // סטיית כיוון ימינה/שמאלה ביחס לסל
     const crossY = toHoop.x * lookDir.z - toHoop.z * lookDir.x;
     const aimAngle = Math.atan2(crossY, dot);
 
-    // אזור ירוק שמתרחק ומתכווץ ככל שמתרחקים לקשת השלוש
-    const sweetCenter = THREE.MathUtils.clamp(0.46 + (dist - 1.5) * 0.075, 0.52, 0.84);
-    const sweetHalf = dist < 3.2 ? 0.082 : (dist < 4.5 ? 0.058 : 0.042);
+    // אזור ירוק נוח יותר מקרוב ומאתגר יותר משלוש
+    const sweetCenter = THREE.MathUtils.clamp(0.46 + (dist - 1.5) * 0.072, 0.52, 0.82);
+    const sweetHalf = dist < 3.2 ? 0.115 : (dist < 4.5 ? 0.088 : 0.068);
     return { dist, sweetCenter, sweetHalf, aimAngle };
   };
 
@@ -373,34 +384,31 @@ export function initBasketball() {
     const err = power - ctx.sweetCenter;
     const absErr = Math.abs(err);
 
-    // סטיית כיוון: אם כיוונת בטווח 7 מעלות זה סלחני, מעבר לזה הכדור סוטה הצידה
-    const deadzone = 0.12;
+    // סלחנות כיוון של ~10 מעלות, מעבר לזה הכדור סוטה הצידה
+    const deadzone = 0.18;
     const excessAim = Math.abs(ctx.aimAngle) > deadzone
       ? Math.sign(ctx.aimAngle) * (Math.abs(ctx.aimAngle) - deadzone)
       : 0;
-    const aimOffsetX = -Math.sin(excessAim) * ctx.dist * 0.72;
+    const aimOffsetX = -Math.sin(excessAim) * ctx.dist * 0.48;
 
     let tx = hoopX + aimOffsetX;
     let ty = rimY + 0.08;
     let tz = rimZ;
 
-    if (absErr <= ctx.sweetHalf && Math.abs(aimOffsetX) < 0.16) {
-      // תזמון + כיוון מעולים: קשת נקייה לטבעת
+    if (absErr <= ctx.sweetHalf && Math.abs(aimOffsetX) < 0.20) {
       tz = rimZ;
       ty = rimY + 0.06;
-    } else if (absErr <= ctx.sweetHalf + 0.10) {
-      // כמעט: פגיעה בטבעת או בלוח (קלאנק — סיכוי קטן שייכנס במזל)
-      const lucky = Math.random() < 0.25 && Math.abs(aimOffsetX) < 0.22;
-      tx += (Math.random() - 0.5) * (lucky ? 0.14 : 0.36);
-      tz = rimZ + (err > 0 ? 0.26 : -0.26);
-      ty = rimY + 0.14;
+    } else if (absErr <= ctx.sweetHalf + 0.12) {
+      const lucky = Math.random() < 0.42 && Math.abs(aimOffsetX) < 0.25;
+      tx += (Math.random() - 0.5) * (lucky ? 0.12 : 0.34);
+      tz = rimZ + (err > 0 ? 0.24 : -0.24);
+      ty = rimY + 0.13;
       playSimpleTone(180, 115, 0.09, 0.05);
       showToast(err > 0 ? '😬 קצת חזק מדי!' : '😬 קצת חלש מדי!');
     } else {
-      // רחוק מהירוק: החטאה ברורה
-      tx += (Math.random() - 0.5) * 0.65;
-      tz = rimZ + (err > 0 ? 0.68 : -0.92);
-      ty = rimY + (err > 0 ? 0.45 : -0.35);
+      tx += (Math.random() - 0.5) * 0.6;
+      tz = rimZ + (err > 0 ? 0.65 : -0.88);
+      ty = rimY + (err > 0 ? 0.42 : -0.35);
       streak = 0;
       drawScore();
       showToast(err > 0 ? '💨 חזק מדי!' : '💨 קצר מדי!');
