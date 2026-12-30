@@ -1,5 +1,5 @@
 import {
-  THREE, state, createTex, addCollider, registerInteractable,
+  THREE, state, createTex, addCollider, addRamp, registerInteractable,
   addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import {
@@ -30,6 +30,32 @@ function loadRepeatingTex(mat, url, rx = 1, ry = 1) {
     mat.needsUpdate = true;
     if (fallback && fallback !== tex) fallback.dispose();
   });
+}
+
+function createPoolTileTex() {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const cols = ['#0284c7', '#0369a1', '#0ea5e9', '#38bdf8', '#075985'];
+  const step = 32;
+  for (let y = 0; y < 256; y += step) {
+    for (let x = 0; x < 256; x += step) {
+      ctx.fillStyle = cols[((x / step) * 3 + (y / step) * 5) % cols.length];
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(x + 2, y + 2, step - 4, 4);
+    }
+  }
+  ctx.strokeStyle = 'rgba(224,242,254,0.45)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 256; i += step) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function placeRock(variant, x, y, z, maxSize = 0.65, rotY = 0) {
@@ -137,7 +163,7 @@ function buildRoof(mats) {
 
     const sitHit = makeBox(1.85, 0.45, 0.76, new THREE.MeshBasicMaterial({ visible: false }), 3.6, 10.78, lz, false, false);
     registerInteractable(sitHit, '☀️ שכב במיטת השיזוף', () => {
-      sitPlayer({ seatPos: new THREE.Vector3(3.15, 11.24, lz), yaw: -Math.PI / 2, pitch: 0.45, isBed: true, toast: '☀️ תופס צבע על הגג!' });
+      sitPlayer({ seatPos: new THREE.Vector3(3.15, 11.24, lz), yaw: -Math.PI / 2, pitch: 0.45, isBed: true, standLabel: '☀️ קום ממיטת השיזוף', toast: '☀️ תופס צבע על הגג!' });
     }, 4.5);
   }
 
@@ -262,7 +288,7 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
 }
 
 // ==========================================
-// 3. אזור הבריכה: דק, תאורה תת-מימית, מיטות שיזוף + שמשייה, מקלחת חוץ
+// 3. אזור הבריכה המשופץ: אגן שקוע עם פסיפס, מדרגות, שחייה ומקלחת חוץ
 // ==========================================
 function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   const { oak, darkWood, marble, matteBlack, chrome } = mats;
@@ -280,64 +306,86 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   const pMinX = -1.8, pMaxX = 5.4, pMinZ = -13.1, pMaxZ = -8.7;
   const pCx = (pMinX + pMaxX) / 2, pCz = (pMinZ + pMaxZ) / 2;
   const pW = pMaxX - pMinX, pD = pMaxZ - pMinZ;
+  const floorY = -1.22;
+  const depth = deckTopY - floorY;
 
-  makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMinZ - 0.11, 1.6, false, true);
-  makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMaxZ + 0.11, 1.6, false, true);
-  makeWorldBox(0.22, 0.035, pD, marble, pMinX - 0.11, 0.095, pCz, 1.6, false, true);
-  makeWorldBox(0.22, 0.035, pD, marble, pMaxX + 0.11, 0.095, pCz, 1.6, false, true);
+  // מסגרת שיש סביב הבריכה
+  makeWorldBox(pW + 0.44, 0.04, 0.24, marble, pCx, 0.098, pMinZ - 0.12, 1.6, false, true);
+  makeWorldBox(pW + 0.44, 0.04, 0.24, marble, pCx, 0.098, pMaxZ + 0.12, 1.6, false, true);
+  makeWorldBox(0.24, 0.04, pD, marble, pMinX - 0.12, 0.098, pCz, 1.6, false, true);
+  makeWorldBox(0.24, 0.04, pD, marble, pMaxX + 0.12, 0.098, pCz, 1.6, false, true);
 
-  const poolFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(pW, pD),
-    new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
-  );
-  poolFloor.rotation.x = -Math.PI / 2;
-  poolFloor.position.set(pCx, -0.01, pCz);
-  state.scene.add(poolFloor);
+  // אגן שקוע מצופה אריחי פסיפס תכלת (קרקעית + 4 קירות פנימיים)
+  const poolTileTex = createPoolTileTex();
+  const poolTileMat = new THREE.MeshStandardMaterial({ map: poolTileTex, roughness: 0.32, metalness: 0.05 });
 
-  makeBox(1.15, 0.05, 0.42, marble, 4.78, 0.015, -8.92, false, false);
-  makeBox(1.15, 0.03, 0.72, marble, 4.78, 0.005, -9.12, false, false);
+  makeWorldBox(pW, 0.12, pD, poolTileMat, pCx, floorY - 0.06, pCz, 1.1, false, true);
+  makeWorldBox(pW, depth, 0.16, poolTileMat, pCx, floorY + depth / 2, pMinZ - 0.08, 1.1, true, true);
+  makeWorldBox(pW, depth, 0.16, poolTileMat, pCx, floorY + depth / 2, pMaxZ + 0.08, 1.1, true, true);
+  makeWorldBox(0.16, depth, pD, poolTileMat, pMinX - 0.08, floorY + depth / 2, pCz, 1.1, true, true);
+  makeWorldBox(0.16, depth, pD, poolTileMat, pMaxX + 0.08, floorY + depth / 2, pCz, 1.1, true, true);
 
+  // 3 מדרגות שקועות בפינה הדרום-מזרחית + רמפה ליציאה חלקה בהליכה
+  const stepX = 4.78;
+  makeWorldBox(1.22, 0.32, 0.44, poolTileMat, stepX, floorY + 0.16, -9.78, 1.0, false, true);
+  makeWorldBox(1.22, 0.64, 0.44, poolTileMat, stepX, floorY + 0.32, -9.34, 1.0, false, true);
+  makeWorldBox(1.22, 0.96, 0.44, poolTileMat, stepX, floorY + 0.48, -8.90, 1.0, false, true);
+  addRamp(4.15, 5.4, -10.05, -8.65, floorY, deckTopY, 'z', 1);
+
+  // פסי תאורה תת-מימיים לאורך הדפנות
   const poolLedMat = new THREE.MeshStandardMaterial({
-    color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.0, roughness: 0.2
+    color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.25, roughness: 0.2
   });
   nightEmissives.push(poolLedMat);
-  makeBox(pW - 0.2, 0.025, 0.04, poolLedMat, pCx, 0.025, pMinZ + 0.04, false, false);
-  makeBox(pW - 0.2, 0.025, 0.04, poolLedMat, pCx, 0.025, pMaxZ - 0.04, false, false);
+  makeBox(pW - 0.25, 0.04, 0.03, poolLedMat, pCx, -0.32, pMinZ + 0.02, false, false);
+  makeBox(pW - 0.25, 0.04, 0.03, poolLedMat, pCx, -0.32, pMaxZ - 0.02, false, false);
 
-  const poolGlowLight = new THREE.PointLight(0x22d3ee, 0, 11, 1.5);
-  poolGlowLight.position.set(pCx, 0.75, pCz);
+  const poolGlowLight = new THREE.PointLight(0x22d3ee, 2.0, 12, 1.4);
+  poolGlowLight.position.set(pCx, -0.25, pCz);
   state.scene.add(poolGlowLight);
-  nightLights.push({ light: poolGlowLight, max: 6.5 });
+  nightLights.push({ light: poolGlowLight, max: 9.0 });
 
-  const poolW = new THREE.Mesh(
-    new THREE.PlaneGeometry(pW, pD),
-    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.78, roughness: 0.12, metalness: 0.1 })
-  );
+  // פני המים שקופים משני הצדדים (כדי שאפשר יהיה לראות גם בצלילה)
+  const poolWaterMat = new THREE.MeshStandardMaterial({
+    color: 0x0ea5e9,
+    transparent: true,
+    opacity: 0.62,
+    roughness: 0.08,
+    metalness: 0.14,
+    side: THREE.DoubleSide
+  });
+  const poolW = new THREE.Mesh(new THREE.PlaneGeometry(pW, pD, 1, 1), poolWaterMat);
   poolW.rotation.x = -Math.PI / 2;
-  poolW.position.set(pCx, 0.055, pCz);
+  poolW.position.set(pCx, 0.035, pCz);
+  poolW.userData.ignoreRaycast = true;
   state.scene.add(poolW);
 
+  // סולם כרום בירידה למים + גלגל ים צף
   for (const lx of [4.65, 5.10]) {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.92, 8), chrome);
-    rail.position.set(lx, 0.52, -8.62); state.scene.add(rail);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.35, 8), chrome);
+    rail.position.set(lx, 0.16, -8.62); state.scene.add(rail);
   }
-  makeBox(0.45, 0.024, 0.05, chrome, 4.875, 0.36, -8.62, false, false);
+  for (const ry of [-0.42, -0.08, 0.36]) {
+    makeBox(0.45, 0.024, 0.05, chrome, 4.875, ry, -8.62, false, false);
+  }
 
   const floatie = new THREE.Mesh(
     new THREE.TorusGeometry(0.42, 0.14, 12, 24),
     new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3 })
   );
   floatie.rotation.x = Math.PI / 2;
-  floatie.position.set(0.8, 0.11, -11.0);
+  floatie.position.set(0.8, 0.06, -11.0);
   state.scene.add(floatie);
-  addUpdater((dt, t) => {
-    floatie.position.y = 0.11 + Math.sin(t * 2.2) * 0.025;
+  addUpdater((_dt, t) => {
+    poolW.position.y = 0.035 + Math.sin(t * 1.8) * 0.012;
+    floatie.position.y = 0.06 + Math.sin(t * 2.2) * 0.025;
     floatie.position.x = 0.8 + Math.sin(t * 0.5) * 0.45;
     floatie.rotation.z = Math.sin(t * 1.4) * 0.12;
   });
 
-  state.refs.pool = { mesh: poolW, minX: pMinX, maxX: pMaxX, minZ: pMinZ, maxZ: pMaxZ };
+  state.refs.pool = { mesh: poolW, minX: pMinX, maxX: pMaxX, minZ: pMinZ, maxZ: pMaxZ, floorY, waterY: 0.04 };
 
+  // --- מיטות שיזוף + שמשייה על הרחבה המזרחית של הבריכה ---
   const lX = 8.15;
   for (const lz of [-9.75, -12.05]) {
     const fb = new THREE.Group();
@@ -354,7 +402,7 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
 
     const sitHit = makeBox(1.85, 0.48, 0.76, new THREE.MeshBasicMaterial({ visible: false }), lX, deckTopY + 0.28, lz, false, false);
     registerInteractable(sitHit, '☀️ שכב ליד הבריכה', () => {
-      sitPlayer({ seatPos: new THREE.Vector3(lX + 0.35, deckTopY + 0.72, lz), yaw: Math.PI / 2, pitch: 0.32, isBed: true, toast: '🏖️ רגל על רגל ליד הבריכה!' });
+      sitPlayer({ seatPos: new THREE.Vector3(lX + 0.35, deckTopY + 0.72, lz), yaw: Math.PI / 2, pitch: 0.32, isBed: true, standLabel: '☀️ קום ממיטת השיזוף', toast: '🏖️ רגל על רגל ליד הבריכה!' });
     }, 4.5);
   }
 
@@ -381,10 +429,14 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
     showToast('🧊 מרענן! מושלם אחרי שחייה');
   }, 4.2);
 
+  // --- מקלחת חוץ משודרגת (זרם מים רציף + טיפות + טבעות התזה + משטח ניקוז) ---
   const shX = 6.05, shZ = -6.18;
   for (let i = 0; i < 6; i++) {
     makeBox(0.11, 2.22, 0.04, darkWood, shX - 0.35 + i * 0.14, deckTopY + 1.11, shZ, false, true);
   }
+  // משטח ניקוז מעץ מתחת למקלחת
+  makeRoundedBox(0.86, 0.035, 0.86, 0.015, oak, shX, deckTopY + 0.018, shZ - 0.44);
+
   makeBox(0.03, 1.98, 0.03, chrome, shX, deckTopY + 1.05, shZ - 0.05, false, true);
   makeTube([[shX, deckTopY + 2.02, shZ - 0.05], [shX, deckTopY + 2.18, shZ - 0.18], [shX, deckTopY + 2.12, shZ - 0.42]], 0.014, chrome, { tubularSegments: 10, radialSegments: 7 });
   const shHead = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.035, 14), chrome);
@@ -392,17 +444,44 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   const shHandle = makeRoundedBox(0.14, 0.05, 0.06, 0.01, chrome, shX, deckTopY + 1.12, shZ - 0.08);
   addCollider(shX, deckTopY + 1.1, shZ, 0.85, 2.2, 0.2);
 
-  const shDrops = [];
-  const dropMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.78 });
   const shStreamGrp = new THREE.Group();
   shStreamGrp.visible = false;
   state.scene.add(shStreamGrp);
-  for (let i = 0; i < 10; i++) {
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 6), dropMat);
-    d.position.set(shX + (Math.random() - 0.5) * 0.16, deckTopY + 0.2 + Math.random() * 1.8, shZ - 0.42 + (Math.random() - 0.5) * 0.16);
+
+  // קונוס מים רציף חצי-שקוף + 18 קווי זרימה מהירים + 2 טבעות התזה על הרצפה
+  const sprayCone = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.24, 2.02, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+  );
+  sprayCone.position.set(shX, deckTopY + 1.06, shZ - 0.42);
+  sprayCone.userData.ignoreRaycast = true;
+  shStreamGrp.add(sprayCone);
+
+  const shDrops = [];
+  const dropMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72, depthWrite: false });
+  for (let i = 0; i < 18; i++) {
+    const ang = (i * Math.PI * 2) / 18;
+    const rad = 0.03 + (i % 3) * 0.045;
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.28, 5), dropMat);
     d.userData.ignoreRaycast = true;
+    d.userData.ang = ang;
+    d.userData.rad = rad;
+    d.userData.phase = Math.random();
     shStreamGrp.add(d);
     shDrops.push(d);
+  }
+
+  const splashRings = [];
+  for (let i = 0; i < 2; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.14, 18),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(shX, deckTopY + 0.042, shZ - 0.42);
+    ring.userData.ignoreRaycast = true;
+    shStreamGrp.add(ring);
+    splashRings.push(ring);
   }
 
   let outShowerOn = false;
@@ -413,11 +492,23 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
     showToast(outShowerOn ? '🚿 שטיפה מרעננת אחרי הבריכה!' : '🚿 מקלחת החוץ נסגרה');
   }, 4.2);
 
-  addUpdater((dt) => {
+  addUpdater((dt, t) => {
     if (!outShowerOn) return;
+    sprayCone.scale.set(1 + Math.sin(t * 18) * 0.04, 1, 1 + Math.cos(t * 16) * 0.04);
     shDrops.forEach((d) => {
-      d.position.y -= dt * 3.8;
-      if (d.position.y < deckTopY + 0.08) d.position.y = deckTopY + 2.02;
+      d.userData.phase = (d.userData.phase + dt * 2.2) % 1;
+      const u = d.userData.phase;
+      const spread = d.userData.rad * (0.85 + u * 1.35);
+      d.position.set(
+        shX + Math.cos(d.userData.ang) * spread,
+        deckTopY + 2.04 - u * 1.96,
+        shZ - 0.42 + Math.sin(d.userData.ang) * spread
+      );
+    });
+    splashRings.forEach((r, i) => {
+      const p = (t * 2.4 + i * 0.5) % 1;
+      r.scale.setScalar(0.5 + p * 2.2);
+      r.material.opacity = (1 - p) * 0.55;
     });
   });
 
@@ -736,10 +827,14 @@ export function buildUpperAndYard() {
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, -0.02, cz); mesh.receiveShadow = true;
     state.scene.add(mesh);
   };
+  // דשא מפוצל נקי סביב הבית וסביב אגן הבריכה השקוע (כדי שלא יהיה דשא בתוך המים)
   addGrassRect(-17, 17, 6.0, 17);
-  addGrassRect(-17, 17, -17, -6.0);
   addGrassRect(-17, -7.0, -6.0, 6.0);
   addGrassRect(7.0, 17, -6.0, 6.0);
+  addGrassRect(-17, 17, -17, -13.1);
+  addGrassRect(-17, 17, -8.7, -6.0);
+  addGrassRect(-17, -1.8, -13.1, -8.7);
+  addGrassRect(5.4, 17, -13.1, -8.7);
 
   const nightEmissives = [];
   const nightLights = [];
@@ -779,7 +874,7 @@ export function buildUpperAndYard() {
     st.rotation.y = i >= 5 ? -0.65 : 0;
   });
 
-  // 8. פינת המדורה, הערסל, תיבת הדואר וסככת האופניים (מתוך yard_west.js)
+  // 8. פינת המדורה, הערסל, תיבת הדואר וסככת האופניים
   buildYardWest(mats);
 
   // 9. ערוגות מוגבהות, עצים, שיחים וסלעים
