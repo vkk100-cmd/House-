@@ -414,6 +414,7 @@ function findDrawerInfo(obj) {
 const arcDots = [];
 let charging = false;
 let chargeVal = 0;
+let chargeDir = 1;
 const placeRaycaster = new THREE.Raycaster();
 placeRaycaster.far = 3.4;
 
@@ -727,7 +728,7 @@ function setupControls(canvas) {
   btnThrow.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!state.heldItem) return;
-    charging = true; chargeVal = 0;
+    charging = true; chargeVal = 0; chargeDir = 1;
     document.getElementById('charge-wrap').classList.remove('hidden');
     if (state.onChargeUpdate) state.onChargeUpdate(true, 0, state.heldItem);
   });
@@ -1069,7 +1070,12 @@ function updatePickables(dt) {
       .addScaledVector(up, -0.2);
 
     if (charging) {
-      chargeVal = Math.min(1, chargeVal + dt * 1.15);
+      // מד עוצמה הלוך-חזור (עולה ויורד כדי שצריך לתזמן את השחרור)
+      const spd = state.heldItem.isBasketball ? 1.48 : 1.15;
+      chargeVal += chargeDir * dt * spd;
+      if (chargeVal >= 1) { chargeVal = 1; chargeDir = -1; }
+      else if (chargeVal <= 0) { chargeVal = 0; chargeDir = 1; }
+
       document.getElementById('charge-fill').style.width = (chargeVal * 100) + '%';
       if (state.onChargeUpdate) state.onChargeUpdate(true, chargeVal, state.heldItem);
       const v0 = getThrowVelocity(Math.max(0.32, chargeVal));
