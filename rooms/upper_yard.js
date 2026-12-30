@@ -3,31 +3,182 @@ import {
   addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import {
-  getMats, makeBox, makeRoundedBox
+  getMats, makeBox, makeRoundedBox, placeModel
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
+
+const TREE_MODELS = [
+  './assets/models/tree_1.glb',
+  './assets/models/tree_2.glb',
+  './assets/models/tree_3.glb'
+];
 
 function buildTree(x, z, scale = 1) {
   const grp = new THREE.Group();
   grp.position.set(x, 0, z);
-  grp.scale.setScalar(scale);
   state.scene.add(grp);
+
+  const fallback = new THREE.Group();
+  fallback.scale.setScalar(scale);
+  grp.add(fallback);
 
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.20, 0.30, 2.4, 8),
     new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.95 })
   );
-  trunk.position.y = 1.2; trunk.castShadow = true; grp.add(trunk);
+  trunk.position.y = 1.2; trunk.castShadow = true; fallback.add(trunk);
 
   const foliage1 = new THREE.MeshStandardMaterial({ color: 0x2d6a31, roughness: 0.9 });
   const foliage2 = new THREE.MeshStandardMaterial({ color: 0x3b8240, roughness: 0.88 });
   const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), foliage1);
-  c1.position.set(0, 3.1, 0); c1.castShadow = true; grp.add(c1);
+  c1.position.set(0, 3.1, 0); c1.castShadow = true; fallback.add(c1);
   const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), foliage2);
-  c2.position.set(0.65, 2.75, 0.45); grp.add(c2);
+  c2.position.set(0.65, 2.75, 0.45); fallback.add(c2);
   const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), foliage2);
-  c3.position.set(-0.6, 2.65, -0.35); grp.add(c3);
-  addCollider(x, 1.2, z, 0.6 * scale, 2.4 * scale, 0.6 * scale);
+  c3.position.set(-0.6, 2.65, -0.35); fallback.add(c3);
+
+  addCollider(x, 1.2, z, 0.65 * scale, 2.6 * scale, 0.65 * scale);
+
+  const idx = Math.abs(Math.round(x * 3 + z * 5)) % TREE_MODELS.length;
+  placeModel(TREE_MODELS[idx], 0, 0, 0, {
+    parent: grp,
+    height: 4.8 * scale,
+    rotY: (x + z) * 0.7,
+    alphaTest: 0.4,
+    fallback
+  });
+}
+
+function buildYardDog() {
+  const waypoints = [
+    new THREE.Vector3(-9.5, 0, 4.2),
+    new THREE.Vector3(-9.8, 0, -2.5),
+    new THREE.Vector3(-8.8, 0, -7.8),
+    new THREE.Vector3(-3.2, 0, -7.3),
+    new THREE.Vector3(8.8, 0, -7.3),
+    new THREE.Vector3(9.6, 0, -2.0),
+    new THREE.Vector3(9.6, 0, 3.2)
+  ];
+
+  let wpIdx = 3;
+  let dirStep = 1;
+  let mode = 'idle'; // 'walk' | 'idle' | 'sit'
+  let timer = 2.5;
+  let happyTimer = 0;
+
+  let mixer = null;
+  let curAction = null;
+  const clips = { walk: null, idle: null, sit: null, happy: null };
+
+  const playClip = (clip, speed = 1) => {
+    if (!mixer || !clip) return;
+    const next = mixer.clipAction(clip);
+    if (curAction === next) {
+      next.timeScale = speed;
+      return;
+    }
+    next.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).play();
+    if (curAction) curAction.crossFadeTo(next, 0.35, true);
+    curAction = next;
+  };
+
+  const dogGrp = placeModel('./assets/models/pet_dog.glb', waypoints[wpIdx].x, 0, waypoints[wpIdx].z, {
+    height: 0.76,
+    noCache: true,
+    onLoad: (_wrapper, animations, model) => {
+      if (!animations.length) return;
+      mixer = new THREE.AnimationMixer(model);
+      const findClip = (rx) => animations.find((a) => rx.test(a.name));
+      clips.walk = findClip(/walk|trot|run|gallop/i) || animations[0];
+      clips.idle = findClip(/idle|stand|breath/i) || animations[0];
+      clips.sit = findClip(/sit|lie|rest|sleep/i) || clips.idle;
+      clips.happy = findClip(/jump|bark|eat|attack|happy|play/i) || clips.idle;
+      playClip(clips.idle);
+    }
+  });
+
+  const hit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.8, 1.05),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hit.position.y = 0.4;
+  dogGrp.add(hit);
+
+  const barkQuips = [
+    '🐶 האו! הכלב מקשקש בזנב בשמחה',
+    '🐶 ליטוף מעולה! הוא ממש אוהב אותך',
+    '🐶 האו האו! נראה שהוא רוצה לשחק בחצר',
+    '🐶 *גרגור מרוצה* — כלב טוב!'
+  ];
+  let barkIdx = 0;
+
+  registerInteractable(hit, '🐶 לטף את הכלב', () => {
+    playSimpleTone(420, 620, 0.09, 0.08);
+    setTimeout(() => playSimpleTone(480, 700, 0.11, 0.08), 110);
+    happyTimer = 2.6;
+    mode = 'idle';
+    timer = 3.2;
+    playClip(clips.happy || clips.idle, 1.15);
+    showToast(barkQuips[barkIdx % barkQuips.length]);
+    barkIdx++;
+  }, 4.5);
+
+  const targetPos = waypoints[wpIdx].clone();
+  addUpdater((dt) => {
+    if (mixer) mixer.update(dt);
+
+    const p = state.player.pos;
+    const distPlayer = Math.hypot(p.x - dogGrp.position.x, p.z - dogGrp.position.z);
+
+    if (happyTimer > 0) {
+      happyTimer = Math.max(0, happyTimer - dt);
+      const lookAng = Math.atan2(p.x - dogGrp.position.x, p.z - dogGrp.position.z);
+      let diff = lookAng - dogGrp.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      dogGrp.rotation.y += diff * Math.min(1, dt * 6);
+      if (happyTimer === 0) playClip(clips.idle);
+      return;
+    }
+
+    if (mode === 'walk') {
+      const dx = targetPos.x - dogGrp.position.x;
+      const dz = targetPos.z - dogGrp.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.25) {
+        mode = Math.random() < 0.45 ? 'sit' : 'idle';
+        timer = 3.0 + Math.random() * 4.5;
+        playClip(mode === 'sit' ? clips.sit : clips.idle);
+      } else {
+        const speed = 1.45;
+        dogGrp.position.x += (dx / dist) * speed * dt;
+        dogGrp.position.z += (dz / dist) * speed * dt;
+        const desiredYaw = Math.atan2(dx, dz);
+        let diff = desiredYaw - dogGrp.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        dogGrp.rotation.y += diff * Math.min(1, dt * 5);
+      }
+    } else {
+      timer -= dt;
+      if (distPlayer < 3.6 && p.y < 1.5) {
+        const lookAng = Math.atan2(p.x - dogGrp.position.x, p.z - dogGrp.position.z);
+        let diff = lookAng - dogGrp.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        dogGrp.rotation.y += diff * Math.min(1, dt * 3.5);
+      }
+      if (timer <= 0) {
+        if (wpIdx <= 0) dirStep = 1;
+        else if (wpIdx >= waypoints.length - 1) dirStep = -1;
+        else if (Math.random() < 0.35) dirStep *= -1;
+        wpIdx = Math.max(0, Math.min(waypoints.length - 1, wpIdx + dirStep));
+        targetPos.copy(waypoints[wpIdx]);
+        mode = 'walk';
+        playClip(clips.walk, 1.0);
+      }
+    }
+  });
 }
 
 export function buildUpperAndYard() {
@@ -36,7 +187,7 @@ export function buildUpperAndYard() {
   const linenMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.92 });
 
   // ==========================================
-  // 1. גג (y = 10.5): ג׳קוזי ספא + פרגולה + מיטות שיזוף
+  // 1. גג (y = 10.5): ג׳קוזי ספא + פרגולה + מיטות שיזוף + אדניות
   // ==========================================
   makeRoundedBox(2.96, 0.88, 2.96, 0.04, darkWood, 3.6, 10.94, -1.8, { col: true });
   makeRoundedBox(1.24, 0.34, 0.50, 0.02, oak, 1.98, 10.67, -1.8, { col: true });
@@ -59,13 +210,29 @@ export function buildUpperAndYard() {
   registerInteractable(jWater, () => (state.refs.jacuzziOn ? '♨️ כבה בועות ג׳קוזי' : '♨️ הפעל ג׳קוזי'), () => { state.refs.jacuzziOn = !state.refs.jacuzziOn; });
 
   for (const lz of [2.1, 3.7]) {
-    makeRoundedBox(1.88, 0.24, 0.74, 0.03, oak, 3.6, 10.64, lz, { col: true });
-    const pad = makeRoundedBox(1.78, 0.09, 0.66, 0.04, linenMat, 3.6, 10.80, lz);
-    makeRoundedBox(0.46, 0.09, 0.64, 0.04, oliveMat, 2.9, 10.94, lz, { rotZ: -0.42 });
-    registerInteractable(pad, '☀️ שכב במיטת השיזוף', () => {
+    const fallbackLounger = new THREE.Group();
+    state.scene.add(fallbackLounger);
+    makeRoundedBox(1.88, 0.24, 0.74, 0.03, oak, 3.6, 10.64, lz, { parent: fallbackLounger });
+    makeRoundedBox(1.78, 0.09, 0.66, 0.04, linenMat, 3.6, 10.80, lz, { parent: fallbackLounger });
+    makeRoundedBox(0.46, 0.09, 0.64, 0.04, oliveMat, 2.9, 10.94, lz, { parent: fallbackLounger, rotZ: -0.42 });
+
+    addCollider(3.6, 10.8, lz, 1.88, 0.55, 0.78);
+    placeModel('./assets/models/sun_lounger.glb', 3.6, 10.5, lz, {
+      maxSize: 1.95,
+      rotY: Math.PI / 2,
+      fallback: fallbackLounger
+    });
+
+    const sitHit = makeBox(1.85, 0.45, 0.76, new THREE.MeshBasicMaterial({ visible: false }), 3.6, 10.78, lz, false, false);
+    registerInteractable(sitHit, '☀️ שכב במיטת השיזוף', () => {
       sitPlayer({ seatPos: new THREE.Vector3(3.15, 11.24, lz), yaw: -Math.PI / 2, pitch: 0.45, isBed: true, toast: '☀️ תופס צבע על הגג!' });
     }, 4.5);
   }
+
+  // אדניות עץ ירוקות בפינות הגג
+  placeModel('./assets/models/bush (3).glb', -5.7, 10.5, 4.9, { maxSize: 1.7, col: [1.6, 0.85, 0.65] });
+  placeModel('./assets/models/bush (3).glb', 5.8, 10.5, 4.9, { maxSize: 1.7, col: [1.6, 0.85, 0.65] });
+  placeModel('./assets/models/bush (3).glb', -5.7, 10.5, -5.0, { maxSize: 1.7, col: [1.6, 0.85, 0.65] });
 
   makeRoundedBox(0.46, 0.04, 0.46, 0.08, oak, 3.6, 10.92, 2.9);
   makeBox(0.06, 0.40, 0.06, matteBlack, 3.6, 10.70, 2.9);
@@ -77,7 +244,7 @@ export function buildUpperAndYard() {
   registerInteractable(drinkGrp, '🍹 לגום שייק טרופי', () => { playSimpleTone(420, 620, 0.16, 0.07); showToast('🍹 מנגו-פסיפלורה קר על הגג! החיים הטובים'); }, 4.2);
 
   // ==========================================
-  // 2. חצר מגודרת, בריכה, מנגל וטרמפולינה
+  // 2. חצר מגודרת, בריכה, מנגל, טרמפולינה, אופניים, מכונית וכלב
   // ==========================================
   const grassFallback = createTex('grass', 1, 1);
   const grassMat = new THREE.MeshStandardMaterial({ map: grassFallback, roughness: 0.95 });
@@ -112,22 +279,67 @@ export function buildUpperAndYard() {
   }
 
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x26592a, roughness: 0.9 });
+  let bushIdx = 0;
   for (let p = -14; p <= 14; p += 4) {
     makeBox(0.16, 2.1, 0.4, metal, p, 1.05, 16, false, false);
     makeBox(0.16, 2.1, 0.4, metal, p, 1.05, -16, false, false);
     makeBox(0.4, 2.1, 0.16, metal, 16, 1.05, p, false, false);
     makeBox(0.4, 2.1, 0.16, metal, -16, 1.05, p, false, false);
     if (Math.abs(p) > 3) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), bushMat);
-      b.position.set(p, 0.4, -15.2); state.scene.add(b);
+      const bFallback = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), bushMat);
+      bFallback.position.set(p, 0.4, -15.0);
+      state.scene.add(bFallback);
+      const isFlower = bushIdx % 2 === 0;
+      placeModel(isFlower ? './assets/models/bush.glb' : './assets/models/bush (1).glb', p, 0, -15.0, {
+        height: isFlower ? 1.15 : 1.05,
+        rotY: p * 0.8,
+        alphaTest: isFlower ? 0.45 : 0,
+        fallback: bFallback
+      });
+      bushIdx++;
     }
   }
+  // שיחים נוספים לאורך הגדר הצידית
+  placeModel('./assets/models/bush (1).glb', -15.0, 0, -5.0, { height: 1.05, rotY: 0.6 });
+  placeModel('./assets/models/bush.glb', -15.0, 0, 8.5, { height: 1.1, rotY: 1.9, alphaTest: 0.45 });
+  placeModel('./assets/models/bush (1).glb', 15.0, 0, -5.0, { height: 1.05, rotY: 2.4 });
+
   buildTree(-13.2, -12.8, 1.15);
   buildTree(-13.2, 3.5, 1.0);
   buildTree(13.2, -12.5, 1.1);
   buildTree(-13.5, 14.0, 0.9);
 
   for (let i = 0; i < 6; i++) makeRoundedBox(2.2, 0.06, 1.15, 0.04, concrete, 2.0, 0.02, 7.1 + i * 1.45);
+
+  // אופניים שעונים ליד קיר הבית
+  placeModel('./assets/models/bicycle.glb', 7.55, 0, 4.2, {
+    height: 1.08,
+    rotY: 0.16,
+    rotZ: -0.14,
+    col: [0.65, 1.05, 1.7]
+  });
+  const bikeHit = makeBox(0.7, 1.1, 1.7, new THREE.MeshBasicMaterial({ visible: false }), 7.55, 0.55, 4.2, false, false);
+  registerInteractable(bikeHit, '🚲 צלצל בפעמון האופניים', () => {
+    playSimpleTone(1480, 1520, 0.12, 0.07);
+    setTimeout(() => playSimpleTone(1480, 1520, 0.16, 0.07), 130);
+    showToast('🚲 טרינג טרינג! האופניים מוכנים לרכיבה');
+  }, 4.5);
+
+  // מכונית חונה בחצר הקדמית
+  placeModel('./assets/models/car.glb', -4.2, 0, 12.8, {
+    height: 1.48,
+    rotY: Math.PI / 2,
+    col: [3.6, 1.5, 1.85]
+  });
+  const carHit = makeBox(3.6, 1.5, 1.85, new THREE.MeshBasicMaterial({ visible: false }), -4.2, 0.75, 12.8, false, false);
+  registerInteractable(carHit, '🚗 צפור ברכב', () => {
+    playSimpleTone(390, 390, 0.14, 0.09);
+    setTimeout(() => playSimpleTone(465, 465, 0.22, 0.09), 150);
+    showToast('🚗 ביפ ביפ! החניה הפרטית מסודרת');
+  }, 5.5);
+
+  // כלב חי שמסתובב בחצר
+  buildYardDog();
 
   const trampX = -10.5, trampZ = 10.5;
   const tramp = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 }));
@@ -160,8 +372,16 @@ export function buildUpperAndYard() {
   state.refs.pool = { mesh: poolW, minX: -1.8, maxX: 5.3, minZ: -13.0, maxZ: -8.7 };
 
   const gx = -5.5, gz = -10.5;
-  makeRoundedBox(1.18, 0.88, 0.68, 0.02, matteBlack, gx, 0.44, gz, { col: true });
+  const grillFallback = new THREE.Group();
+  state.scene.add(grillFallback);
+  makeRoundedBox(1.18, 0.88, 0.68, 0.02, matteBlack, gx, 0.44, gz, { parent: grillFallback });
   makeBox(1.18, 0.36, 0.06, matteBlack, gx, 1.06, gz - 0.31);
+  addCollider(gx, 0.5, gz, 1.2, 1.0, 0.72);
+  placeModel('./assets/models/grill.glb', gx, 0, gz, {
+    height: 1.08,
+    fallback: grillFallback
+  });
+
   const coals = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.07, 0.52), new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 0.9 }));
   coals.position.set(gx, 0.90, gz); state.scene.add(coals);
   for (let i = 0; i < 8; i++) makeBox(0.014, 0.012, 0.50, chrome, gx - 0.42 + i * 0.12, 0.945, gz, false, false);
