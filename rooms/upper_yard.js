@@ -325,18 +325,7 @@ export function buildUpperAndYard() {
     showToast('🚲 טרינג טרינג! האופניים מוכנים לרכיבה');
   }, 4.5);
 
-  // מכונית חונה בחצר הקדמית
-  placeModel('./assets/models/car.glb', -4.2, 0, 12.8, {
-    height: 1.48,
-    rotY: Math.PI / 2,
-    col: [3.6, 1.5, 1.85]
-  });
-  const carHit = makeBox(3.6, 1.5, 1.85, new THREE.MeshBasicMaterial({ visible: false }), -4.2, 0.75, 12.8, false, false);
-  registerInteractable(carHit, '🚗 צפור ברכב', () => {
-    playSimpleTone(390, 390, 0.14, 0.09);
-    setTimeout(() => playSimpleTone(465, 465, 0.22, 0.09), 150);
-    showToast('🚗 ביפ ביפ! החניה הפרטית מסודרת');
-  }, 5.5);
+
 
   // כלב חי שמסתובב בחצר
   buildYardDog();
