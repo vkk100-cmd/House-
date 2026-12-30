@@ -209,7 +209,7 @@ export function buildUpperAndYard() {
   state.refs.jacuzziOn = true;
   registerInteractable(jWater, () => (state.refs.jacuzziOn ? '♨️ כבה בועות ג׳קוזי' : '♨️ הפעל ג׳קוזי'), () => { state.refs.jacuzziOn = !state.refs.jacuzziOn; });
 
-  for (const lz of [2.1, 3.7]) {
+ for (const lz of [1.85, 3.95]) {
     const fallbackLounger = new THREE.Group();
     state.scene.add(fallbackLounger);
     makeRoundedBox(1.88, 0.24, 0.74, 0.03, oak, 3.6, 10.64, lz, { parent: fallbackLounger });
@@ -218,8 +218,8 @@ export function buildUpperAndYard() {
 
     addCollider(3.6, 10.8, lz, 1.88, 0.55, 0.78);
     placeModel('./assets/models/sun_lounger.glb', 3.6, 10.5, lz, {
-      maxSize: 1.95,
-      rotY: Math.PI / 2,
+      maxSize: 1.85,
+      rotY: 0,
       fallback: fallbackLounger
     });
 
