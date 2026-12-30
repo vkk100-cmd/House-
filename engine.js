@@ -19,6 +19,7 @@ export const state = {
     eyeCrouch: 1.0,
     crouch: false,
     onGround: true,
+    inPool: false,
     sitting: null,
     sitData: null,
     speedBoost: 0,
@@ -192,6 +193,7 @@ let boostHudEl = null;
 let boostTxtEl = null;
 let boostBarEl = null;
 let freezeFxEl = null;
+let waterFxEl = null;
 let standTransition = 0;
 
 // --- שמיים גרדיאנט וכוכבים ---
@@ -603,6 +605,20 @@ function setupDynamicHUD() {
     'box-shadow:inset 0 0 65px rgba(56,189,248,0.7)'
   ].join(';');
   document.body.appendChild(freezeFxEl);
+
+  waterFxEl = document.createElement('div');
+  waterFxEl.id = 'water-fx';
+  waterFxEl.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:11',
+    'pointer-events:none',
+    'opacity:0',
+    'transition:opacity 0.25s ease',
+    'background:linear-gradient(180deg, rgba(14,165,233,0.28), rgba(3,105,161,0.48))',
+    'box-shadow:inset 0 0 70px rgba(6,182,212,0.55)'
+  ].join(';');
+  document.body.appendChild(waterFxEl);
 }
 
 function setupControls(canvas) {
@@ -719,13 +735,22 @@ function setupControls(canvas) {
     placeHeldItem();
   });
 
-  document.getElementById('btn-jump').addEventListener('click', (e) => {
-    e.stopPropagation();
+  const doJump = () => {
     if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
+    if (state.player.inPool) {
+      state.player.vel.y = 6.8;
+      state.player.onGround = false;
+      return;
+    }
     if (state.player.onGround) {
       state.player.vel.y = state.player.speedBoost > 0 ? 7.8 : 6.1;
       state.player.onGround = false;
     }
+  };
+
+  document.getElementById('btn-jump').addEventListener('click', (e) => {
+    e.stopPropagation();
+    doJump();
   });
 
   const btnCrouch = document.getElementById('btn-crouch');
@@ -746,13 +771,7 @@ function setupControls(canvas) {
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
     if (e.code === 'KeyE' && !state.inComputer) triggerPrimaryAction();
-    if (e.code === 'Space' && !state.inComputer) {
-      if (state.player.sitting || state.player.sitData) { standUpPlayer(); return; }
-      if (state.player.onGround) {
-        state.player.vel.y = state.player.speedBoost > 0 ? 7.8 : 6.1;
-        state.player.onGround = false;
-      }
-    }
+    if (e.code === 'Space' && !state.inComputer) doJump();
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 }
@@ -825,9 +844,16 @@ const centerNDC = new THREE.Vector2(0, 0);
 function getFloorHeight(x, z, curY) {
   let floorY = -100;
   const inHouseFootprint = x > -7.1 && x < 7.1 && z > -6.1 && z < 6.1;
-  // החרגת חדר הדיסקו התת-קרקעי כדי למנוע טלפורטציה אל החצר
   const inDiscoUnderground = x >= 6.8 && x <= 11.4 && z >= -2.8 && z <= 2.8 && curY < -1.0;
-  if (!inHouseFootprint && !inDiscoUnderground) floorY = 0;
+
+  const pool = state.refs?.pool;
+  const inPoolArea = pool && x > pool.minX && x < pool.maxX && z > pool.minZ && z < pool.maxZ;
+
+  if (inPoolArea) {
+    floorY = pool.floorY ?? -1.22;
+  } else if (!inHouseFootprint && !inDiscoUnderground) {
+    floorY = 0;
+  }
 
   for (const r of state.ramps) {
     if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
@@ -913,6 +939,8 @@ function updatePlayer(dt, elapsed) {
   const shiver = p.brainFreeze > 0 ? Math.sin(elapsed * 42) * 0.012 : 0;
 
   if (p.sitData) {
+    if (waterFxEl) waterFxEl.style.opacity = '0';
+    p.inPool = false;
     const targetPos = p.sitData.seatPos.clone();
     let targetRoll = shiver;
 
@@ -944,6 +972,17 @@ function updatePlayer(dt, elapsed) {
     return;
   }
 
+  // בדיקה אם השחקן בתוך מי הבריכה
+  const pool = state.refs?.pool;
+  const wasInPool = p.inPool;
+  const waterY = pool?.waterY ?? 0.05;
+  p.inPool = !!(pool && p.pos.x > pool.minX && p.pos.x < pool.maxX && p.pos.z > pool.minZ && p.pos.z < pool.maxZ && p.pos.y < waterY - 0.05);
+
+  if (p.inPool && !wasInPool) {
+    p.vel.y *= 0.35;
+    showToast('🏊 קפצת למים! לחץ ⬇️ לצלילה או ⬆️ לצאת');
+  }
+
   let moveX = joyX;
   let moveY = joyY;
   if (keys['KeyW'] || keys['ArrowUp']) moveY += 1;
@@ -952,7 +991,8 @@ function updatePlayer(dt, elapsed) {
   if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
 
   const freezeMult = p.brainFreeze > 0 ? 0.58 : 1;
-  const speed = (p.crouch ? 2.4 : 4.6) * (p.speedBoost > 0 ? 1.85 : 1) * freezeMult;
+  const baseSpeed = p.inPool ? 2.85 : (p.crouch ? 2.4 : 4.6);
+  const speed = baseSpeed * (p.speedBoost > 0 ? 1.85 : 1) * freezeMult;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const vx = (-sin * moveY + cos * moveX) * speed;
   const vz = (-cos * moveY - sin * moveX) * speed;
@@ -961,8 +1001,17 @@ function updatePlayer(dt, elapsed) {
   p.pos.z += vz * dt;
   resolveHorizontal(p);
 
-  p.vel.y += GRAVITY * dt;
-  p.pos.y += p.vel.y * dt;
+  if (p.inPool) {
+    // ציפה טבעית בבריכה (עמידה/שחייה עם הראש מעל המים, התכופפות = צלילה)
+    const targetFloatY = p.crouch ? -1.16 : -0.92;
+    const diff = targetFloatY - p.pos.y;
+    p.vel.y += diff * 14.0 * dt;
+    p.vel.y *= Math.pow(0.08, dt);
+    p.pos.y += p.vel.y * dt;
+  } else {
+    p.vel.y += GRAVITY * dt;
+    p.pos.y += p.vel.y * dt;
+  }
 
   const floorY = getFloorHeight(p.pos.x, p.pos.z, p.pos.y);
   if (p.pos.y <= floorY) {
@@ -974,21 +1023,32 @@ function updatePlayer(dt, elapsed) {
   }
 
   const eye = p.crouch ? p.eyeCrouch : p.eyeStand;
+  const swimBob = p.inPool ? Math.sin(elapsed * 2.6) * 0.045 : 0;
+  const eyeWorldY = p.pos.y + eye + swimBob;
+
+  if (waterFxEl) {
+    if (p.inPool && eyeWorldY < waterY + 0.06) waterFxEl.style.opacity = '0.92';
+    else if (p.inPool) waterFxEl.style.opacity = '0.22';
+    else waterFxEl.style.opacity = '0';
+  }
+
   if (standTransition > 0) {
     standTransition = Math.max(0, standTransition - dt);
-    state.camera.position.lerp(new THREE.Vector3(p.pos.x, p.pos.y + eye, p.pos.z), Math.min(1, dt * 14));
+    state.camera.position.lerp(new THREE.Vector3(p.pos.x, eyeWorldY, p.pos.z), Math.min(1, dt * 14));
   } else {
-    state.camera.position.set(p.pos.x, p.pos.y + eye, p.pos.z);
+    state.camera.position.set(p.pos.x, eyeWorldY, p.pos.z);
   }
   state.camera.rotation.order = 'YXZ';
   state.camera.rotation.y = p.yaw;
   state.camera.rotation.x = p.pitch;
-  state.camera.rotation.z += (shiver - state.camera.rotation.z) * Math.min(1, dt * 12);
+  const swimRoll = p.inPool ? Math.sin(elapsed * 1.9) * 0.025 : 0;
+  state.camera.rotation.z += ((shiver + swimRoll) - state.camera.rotation.z) * Math.min(1, dt * 12);
 
   const badge = document.getElementById('loc-badge');
   const y = p.pos.y;
   const outside = Math.abs(p.pos.x) > 7.1 || Math.abs(p.pos.z) > 6.1;
-  if (y < -1.5) badge.textContent = p.pos.x > 6.9 ? '🪩 מועדון סודי (B)' : '🕳️ מרתף (B)';
+  if (p.inPool) badge.textContent = '🏊 בריכת השחייה';
+  else if (y < -1.5) badge.textContent = p.pos.x > 6.9 ? '🪩 מועדון סודי (B)' : '🕳️ מרתף (B)';
   else if (outside && y < 1.5) badge.textContent = '🌳 חצר ומגרש';
   else if (y < 2.5) badge.textContent = '🛋️ קומה 1 · סלון ומטבח';
   else if (y < 6.0) badge.textContent = '🛏️ קומה 2 · שינה ומשרד';
