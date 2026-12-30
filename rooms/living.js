@@ -814,8 +814,8 @@ function buildWestZones(shared) {
     sitPlayer({ seatPos: new THREE.Vector3(-0.3, 1.15, 5.42), yaw: 0, pitch: 0, toast: '👟 מתארגנים ליציאה...' });
   }, 4.2);
 
-  buildPottedPlant(0.76, 0, 5.56, 0.98);
-
+buildPottedPlant(0.82, 0, 5.22, 0.84);
+  
   const mirrorRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.028, 10, 28), oak);
   mirrorRim.position.set(-2.15, 1.72, 5.85); state.scene.add(mirrorRim);
   const mirrorGlass = new THREE.Mesh(
