@@ -2,10 +2,93 @@ import {
   THREE, state, createTex, addCollider, addRamp,
   registerInteractable, registerPickable, addUpdater
 } from '../engine.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const FLOORS = [-3.5, 0, 3.5, 7.0, 10.5];
 
 const texLoader = new THREE.TextureLoader();
+const gltfLoader = new GLTFLoader();
+const gltfCache = new Map();
+
+function loadGLTF(url, noCache = false) {
+  const safeUrl = encodeURI(url);
+  if (noCache) return gltfLoader.loadAsync(safeUrl);
+  if (!gltfCache.has(safeUrl)) {
+    gltfCache.set(safeUrl, gltfLoader.loadAsync(safeUrl));
+  }
+  return gltfCache.get(safeUrl);
+}
+
+// ==========================================
+// טוען מודלים חיצוניים (.glb) עם נירמול אוטומטי לגודל ולרצפה
+// ==========================================
+export function placeModel(url, x, y, z, opts = {}) {
+  const wrapper = new THREE.Group();
+  wrapper.position.set(x, y, z);
+  if (opts.rotX) wrapper.rotation.x = opts.rotX;
+  if (opts.rotY) wrapper.rotation.y = opts.rotY;
+  if (opts.rotZ) wrapper.rotation.z = opts.rotZ;
+  (opts.parent || state.scene).add(wrapper);
+
+  if (opts.col) {
+    const [cw, ch, cd] = opts.col;
+    addCollider(x, y + ch / 2, z, cw, ch, cd);
+  }
+
+  loadGLTF(url, !!opts.noCache).then((gltf) => {
+    const model = opts.noCache ? gltf.scene : gltf.scene.clone(true);
+    model.updateMatrixWorld(true);
+
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+
+    let s = 1;
+    if (opts.height && size.y > 0.0001) {
+      s = opts.height / size.y;
+    } else if (opts.maxSize) {
+      const maxDim = Math.max(size.x, size.y, size.z);
+      if (maxDim > 0.0001) s = opts.maxSize / maxDim;
+    } else if (opts.scale) {
+      s = opts.scale;
+    }
+
+    model.scale.multiplyScalar(s);
+    model.updateMatrixWorld(true);
+
+    const box2 = new THREE.Box3().setFromObject(model);
+    const center2 = new THREE.Vector3();
+    box2.getCenter(center2);
+    model.position.x -= center2.x;
+    model.position.z -= center2.z;
+    model.position.y -= box2.min.y;
+
+    const cast = opts.castShadow !== false;
+    const recv = opts.receiveShadow !== false;
+    model.traverse((ch) => {
+      if (!ch.isMesh) return;
+      ch.castShadow = cast;
+      ch.receiveShadow = recv;
+      if (opts.ignoreRaycast) ch.userData.ignoreRaycast = true;
+      const matsArr = Array.isArray(ch.material) ? ch.material : [ch.material];
+      matsArr.forEach((m) => {
+        if (!m) return;
+        if (opts.alphaTest && m.map) {
+          m.alphaTest = opts.alphaTest;
+          m.transparent = false;
+          m.side = THREE.DoubleSide;
+        }
+        if (opts.doubleSide) m.side = THREE.DoubleSide;
+      });
+    });
+
+    wrapper.add(model);
+    if (opts.fallback) opts.fallback.visible = false;
+    if (opts.onLoad) opts.onLoad(wrapper, gltf.animations || [], model);
+  }).catch(() => {});
+
+  return wrapper;
+}
 
 function applyExternalTex(mat, url, rx = 1, ry = 1, resetColor = false) {
   const fallback = mat.map;
@@ -446,23 +529,33 @@ export function buildDrawer(parent, x, y, z, w, h, d, label, items = []) {
   });
 }
 
+const PLANT_MODELS = [
+  './assets/models/plant_1.glb',
+  './assets/models/plant_3.glb',
+  './assets/models/plant_4.glb',
+  './assets/models/bush (2).glb'
+];
+
 export function buildPottedPlant(x, y, z, scale = 1) {
   const grp = new THREE.Group();
   grp.position.set(x, y, z);
-  grp.scale.setScalar(scale);
   state.scene.add(grp);
+
+  const fallback = new THREE.Group();
+  fallback.scale.setScalar(scale);
+  grp.add(fallback);
 
   const pot = new THREE.Mesh(
     new THREE.CylinderGeometry(0.2, 0.15, 0.34, 12),
     new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
   );
-  pot.position.y = 0.17; pot.castShadow = true; grp.add(pot);
+  pot.position.y = 0.17; pot.castShadow = true; fallback.add(pot);
 
   const soil = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12),
     new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.95 })
   );
-  soil.position.y = 0.33; grp.add(soil);
+  soil.position.y = 0.33; fallback.add(soil);
 
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
   for (let i = 0; i < 6; i++) {
@@ -471,8 +564,17 @@ export function buildPottedPlant(x, y, z, scale = 1) {
     leaf.position.set(Math.cos(ang) * 0.14, 0.56, Math.sin(ang) * 0.14);
     leaf.rotation.z = -Math.cos(ang) * 0.45;
     leaf.rotation.x = Math.sin(ang) * 0.45;
-    grp.add(leaf);
+    fallback.add(leaf);
   }
+
+  const idx = Math.abs(Math.round(x * 7 + z * 13 + y * 5)) % PLANT_MODELS.length;
+  placeModel(PLANT_MODELS[idx], 0, 0, 0, {
+    parent: grp,
+    height: 1.05 * scale,
+    rotY: (x * 1.7 + z * 2.3) % (Math.PI * 2),
+    alphaTest: 0.4,
+    fallback
+  });
 }
 
 export function addRoomLight(key, x, y, z, color = 0xfff1d6, intensity = 16, dist = 18) {
