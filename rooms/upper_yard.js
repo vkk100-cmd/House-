@@ -8,6 +8,7 @@ import {
 import { playSimpleTone } from './basement_games.js';
 import { buildYardWest } from './yard_west.js';
 import { buildOutdoorKitchenAndDining } from './yard_kitchen.js';
+import { buildYardLife } from './yard_life.js';
 
 const TREE_MODELS = [
   './assets/models/tree_1.glb',
@@ -611,6 +612,7 @@ export function buildUpperAndYard() {
 
   // 7. פינת המדורה, הערסל, תיבת הדואר וסככת האופניים
   buildYardWest(mats);
+  buildYardLife(mats);
 
   // 8. ערוגות מוגבהות, עצים, שיחים וסלעים
   buildPlanterBed(-3.6, 6.75, 4.8, 1.1, darkWood, soilMat);
