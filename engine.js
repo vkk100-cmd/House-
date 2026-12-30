@@ -142,8 +142,8 @@ export function registerInteractable(mesh, label, onInteract, maxDist = 5.0) {
   state.interactables.push(item);
   mesh.traverse((child) => {
     if (child.isMesh) {
+      if (!child.userData.interactable) state.interactMeshes.push(child);
       child.userData.interactable = item;
-      state.interactMeshes.push(child);
     }
   });
   return item;
@@ -810,8 +810,9 @@ export function initEngine(canvas) {
 }
 
 // --- לולאת פיזיקה ורינדור ---
-const raycaster = new THREE.Raycaster();
-raycaster.far = 5.5;
+const interactRaycaster = new THREE.Raycaster();
+interactRaycaster.far = 6.6;
+const occlusionRaycaster = new THREE.Raycaster();
 const centerNDC = new THREE.Vector2(0, 0);
 
 function getFloorHeight(x, z, curY) {
@@ -1065,26 +1066,46 @@ function updateReticle(dt) {
   if (reticleAccum < 0.05) return;
   reticleAccum = 0;
 
-  raycaster.setFromCamera(centerNDC, state.camera);
-  const hits = raycaster.intersectObjects(state.scene.children, true);
+  // שלב 1 (מהיר): בדיקה רק מול אובייקטים אינטראקטיביים — חוסך ~90% מסריקות הסצנה
+  interactRaycaster.setFromCamera(centerNDC, state.camera);
+  const iHits = interactRaycaster.intersectObjects(state.interactMeshes, false);
 
-  let found = null;
-  for (const h of hits) {
+  let candidate = null;
+  for (const h of iHits) {
     const obj = h.object;
-    if (!obj.isMesh || !isObjectVisible(obj)) continue;
-    if (obj.userData.ignoreRaycast) continue;
+    if (!isObjectVisible(obj) || obj.userData.ignoreRaycast) continue;
     if (state.heldItem && isChildOf(obj, state.heldItem.mesh)) continue;
-
     const item = obj.userData.interactable;
-    if (item) {
-      if (h.distance <= (item.maxDist || 5.0)) found = item;
+    if (item && h.distance <= (item.maxDist || 5.0)) {
+      candidate = { item, distance: h.distance };
       break;
     }
+  }
 
-    const mat = getMainMat(obj);
-    if (!mat || mat.visible === false) continue;
-    if (mat.transparent && mat.opacity < 0.45 && !obj.userData.blocksRaycast) continue;
-    break;
+  // שלב 2: רק אם הכוונת על אובייקט אינטראקטיבי — בדיקת הסתרה (שלא לוחצים דרך קיר)
+  let found = null;
+  if (candidate) {
+    occlusionRaycaster.far = candidate.distance + 0.04;
+    occlusionRaycaster.setFromCamera(centerNDC, state.camera);
+    const hits = occlusionRaycaster.intersectObjects(state.scene.children, true);
+
+    for (const h of hits) {
+      const obj = h.object;
+      if (!obj.isMesh || !isObjectVisible(obj)) continue;
+      if (obj.userData.ignoreRaycast) continue;
+      if (state.heldItem && isChildOf(obj, state.heldItem.mesh)) continue;
+
+      const item = obj.userData.interactable;
+      if (item) {
+        if (h.distance <= (item.maxDist || 5.0)) found = item;
+        break;
+      }
+
+      const mat = getMainMat(obj);
+      if (!mat || mat.visible === false) continue;
+      if (mat.transparent && mat.opacity < 0.45 && !obj.userData.blocksRaycast) continue;
+      break;
+    }
   }
 
   state.currentTarget = found;
@@ -1112,9 +1133,6 @@ function updateReticle(dt) {
 
 export function startLoop() {
   Object.values(state.lights.rooms).forEach((r) => {
-    r.baseIntensity = Math.max(r.baseIntensity, 16);
-    r.light.decay = 1.25;
-    r.light.distance = 18;
     if (r.on && state.powerOn) r.light.intensity = r.baseIntensity;
   });
 
