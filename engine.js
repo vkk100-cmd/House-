@@ -32,6 +32,7 @@ export const state = {
   updaters: [],
   lights: { sun: null, hemi: null, ambient: null, rooms: {} },
   timeMode: 'day',
+  autoTimeCycle: true,
   powerOn: true,
   inTelescope: false,
   inComputer: false,
@@ -39,6 +40,10 @@ export const state = {
   currentTarget: null,
   onThrowCallback: null
 };
+
+const TIME_ORDER = ['day', 'sunset', 'night'];
+const TIME_DURATIONS = { day: 90, sunset: 35, night: 75 };
+let timePhaseElapsed = 0;
 
 const texCache = {};
 export function createTex(type, repeatX = 1, repeatY = 1) {
@@ -268,14 +273,14 @@ function updateStandButton() {
   if (!btnStandEl) return;
   const sd = state.player.sitData;
   if (sd) {
-    btnStandEl.textContent = sd.isBed ? '🛏️ קום מהמיטה' : '🧍 קום';
+    btnStandEl.textContent = sd.standLabel || (sd.isBed ? '🛏️ קום מהמיטה' : '🧍 קום');
     btnStandEl.classList.remove('hidden');
   } else {
     btnStandEl.classList.add('hidden');
   }
 }
 
-export function sitPlayer({ seatPos, yaw, pitch = 0, isBed = false, toast = null }) {
+export function sitPlayer({ seatPos, yaw, pitch = 0, isBed = false, standLabel = null, sway = null, toast = null }) {
   const p = state.player;
   const standPos = p.sitData ? p.sitData.standPos.clone() : p.pos.clone();
   const baseYaw = typeof yaw === 'number' ? yaw : p.yaw;
@@ -284,7 +289,9 @@ export function sitPlayer({ seatPos, yaw, pitch = 0, isBed = false, toast = null
     seatPos: seatPos.clone(),
     standPos,
     baseYaw,
-    isBed
+    isBed,
+    standLabel,
+    sway
   };
   p.vel.set(0, 0, 0);
   p.yaw = baseYaw;
@@ -326,6 +333,7 @@ export function rescuePlayer() {
 
 export function setTimeMode(mode) {
   state.timeMode = mode;
+  timePhaseElapsed = 0;
   const btn = document.getElementById('btn-time');
   const { sun, hemi, ambient } = state.lights;
 
@@ -729,8 +737,7 @@ function setupControls(canvas) {
   });
 
   document.getElementById('btn-time').addEventListener('click', () => {
-    const order = ['day', 'sunset', 'night'];
-    const next = order[(order.indexOf(state.timeMode) + 1) % 3];
+    const next = TIME_ORDER[(TIME_ORDER.indexOf(state.timeMode) + 1) % TIME_ORDER.length];
     setTimeMode(next);
   });
   document.getElementById('btn-rescue').addEventListener('click', rescuePlayer);
@@ -894,7 +901,9 @@ function updatePlayer(dt, elapsed) {
       seatPos: p.sitting.clone(),
       standPos: p.pos.clone(),
       baseYaw: p.yaw,
-      isBed: false
+      isBed: false,
+      standLabel: null,
+      sway: null
     };
     updateStandButton();
   }
@@ -905,9 +914,20 @@ function updatePlayer(dt, elapsed) {
     const targetPos = p.sitData.seatPos.clone();
     let targetRoll = shiver;
 
-    if (p.sitData.isBed) {
+    if (p.sitData.sway) {
+      const sw = p.sitData.sway;
+      const angle = Math.sin(elapsed * sw.freq) * sw.amp;
+      const lateral = Math.sin(angle) * sw.radius;
+      targetPos.x += Math.cos(sw.rotY || 0) * lateral;
+      targetPos.z -= Math.sin(sw.rotY || 0) * lateral;
+      targetPos.y += (1 - Math.cos(angle)) * sw.radius * 0.6;
+      targetRoll += angle * 1.15;
+    } else if (p.sitData.isBed) {
       targetPos.y += Math.sin(elapsed * 1.4) * 0.012;
       targetRoll += 0.06;
+    }
+
+    if (p.sitData.isBed) {
       p.pitch = Math.max(-0.22, Math.min(1.42, p.pitch));
       const dYaw = p.yaw - p.sitData.baseYaw;
       const clampedDYaw = Math.max(-1.32, Math.min(1.32, dYaw));
@@ -1066,7 +1086,6 @@ function updateReticle(dt) {
   if (reticleAccum < 0.05) return;
   reticleAccum = 0;
 
-  // שלב 1 (מהיר): בדיקה רק מול אובייקטים אינטראקטיביים — חוסך ~90% מסריקות הסצנה
   interactRaycaster.setFromCamera(centerNDC, state.camera);
   const iHits = interactRaycaster.intersectObjects(state.interactMeshes, false);
 
@@ -1082,7 +1101,6 @@ function updateReticle(dt) {
     }
   }
 
-  // שלב 2: רק אם הכוונת על אובייקט אינטראקטיבי — בדיקת הסתרה (שלא לוחצים דרך קיר)
   let found = null;
   if (candidate) {
     occlusionRaycaster.far = candidate.distance + 0.04;
@@ -1140,6 +1158,17 @@ export function startLoop() {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, state.clock.getDelta());
     const elapsed = state.clock.elapsedTime;
+
+    // מחזור יום / שקיעה / לילה אוטומטי (הכפתור למעלה נשאר זמין לבדיקה ידנית)
+    if (state.autoTimeCycle) {
+      timePhaseElapsed += dt;
+      const limit = TIME_DURATIONS[state.timeMode] || 90;
+      if (timePhaseElapsed >= limit) {
+        const next = TIME_ORDER[(TIME_ORDER.indexOf(state.timeMode) + 1) % TIME_ORDER.length];
+        setTimeMode(next);
+      }
+    }
+
     if (starField && starField.visible) starField.rotation.y += dt * 0.008;
     updatePlayer(dt, elapsed);
     updatePickables(dt);
