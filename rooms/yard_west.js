@@ -7,13 +7,23 @@ import {
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
+// עזר ליצירת קופסה בתוך קבוצה מקומית (במקום makeBox שתמיד מוסיף ל-scene)
+function addLocalBox(parent, w, h, d, mat, x, y, z, shadow = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
 // ==========================================
 // 1. פינת מדורה (Firepit) + סאונד פצפוץ + ספסלים + צליית מרשמלו
 // ==========================================
 function buildFirepitZone(mats) {
-  const { oak, darkWood, matteBlack } = mats;
+  const { oak, darkWood } = mats;
   const cx = -11.4, cz = 0.0;
-  const baseY = 0.06; // גובה פני רחבת האבן מ-upper_yard.js
+  const baseY = 0.06;
 
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x646b73, roughness: 0.92 });
   const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.95 });
@@ -120,7 +130,7 @@ function buildFirepitZone(mats) {
     showToast(fireOn ? '🔥 המדורה דולקת! זמן למרשמלו וסיפורים' : '🧯 המדורה כובתה');
   }, 4.8);
 
-  // 3 ספסלי עץ וכריות בחצי מעגל סביב המדורה
+  // 3 ספסלי עץ וכריות בחצי מעגל סביב המדורה (עם רגליים מחוברות לקבוצת הספסל!)
   const benchAngles = [Math.PI, -Math.PI * 0.62, Math.PI * 0.62];
   benchAngles.forEach((ang, idx) => {
     const r = 2.38;
@@ -135,26 +145,26 @@ function buildFirepitZone(mats) {
 
     const seat = makeRoundedBox(1.52, 0.07, 0.46, 0.02, oak, 0, 0.44, 0, { parent: bGrp });
     for (const lx of [-0.60, 0.60]) {
-      makeBox(0.07, 0.42, 0.38, darkWood, lx, 0.21, 0, false, true, bGrp);
+      addLocalBox(bGrp, 0.08, 0.42, 0.38, darkWood, lx, 0.21, 0, true);
     }
     makeRoundedBox(0.40, 0.12, 0.36, 0.04, idx % 2 === 0 ? oliveMat : mustardMat, -0.44, 0.52, -0.02, { parent: bGrp, rotY: 0.12 });
     makeRoundedBox(0.38, 0.12, 0.34, 0.04, idx % 2 === 0 ? mustardMat : oliveMat, 0.46, 0.52, -0.02, { parent: bGrp, rotY: -0.15 });
 
     addCollider(bx, baseY + 0.26, bz, 1.35, 0.52, 1.35);
 
-    // sitPlayer yaw: השחקן מסתכל אל מרכז המדורה (ב-engine כיוון מבט קדימה הוא -sin(yaw), -cos(yaw))
     const lookYaw = Math.atan2(-(cx - bx), -(cz - bz));
     registerInteractable(seat, '🔥 שב ליד המדורה', () => {
       sitPlayer({
         seatPos: new THREE.Vector3(bx, baseY + 1.15, bz),
         yaw: lookYaw,
         pitch: -0.08,
+        standLabel: '🧍 קום מהספסל',
         toast: '🔥 איזה חום נעים מהמדורה...'
       });
     }, 4.5);
   });
 
-  // --- עמדת צליית מרשמלו (בול עץ + קערת מרשמלו + שיפוד מונפש מעל האש) ---
+  // --- עמדת צליית מרשמלו ---
   const sx = cx + 1.75, sz = cz - 1.55;
   const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.48, 12), barkMat);
   stump.position.set(sx, baseY + 0.24, sz); stump.castShadow = true; state.scene.add(stump);
@@ -172,7 +182,6 @@ function buildFirepitZone(mats) {
     state.scene.add(m);
   }
 
-  // שיפוד צלייה מונפש שמושט מעל האש
   const roastPivot = new THREE.Group();
   roastPivot.position.set(cx + 0.92, baseY + 0.62, cz - 0.82);
   roastPivot.rotation.y = Math.atan2(-0.92, 0.82);
@@ -240,7 +249,6 @@ function buildFirepitZone(mats) {
       });
     }
 
-    // שליטה בווליום המרחבי של סאונד המדורה
     if (!audioUnlocked) return;
     const p = state.player.pos;
     const dist = Math.hypot(p.x - cx, p.z - cz);
@@ -264,18 +272,17 @@ function buildFirepitZone(mats) {
 }
 
 // ==========================================
-// 2. ערסל מוצל ומתנדנד בפינה הדרום-מערבית
+// 2. ערסל מוצל ומתנדנד בפינה הדרום-מערבית (מסונכרן עם המצלמה!)
 // ==========================================
 function buildHammockZone(mats) {
   const { oak, darkWood, matteBlack } = mats;
-  const hx = -11.6, hz = 9.4;
+  const hx = -11.6, hz = 9.4, rotY = 0.28;
 
   const grp = new THREE.Group();
   grp.position.set(hx, 0, hz);
-  grp.rotation.y = 0.28;
+  grp.rotation.y = rotY;
   state.scene.add(grp);
 
-  // בסיס עץ וזוג עמודים משופעים
   makeRoundedBox(0.24, 0.08, 3.25, 0.02, darkWood, 0, 0.04, 0, { parent: grp });
   for (const sz of [-1.45, 1.45]) {
     makeRoundedBox(1.15, 0.07, 0.14, 0.02, darkWood, 0, 0.035, sz, { parent: grp });
@@ -286,7 +293,6 @@ function buildHammockZone(mats) {
     grp.add(hook);
   }
 
-  // קבוצת הערסל המתנדנדת
   const swayPivot = new THREE.Group();
   swayPivot.position.set(0, 1.38, 0);
   grp.add(swayPivot);
@@ -295,7 +301,6 @@ function buildHammockZone(mats) {
   const fabricMat = new THREE.MeshStandardMaterial({ color: 0xeae2d3, roughness: 0.92 });
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.9 });
 
-  // מוטות פיזור מעץ + חבלים
   for (const sz of [-1.08, 1.08]) {
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.94, 8), oak);
     bar.rotation.z = Math.PI / 2;
@@ -310,7 +315,6 @@ function buildHammockZone(mats) {
     }
   }
 
-  // יריעת הבד הקעורה של הערסל (9 מקטעים חלקים)
   const segs = 9;
   for (let i = 0; i < segs; i++) {
     const u = (i + 0.5) / segs;
@@ -322,30 +326,35 @@ function buildHammockZone(mats) {
     plank.rotation.x = slope;
   }
 
-  // כרית ראש
   const pillow = makeRoundedBox(0.62, 0.13, 0.34, 0.05, new THREE.MeshStandardMaterial({ color: 0xd4a03e, roughness: 0.88 }), 0, -0.45, -0.78, { parent: swayPivot });
   pillow.rotation.x = 0.28;
 
   addCollider(hx, 0.55, hz, 1.35, 1.1, 3.6);
 
+  // מיקום ראש מדויק מעל הכרית + נדנוד מסונכרן עם swayPivot
+  const headOffset = new THREE.Vector3(0, 1.06, -0.62).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+  const seatPos = new THREE.Vector3(hx + headOffset.x, headOffset.y, hz + headOffset.z);
+
   const hamHit = makeBox(1.25, 0.9, 2.8, new THREE.MeshBasicMaterial({ visible: false }), hx, 0.72, hz, false, false);
   registerInteractable(hamHit, '🌿 שכב בערסל', () => {
     sitPlayer({
-      seatPos: new THREE.Vector3(hx, 1.12, hz - 0.35),
-      yaw: Math.PI + 0.28,
-      pitch: 0.48,
+      seatPos,
+      yaw: Math.PI + rotY,
+      pitch: 0.62,
       isBed: true,
+      standLabel: '🌿 קום מהערסל',
+      sway: { amp: 0.075, freq: 1.15, radius: 0.58, rotY },
       toast: '🌿 מתנדנד בערסל בצל העצים... החיים הטובים'
     });
   }, 4.5);
 
   addUpdater((_dt, t) => {
-    swayPivot.rotation.z = Math.sin(t * 1.15) * 0.055;
+    swayPivot.rotation.z = Math.sin(t * 1.15) * 0.075;
   });
 }
 
 // ==========================================
-// 3. תיבת דואר אינטראקטיבית ליד שער הכניסה
+// 3. תיבת דואר אינטראקטיבית ליד שער הכניסה (עמוד מחובר לקבוצה!)
 // ==========================================
 function buildMailbox(mats) {
   const { oak, matteBlack } = mats;
@@ -356,20 +365,18 @@ function buildMailbox(mats) {
   grp.rotation.y = Math.PI - 0.22;
   state.scene.add(grp);
 
-  makeBox(0.11, 1.12, 0.11, oak, 0, 0.56, 0, false, true, grp);
+  addLocalBox(grp, 0.11, 1.12, 0.11, oak, 0, 0.56, 0, true);
   makeRoundedBox(0.28, 0.04, 0.44, 0.01, matteBlack, 0, 1.12, 0, { parent: grp });
   makeRoundedBox(0.26, 0.20, 0.42, 0.04, matteBlack, 0, 1.24, 0, { parent: grp });
 
-  // מכסה קדמי שנפתח
   const doorPivot = new THREE.Group();
   doorPivot.position.set(0, 1.15, 0.215);
   grp.add(doorPivot);
-  const flap = makeRoundedBox(0.23, 0.18, 0.025, 0.01, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }), 0, 0.09, 0, { parent: doorPivot });
+  makeRoundedBox(0.23, 0.18, 0.025, 0.01, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }), 0, 0.09, 0, { parent: doorPivot });
   const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 0.02), oak);
   handle.position.set(0, 0.15, 0.02);
   doorPivot.add(handle);
 
-  // דגלון אדום בצד
   const flagPivot = new THREE.Group();
   flagPivot.position.set(0.14, 1.24, 0.08);
   grp.add(flagPivot);
@@ -420,7 +427,6 @@ function buildBikeShelter(mats) {
   const { oak, darkWood, matteBlack, chrome } = mats;
   const bx = 7.85, bz = 3.6;
 
-  // בסיס דק קטן + עמודים + גגון סרגלים משופע
   makeRoundedBox(1.35, 0.06, 2.35, 0.02, darkWood, bx, 0.03, bz, { col: true });
   for (const [px, pz, h] of [
     [bx - 0.58, bz - 1.05, 2.18], [bx - 0.58, bz + 1.05, 2.18],
@@ -428,7 +434,6 @@ function buildBikeShelter(mats) {
   ]) {
     makeBox(0.07, h, 0.07, matteBlack, px, h / 2, pz, false, true);
   }
-  // קורות אורך + 7 סרגלי הצללה
   makeBox(0.07, 0.08, 2.25, matteBlack, bx - 0.58, 2.18, bz, false, true);
   makeBox(0.07, 0.08, 2.25, matteBlack, bx + 0.58, 1.96, bz, false, true);
   for (let i = 0; i < 7; i++) {
@@ -437,7 +442,6 @@ function buildBikeShelter(mats) {
     slat.rotation.z = -0.18;
   }
 
-  // מתקן עיגון אופניים מכרום
   makeTube([[bx - 0.25, 0.06, bz - 0.65], [bx - 0.25, 0.68, bz - 0.65], [bx - 0.25, 0.68, bz + 0.65], [bx - 0.25, 0.06, bz + 0.65]], 0.02, chrome, { tubularSegments: 12, radialSegments: 7 });
 
   placeModel('./assets/models/bicycle.glb', bx + 0.06, 0.06, bz, {
