@@ -39,7 +39,8 @@ export const state = {
   inComputer: false,
   heldItem: null,
   currentTarget: null,
-  onThrowCallback: null
+  onThrowCallback: null,
+  onChargeUpdate: null
 };
 
 const TIME_ORDER = ['day', 'sunset', 'night'];
@@ -456,17 +457,19 @@ function releaseThrow() {
   charging = false;
   document.getElementById('charge-wrap').classList.add('hidden');
   arcDots.forEach(d => d.visible = false);
+  if (state.onChargeUpdate) state.onChargeUpdate(false, 0, null);
   const item = state.heldItem;
   if (!item) return;
 
-  const power = Math.max(0.32, chargeVal);
+  const rawPower = chargeVal;
+  const power = Math.max(0.32, rawPower);
   const vel = getThrowVelocity(power);
   item.held = false;
   item.dynamic = true;
   item.vel.copy(vel);
   state.heldItem = null;
   document.getElementById('hold-bar').classList.add('hidden');
-  if (state.onThrowCallback) state.onThrowCallback(item);
+  if (state.onThrowCallback) state.onThrowCallback(item, rawPower);
 }
 
 function snapMeshBottomToY(mesh, targetY) {
@@ -726,6 +729,7 @@ function setupControls(canvas) {
     if (!state.heldItem) return;
     charging = true; chargeVal = 0;
     document.getElementById('charge-wrap').classList.remove('hidden');
+    if (state.onChargeUpdate) state.onChargeUpdate(true, 0, state.heldItem);
   });
   window.addEventListener('pointerup', releaseThrow);
   window.addEventListener('pointercancel', releaseThrow);
@@ -972,7 +976,6 @@ function updatePlayer(dt, elapsed) {
     return;
   }
 
-  // בדיקה אם השחקן בתוך מי הבריכה
   const pool = state.refs?.pool;
   const wasInPool = p.inPool;
   const waterY = pool?.waterY ?? 0.05;
@@ -1002,7 +1005,6 @@ function updatePlayer(dt, elapsed) {
   resolveHorizontal(p);
 
   if (p.inPool) {
-    // ציפה טבעית בבריכה (עמידה/שחייה עם הראש מעל המים, התכופפות = צלילה)
     const targetFloatY = p.crouch ? -1.16 : -0.92;
     const diff = targetFloatY - p.pos.y;
     p.vel.y += diff * 14.0 * dt;
@@ -1069,6 +1071,7 @@ function updatePickables(dt) {
     if (charging) {
       chargeVal = Math.min(1, chargeVal + dt * 1.15);
       document.getElementById('charge-fill').style.width = (chargeVal * 100) + '%';
+      if (state.onChargeUpdate) state.onChargeUpdate(true, chargeVal, state.heldItem);
       const v0 = getThrowVelocity(Math.max(0.32, chargeVal));
       const p0 = state.heldItem.mesh.position;
       for (let i = 0; i < arcDots.length; i++) {
@@ -1078,7 +1081,7 @@ function updatePickables(dt) {
           p0.y + v0.y * t + 0.5 * GRAVITY * t * t,
           p0.z + v0.z * t
         );
-        arcDots[i].visible = true;
+        arcDots[i].visible = !state.heldItem.isBasketball;
       }
     }
   }
