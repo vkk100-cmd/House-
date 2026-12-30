@@ -841,22 +841,25 @@ export function buildFloor2() {
   makeRoundedBox(0.42, 0.018, 0.14, 0.008, matteBlack, 0.72, 4.325, 4.98);
   makeRoundedBox(0.065, 0.024, 0.105, 0.02, matteBlack, 1.10, 4.328, 4.98);
 
-  // אוזניות על השולחן (מודל headphones.glb + גיבוי)
+  // אוזניות תלויות על מעמד העץ ליד המחשב (מודל headphones.glb)
   const hpGrp = new THREE.Group(); hpGrp.position.set(0.14, 4.31, 5.26); state.scene.add(hpGrp);
   const hpBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.016, 12), oak);
   hpBase.position.y = 0.008; hpGrp.add(hpBase);
-  const hpPole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 8), matteBlack);
-  hpPole.position.y = 0.12; hpGrp.add(hpPole);
+  const hpPole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.25, 8), matteBlack);
+  hpPole.position.y = 0.13; hpGrp.add(hpPole);
+
+  const hpFallback = new THREE.Group();
+  hpGrp.add(hpFallback);
   const hpBand = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.011, 8, 16, Math.PI), matteBlack);
-  hpBand.position.y = 0.18; hpGrp.add(hpBand);
+  hpBand.position.y = 0.18; hpFallback.add(hpBand);
   for (const sx of [-0.068, 0.068]) {
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 12), fabricDark);
-    cup.rotation.z = Math.PI / 2; cup.position.set(sx, 0.15, 0); hpGrp.add(cup);
+    cup.rotation.z = Math.PI / 2; cup.position.set(sx, 0.15, 0); hpFallback.add(cup);
   }
-  placeModel('./assets/models/headphones.glb', 0.14, 4.315, 5.22, {
-    maxSize: 0.24,
+  placeModel('./assets/models/headphones.glb', 0.14, 4.365, 5.26, {
+    height: 0.22,
     rotY: 0.45,
-    fallback: hpGrp
+    fallback: hpFallback
   });
 
   const pcScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.81, 0.46), new THREE.MeshBasicMaterial({ map: createPcScreenTex() }));
