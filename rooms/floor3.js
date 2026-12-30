@@ -4,7 +4,7 @@ import {
 } from '../engine.js';
 import {
   getMats, makeBox, makeRoundedBox, makeLathe, makeTube,
-  buildPottedPlant, toggleRoomLight
+  buildPottedPlant, toggleRoomLight, placeModel
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
@@ -85,28 +85,31 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   scopeGrp.position.set(4.5, Y, 3.8);
   state.scene.add(scopeGrp);
 
+  const scopeFallback = new THREE.Group();
+  scopeGrp.add(scopeFallback);
+
   for (let i = 0; i < 3; i++) {
     const ang = (i * Math.PI * 2) / 3;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 1.42, 10), matteBlack);
     leg.position.set(Math.cos(ang) * 0.27, 0.66, Math.sin(ang) * 0.27);
     leg.rotation.z = Math.cos(ang) * 0.34;
     leg.rotation.x = -Math.sin(ang) * 0.34;
-    leg.castShadow = true; scopeGrp.add(leg);
+    leg.castShadow = true; scopeFallback.add(leg);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.04, 8), brassMat);
-    foot.position.set(Math.cos(ang) * 0.50, 0.02, Math.sin(ang) * 0.50); scopeGrp.add(foot);
+    foot.position.set(Math.cos(ang) * 0.50, 0.02, Math.sin(ang) * 0.50); scopeFallback.add(foot);
   }
   const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.025, 6), matteBlack);
-  tray.position.y = 0.72; scopeGrp.add(tray);
+  tray.position.y = 0.72; scopeFallback.add(tray);
 
   const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.16, 14), matteBlack);
-  mount.position.y = 1.34; scopeGrp.add(mount);
+  mount.position.y = 1.34; scopeFallback.add(mount);
   const cwRod = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.34, 8), chrome);
-  cwRod.position.set(0.12, 1.24, -0.06); cwRod.rotation.z = 0.58; scopeGrp.add(cwRod);
+  cwRod.position.set(0.12, 1.24, -0.06); cwRod.rotation.z = 0.58; scopeFallback.add(cwRod);
   const cwWeight = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 14), matteBlack);
-  cwWeight.position.set(0.20, 1.13, -0.06); cwWeight.rotation.z = 0.58; scopeGrp.add(cwWeight);
+  cwWeight.position.set(0.20, 1.13, -0.06); cwWeight.rotation.z = 0.58; scopeFallback.add(cwWeight);
 
   const otaGrp = new THREE.Group();
-  otaGrp.position.set(0, 1.48, 0); otaGrp.rotation.x = -0.28; scopeGrp.add(otaGrp);
+  otaGrp.position.set(0, 1.48, 0); otaGrp.rotation.x = -0.28; scopeFallback.add(otaGrp);
   const otaMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.42, roughness: 0.22 });
   const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.064, 1.18, 20), otaMat);
   mainTube.rotation.x = Math.PI / 2; mainTube.castShadow = true; otaGrp.add(mainTube);
@@ -124,6 +127,21 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   eyepiece.position.set(0, 0.04, -0.62); eyepiece.rotation.x = -0.65; otaGrp.add(eyepiece);
   const focusKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 12), brassMat);
   focusKnob.rotation.z = Math.PI / 2; focusKnob.position.set(0, -0.02, -0.56); otaGrp.add(focusKnob);
+
+  // מודל טלסקופ תלת-ממדי + קופסת פגיעה בתוך scopeGrp לשימור האינטראקציה ב-systems.js
+  const scopeHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 1.68, 1.15),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  scopeHit.position.y = 0.84;
+  scopeGrp.add(scopeHit);
+
+  placeModel('./assets/models/telescope.glb', 0, 0, 0, {
+    parent: scopeGrp,
+    height: 1.68,
+    rotY: 0,
+    fallback: scopeFallback
+  });
   state.refs.telescope = scopeGrp;
 
   // שולחן אסטרונומיה + דגם מערכת השמש (Orrery)
@@ -275,7 +293,7 @@ function buildObservatory(Y, oak, matteBlack, chrome, brassMat, goldMat) {
   });
 
   // ==========================================
-  // יומן תצפיות (מתאפס בכל טעינה / 🔄 אפס — מתחיל תמיד ב-0/4!)
+  // יומן תצפיות
   // ==========================================
   const spottedSet = new Set();
 
@@ -500,19 +518,52 @@ export function buildFloor3() {
     sitPlayer({ seatPos: new THREE.Vector3(3.8, Y + 1.18, -4.72), yaw: Math.PI, pitch: 0.08, toast: '🌌 נוף פנורמי מדהים מקומה 3' });
   }, 4.5);
 
+  // מנורת עמידה ליד לאונג׳ השקיעה (מודל floor_lamp.glb)
+  placeModel('./assets/models/floor_lamp.glb', 2.22, Y, -5.1, {
+    height: 1.72,
+    col: [0.35, 1.72, 0.35]
+  });
+  const loftLampLight = new THREE.PointLight(0xffdfb0, 5.5, 6.5, 1.5);
+  loftLampLight.position.set(2.22, Y + 1.55, -5.1);
+  state.scene.add(loftLampLight);
+  let loftLampOn = true;
+  const loftLampHit = makeBox(0.42, 1.72, 0.42, new THREE.MeshBasicMaterial({ visible: false }), 2.22, Y + 0.86, -5.1, false, false);
+  registerInteractable(loftLampHit, () => (loftLampOn ? '💡 כבה מנורת אווירה' : '💡 הדלק מנורת אווירה'), () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל למנורה'); return; }
+    loftLampOn = !loftLampOn;
+    playSimpleTone(loftLampOn ? 960 : 620, loftLampOn ? 1120 : 480, 0.06, 0.05);
+  }, 4.5);
+  addUpdater(() => {
+    loftLampLight.intensity = (loftLampOn && state.powerOn) ? 5.5 : 0;
+  });
+
+  // כורסת התצפית (מודל armchair.glb + גיבוי)
   const sideChair = new THREE.Group();
   sideChair.position.set(5.68, Y, -3.65); sideChair.rotation.y = -Math.PI * 0.62; state.scene.add(sideChair);
   for (const [lx, lz] of [[-0.28, -0.26], [0.28, -0.26], [-0.28, 0.26], [0.28, 0.26]]) {
     const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.014, 0.20, 8), oak);
     lg.position.set(lx, 0.10, lz); sideChair.add(lg);
   }
-  const scSeat = makeRoundedBox(0.70, 0.16, 0.68, 0.05, oliveMat, 0, 0.28, 0, { parent: sideChair });
+  makeRoundedBox(0.70, 0.16, 0.68, 0.05, oliveMat, 0, 0.28, 0, { parent: sideChair });
   makeRoundedBox(0.68, 0.44, 0.16, 0.06, oliveMat, 0, 0.56, -0.26, { parent: sideChair, rotX: -0.15 });
   for (const ax of [-0.32, 0.32]) makeRoundedBox(0.08, 0.24, 0.60, 0.03, oak, ax, 0.44, -0.02, { parent: sideChair });
   addCollider(5.68, Y + 0.44, -3.65, 0.78, 0.88, 0.78);
-  registerInteractable(scSeat, '🪑 שב בכורסת התצפית', () => {
+
+  placeModel('./assets/models/armchair.glb', 5.68, Y, -3.65, {
+    height: 0.92,
+    rotY: -Math.PI * 0.62,
+    fallback: sideChair
+  });
+  const scHit = makeBox(0.84, 0.88, 0.84, new THREE.MeshBasicMaterial({ visible: false }), 5.68, Y + 0.44, -3.65, false, false);
+  registerInteractable(scHit, '🪑 שב בכורסת התצפית', () => {
     sitPlayer({ seatPos: new THREE.Vector3(5.62, Y + 1.16, -3.62), yaw: Math.PI * 0.72, pitch: 0.05, toast: '🍵 פינה שקטה מול האופק' });
   }, 4.2);
+
+  // אדנית עץ ירוקה ליד מעקה התצפית הפנורמי
+  placeModel('./assets/models/bush (3).glb', 1.4, Y, 5.42, {
+    maxSize: 1.55,
+    col: [1.5, 0.8, 0.62]
+  });
 
   const tX = 3.8, tZ = -3.55;
   makeRoundedBox(1.42, 0.05, 0.72, 0.06, oak, tX, Y + 0.42, tZ, { col: true });
@@ -617,7 +668,7 @@ export function buildFloor3() {
   registerInteractable(potGrp, '🫖 מזוג תה', () => {
     if (cups.some(c => c.full)) {
       playSimpleTone(240, 190, 0.08, 0.05);
-      showToast(fullQuips[fullQuipIdx % fullQuips.length]); fullQuipIdx++; return;
+      showToast(fullQuips[fullQuipIdx % fullQuipIdx.length]); fullQuipIdx++; return;
     }
     currentFlavor = teaFlavors[teaIdx % teaFlavors.length]; teaIdx++;
     cups.forEach(c => {
