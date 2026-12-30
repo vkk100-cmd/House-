@@ -7,7 +7,6 @@ import {
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
-// עזר ליצירת קופסה בתוך קבוצה מקומית (במקום makeBox שתמיד מוסיף ל-scene)
 function addLocalBox(parent, w, h, d, mat, x, y, z, shadow = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
@@ -16,6 +15,12 @@ function addLocalBox(parent, w, h, d, mat, x, y, z, shadow = true) {
   parent.add(m);
   return m;
 }
+
+const pickQuip = (arr, ref) => {
+  const msg = arr[ref.i % arr.length];
+  ref.i++;
+  return msg;
+};
 
 // ==========================================
 // 1. פינת מדורה (Firepit) + סאונד פצפוץ + ספסלים + צליית מרשמלו
@@ -31,7 +36,6 @@ function buildFirepitZone(mats) {
   const oliveMat = new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.9 });
   const mustardMat = new THREE.MeshStandardMaterial({ color: 0xd4a03e, roughness: 0.88 });
 
-  // טבעת אבנים עגולה (12 אבנים) + בסיס גחלים
   const ringR = 0.82;
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI * 2) / 12;
@@ -48,7 +52,6 @@ function buildFirepitZone(mats) {
   ashBed.position.set(cx, baseY + 0.06, cz);
   state.scene.add(ashBed);
 
-  // גחלים זוהרות + 4 בולי עץ מוצלבים
   const embersMat = new THREE.MeshStandardMaterial({
     color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 1.0, roughness: 0.85
   });
@@ -66,7 +69,6 @@ function buildFirepitZone(mats) {
     state.scene.add(log);
   }
 
-  // להבות וגיצים
   const fireGrp = new THREE.Group();
   fireGrp.position.set(cx, baseY + 0.22, cz);
   state.scene.add(fireGrp);
@@ -98,7 +100,6 @@ function buildFirepitZone(mats) {
   fireLight.position.set(cx, baseY + 0.95, cz);
   state.scene.add(fireLight);
 
-  // סאונד מדורה מרחבי (fire_crackle.mp3) ב-Lazy Loading
   let fireAudio = null;
   let fireAudioVol = 0;
   let audioUnlocked = false;
@@ -116,6 +117,17 @@ function buildFirepitZone(mats) {
     return fireAudio;
   };
 
+  const fireOnQuips = [
+    '🔥 האש נדלקה. חסר רק מישהו עם גיטרה שיודע שלוש אקורדים',
+    '🔥 ריח של עשן שיישאר בבגדים עד יום שלישי',
+    '🔥 מדורה לתפארת. אפילו הגחלים מרוצות מעצמן'
+  ];
+  const fireOffQuips = [
+    '🧯 האש כובתה. השכנים נושמים לרווחה',
+    '🧯 סוף קומזיץ. נשארו רק גחלים ופילוסופיה'
+  ];
+  const fOnQ = { i: 0 }, fOffQ = { i: 0 };
+
   let fireOn = true;
   const fireHit = makeBox(1.85, 0.95, 1.85, new THREE.MeshBasicMaterial({ visible: false }), cx, baseY + 0.48, cz, false, false);
   registerInteractable(fireHit, () => (fireOn ? '🧯 כבה מדורה' : '🔥 הדלק מדורה'), () => {
@@ -127,10 +139,16 @@ function buildFirepitZone(mats) {
       fireLight.intensity = 0;
     }
     playSimpleTone(fireOn ? 280 : 180, fireOn ? 460 : 110, 0.14, 0.07);
-    showToast(fireOn ? '🔥 המדורה דולקת! זמן למרשמלו וסיפורים' : '🧯 המדורה כובתה');
+    showToast(fireOn ? pickQuip(fireOnQuips, fOnQ) : pickQuip(fireOffQuips, fOffQ));
   }, 4.8);
 
-  // 3 ספסלי עץ וכריות בחצי מעגל סביב המדורה (עם רגליים מחוברות לקבוצת הספסל!)
+  const benchQuips = [
+    '🔥 המקום הכי חם בגינה — ולא משנה לאן העשן פונה, הוא תמיד עליך',
+    '🔥 זמן טוב לבהות בלהבות ולהרגיש עמוק',
+    '🔥 ספסל של אנשים שלא ממהרים לשום מקום'
+  ];
+  const benchQ = { i: 0 };
+
   const benchAngles = [Math.PI, -Math.PI * 0.62, Math.PI * 0.62];
   benchAngles.forEach((ang, idx) => {
     const r = 2.38;
@@ -159,7 +177,7 @@ function buildFirepitZone(mats) {
         yaw: lookYaw,
         pitch: -0.08,
         standLabel: '🧍 קום מהספסל',
-        toast: '🔥 איזה חום נעים מהמדורה...'
+        toast: pickQuip(benchQuips, benchQ)
       });
     }, 4.5);
   });
@@ -200,22 +218,22 @@ function buildFirepitZone(mats) {
   roastPivot.add(roastMallow);
 
   let roastTimer = 0;
-  let roastCount = 0;
+  const mallowQ = { i: 0 };
   const mallowQuips = [
-    '🍡 מרשמלו זהוב ופריך מבחוץ, נמס מבפנים! מושלם',
-    '🍡 בול במידה! (נס שלא נשרף לגמרי)',
-    '🍡 אין קומזיץ בלי מרשמלו על האש!'
+    '🍡 זהוב מבחוץ, נמס מבפנים. נס קולינרי שלא נשרף',
+    '🍡 כמעט הפך לפחם, אבל עצרנו בשנייה הנכונה',
+    '🍡 טעם של קומזיץ וסוכר טהור',
+    '🍡 שף מרשמלו מוסמך. תואר שאין מה לעשות איתו'
   ];
 
   const mallowHit = makeBox(0.55, 0.65, 0.55, new THREE.MeshBasicMaterial({ visible: false }), sx, baseY + 0.35, sz, false, false);
-  registerInteractable(mallowHit, '🍡 צלה מרשמלו על האש', () => {
-    if (!fireOn) { showToast('🥶 האש כבויה — הדלק קודם את המדורה!'); return; }
+  registerInteractable(mallowHit, '🍡 צלה מרשמלו', () => {
+    if (!fireOn) { showToast('🥶 מרשמלו על אפר קר זה כבר סתם ממתק עצוב'); return; }
     if (roastTimer > 0) return;
     roastTimer = 2.4;
     roastMallowMat.color.setHex(0xfffbeb);
     roastPivot.visible = true;
     playSimpleTone(420, 560, 0.1, 0.06);
-    showToast('🔥 צולה מרשמלו מעל הגחלים...');
   }, 4.5);
 
   const whiteCol = new THREE.Color(0xfffbeb);
@@ -231,8 +249,7 @@ function buildFirepitZone(mats) {
       if (roastTimer === 0) {
         roastPivot.visible = false;
         playSimpleTone(540, 780, 0.14, 0.07);
-        showToast(mallowQuips[roastCount % mallowQuips.length]);
-        roastCount++;
+        showToast(pickQuip(mallowQuips, mallowQ));
       }
     }
 
@@ -272,7 +289,7 @@ function buildFirepitZone(mats) {
 }
 
 // ==========================================
-// 2. ערסל מוצל ומתנדנד בפינה הדרום-מערבית (מסונכרן עם המצלמה!)
+// 2. ערסל מוצל ומתנדנד בפינה הדרום-מערבית
 // ==========================================
 function buildHammockZone(mats) {
   const { oak, darkWood, matteBlack } = mats;
@@ -331,9 +348,15 @@ function buildHammockZone(mats) {
 
   addCollider(hx, 0.55, hz, 1.35, 1.1, 3.6);
 
-  // מיקום ראש מדויק מעל הכרית + נדנוד מסונכרן עם swayPivot
   const headOffset = new THREE.Vector3(0, 1.06, -0.62).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
   const seatPos = new THREE.Vector3(hx + headOffset.x, headOffset.y, hz + headOffset.z);
+
+  const hamQuips = [
+    '🌿 המצב האנכי מוערך יתר על המידה',
+    '🌿 פגישת עבודה חשובה עם העננים',
+    '🌿 אם מישהו מחפש אותך — אתה "בשלב האסטרטגיה"'
+  ];
+  const hamQ = { i: 0 };
 
   const hamHit = makeBox(1.25, 0.9, 2.8, new THREE.MeshBasicMaterial({ visible: false }), hx, 0.72, hz, false, false);
   registerInteractable(hamHit, '🌿 שכב בערסל', () => {
@@ -344,7 +367,7 @@ function buildHammockZone(mats) {
       isBed: true,
       standLabel: '🌿 קום מהערסל',
       sway: { amp: 0.075, freq: 1.15, radius: 0.58, rotY },
-      toast: '🌿 מתנדנד בערסל בצל העצים... החיים הטובים'
+      toast: pickQuip(hamQuips, hamQ)
     });
   }, 4.5);
 
@@ -354,7 +377,7 @@ function buildHammockZone(mats) {
 }
 
 // ==========================================
-// 3. תיבת דואר אינטראקטיבית ליד שער הכניסה (עמוד מחובר לקבוצה!)
+// 3. תיבת דואר אינטראקטיבית ליד שער הכניסה
 // ==========================================
 function buildMailbox(mats) {
   const { oak, matteBlack } = mats;
@@ -391,19 +414,19 @@ function buildMailbox(mats) {
   addCollider(mx, 0.65, mz, 0.42, 1.3, 0.52);
 
   const letters = [
-    '📬 חשבון חשמל: 1,420 ₪ — "מי השאיר את כדור הדיסקו דולק כל הלילה?"',
-    '💌 גלויה משבתאי: "ראינו אותך מסתכל עלינו בטלסקופ, תגיד שלום!"',
-    '📬 מכתב מוועד השכונה: "שואב הרומבה שלך שוב ניסה לברוח מהחצר"',
-    '🍕 קופון פיצה חינם — בתנאי שהפעם תוציא אותה מהמקפיא בזמן',
+    '📬 חשבון חשמל: 1,420 ₪ — "הג׳קוזי על הגג עובד שעות נוספות"',
+    '💌 גלויה משבתאי: "ראינו אותך בטלסקופ, תגיד שלום פעם הבאה"',
+    '📬 ועד השכונה: "שואב הרומבה שלך שוב חצה את הכביש בלי להסתכל"',
+    '🍕 קופון פיצה חינם — תוקף: אתמול',
     '📬 דואר רשום: "החבילה של הברגים המיותרים מאיקאה ממתינה לאיסוף"',
-    '📬 הודעה מהעירייה: "החצר החדשה עברה ביקורת בהצטיינות 🏆"'
+    '📬 ארנונה: "גילינו שיש לך בריכה. שיהיה בהצלחה"'
   ];
   let mailIdx = 0;
   let openAnim = 0;
   let flagUp = true;
 
   const hit = makeBox(0.45, 1.4, 0.55, new THREE.MeshBasicMaterial({ visible: false }), mx, 0.72, mz, false, false);
-  registerInteractable(hit, '📬 בדוק דואר בתיבה', () => {
+  registerInteractable(hit, '📬 בדוק דואר', () => {
     openAnim = 1.6;
     flagUp = false;
     playSimpleTone(520, 740, 0.1, 0.06);
@@ -451,11 +474,18 @@ function buildBikeShelter(mats) {
     col: [0.65, 1.05, 1.7]
   });
 
+  const bikeQuips = [
+    '🚲 טרינג טרינג! פנו דרך (אין פה אף אחד, אבל העיקרון חשוב)',
+    '🚲 הצמיגים מנופחים, השרשרת משומנת, המוטיבציה — מחר',
+    '🚲 אופני כביש בכוננות עלייה'
+  ];
+  const bikeQ = { i: 0 };
+
   const bikeHit = makeBox(0.85, 1.15, 1.85, new THREE.MeshBasicMaterial({ visible: false }), bx + 0.06, 0.62, bz, false, false);
-  registerInteractable(bikeHit, '🚲 צלצל בפעמון האופניים', () => {
+  registerInteractable(bikeHit, '🚲 צלצל בפעמון', () => {
     playSimpleTone(1480, 1520, 0.12, 0.07);
     setTimeout(() => playSimpleTone(1480, 1520, 0.16, 0.07), 130);
-    showToast('🚲 טרינג טרינג! האופניים חונים בצל ומוכנים לרכיבה');
+    showToast(pickQuip(bikeQuips, bikeQ));
   }, 4.5);
 }
 
