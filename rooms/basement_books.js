@@ -265,13 +265,13 @@ export function buildBasementBooksAndDisco() {
   const ceramic = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.18 });
 
-  // שלד חדר הדיסקו הסודי
+  // שלד חדר הדיסקו הסודי (קבור מתחת לדשא ב-y <= -0.14 כדי שלא יבצבץ בחצר)
   const neonWall = new THREE.MeshStandardMaterial({ color: 0x16123a, roughness: 0.68 });
   makeBox(4.2, 0.24, 5.2, neonWall, 9.1, -3.62, 0, true);
-  makeBox(4.2, 0.24, 5.2, neonWall, 9.1, -0.12, 0, true);
-  makeBox(4.2, 3.5, 0.24, neonWall, 9.1, -1.75, -2.6, true);
-  makeBox(4.2, 3.5, 0.24, neonWall, 9.1, -1.75, 2.6, true);
-  makeBox(0.24, 3.5, 5.2, neonWall, 11.2, -1.75, 0, true);
+  makeBox(4.2, 0.20, 5.2, neonWall, 9.1, -0.24, 0, true);
+  makeBox(4.2, 3.36, 0.24, neonWall, 9.1, -1.82, -2.6, true);
+  makeBox(4.2, 3.36, 0.24, neonWall, 9.1, -1.82, 2.6, true);
+  makeBox(0.24, 3.36, 5.2, neonWall, 11.2, -1.82, 0, true);
 
   // כוננית הספרים הסודית
   const bookPivot = new THREE.Group(); bookPivot.position.set(6.85, -3.5, -1.0); state.scene.add(bookPivot);
@@ -370,10 +370,10 @@ export function buildBasementBooksAndDisco() {
     }
   }
 
-  const laserGrp = new THREE.Group(); laserGrp.position.set(9.1, -0.35, 0); laserGrp.visible = false; state.scene.add(laserGrp);
+  const laserGrp = new THREE.Group(); laserGrp.position.set(9.1, -0.45, 0); laserGrp.visible = false; state.scene.add(laserGrp);
   const lasers = [0xec4899, 0x38bdf8, 0x22c55e, 0xa855f7].map((col, i) => {
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.45, 3.2, 10, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    beam.position.y = -1.6; beam.userData.ignoreRaycast = true;
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.45, 3.0, 10, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    beam.position.y = -1.5; beam.userData.ignoreRaycast = true;
     const pivot = new THREE.Group(); pivot.rotation.y = (i * Math.PI) / 2; pivot.rotation.z = 0.42; pivot.add(beam); laserGrp.add(pivot);
     return pivot;
   });
