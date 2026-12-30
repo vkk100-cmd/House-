@@ -220,7 +220,6 @@ export function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
 
   addCollider(x, y + 0.88, z, 0.72, 1.76, 0.72);
 
-  let arcAccum = 0;
   const onArcadeInteract = () => {
     if (!state.powerOn) { showToast('🔌 אין חשמל למכונת הארקייד'); return; }
     playSimpleTone(220, 160, 0.09, 0.06, 'square');
@@ -228,10 +227,7 @@ export function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
   };
   [deck, kickPanel, arcScr].forEach(p => registerInteractable(p, '🕹️ מכונת ארקייד', onArcadeInteract, 4.2));
 
-  addUpdater((dt, t) => {
-    arcAccum += dt;
-    if (arcAccum < 0.09) return;
-    arcAccum = 0;
+  const drawArcadeScreen = (t) => {
     arcCtx.fillStyle = '#030712'; arcCtx.fillRect(0, 0, 256, 192);
     if (!state.powerOn) { arcTex.needsUpdate = true; return; }
 
@@ -263,6 +259,17 @@ export function buildArcadeCabinet(x, y, z, rotY, matteBlack, chrome) {
     arcCtx.fillStyle = 'rgba(0,0,0,0.22)';
     for (let py = 0; py < 192; py += 4) arcCtx.fillRect(0, py, 256, 1);
     arcTex.needsUpdate = true;
+  };
+  drawArcadeScreen(0);
+
+  let arcAccum = 0;
+  addUpdater((dt, t) => {
+    // חוסך העלאות טקסטורה ל-GPU כשהשחקן מחוץ למרתף
+    if (state.player.pos.y > -0.5) return;
+    arcAccum += dt;
+    if (arcAccum < 0.09) return;
+    arcAccum = 0;
+    drawArcadeScreen(t);
   });
 }
 
@@ -303,7 +310,6 @@ export function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
     p.position.set(cx + px, topY - 0.008, cz + pz); state.scene.add(p);
   });
 
-  // מנורת ביליארד בקבוצה נפרדת — נעלמת אוטומטית בזמן משחק כדי לפתוח שדה ראייה מלא!
   const poolLampGrp = new THREE.Group();
   state.scene.add(poolLampGrp);
 
@@ -329,7 +335,6 @@ export function buildPoolTable(cx, cz, darkWood, oak, matteBlack, chrome) {
   restingCue.position.set(cx - 0.30, topY + 0.070, cz + halfD + 0.075);
   state.scene.add(restingCue);
 
-  // מקל ביליארד מונפש
   const ballR = 0.032, ballY = topY + ballR;
   const cuePivot = new THREE.Group(); cuePivot.visible = false; state.scene.add(cuePivot);
   const cueTiltGrp = new THREE.Group(); cueTiltGrp.rotation.z = -0.10; cuePivot.add(cueTiltGrp);
