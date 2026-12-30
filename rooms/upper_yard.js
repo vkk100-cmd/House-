@@ -364,23 +364,19 @@ export function buildUpperAndYard() {
   const grillFallback = new THREE.Group();
   state.scene.add(grillFallback);
   makeRoundedBox(1.18, 0.88, 0.68, 0.02, matteBlack, gx, 0.44, gz, { parent: grillFallback });
-  makeBox(1.18, 0.36, 0.06, matteBlack, gx, 1.06, gz - 0.31);
-  addCollider(gx, 0.5, gz, 1.2, 1.0, 0.72);
+  const oldLid = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.36, 0.06), matteBlack);
+  oldLid.position.set(gx, 1.06, gz - 0.31);
+  grillFallback.add(oldLid);
+
+  addCollider(gx, 0.5, gz, 1.15, 1.05, 0.72);
   placeModel('./assets/models/grill.glb', gx, 0, gz, {
     height: 1.08,
     fallback: grillFallback
   });
 
-  const coals = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.07, 0.52), new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 0.9 }));
-  coals.position.set(gx, 0.90, gz); state.scene.add(coals);
-  for (let i = 0; i < 8; i++) makeBox(0.014, 0.012, 0.50, chrome, gx - 0.42 + i * 0.12, 0.945, gz, false, false);
-
-  const burgerMat = new THREE.MeshStandardMaterial({ color: 0x5c2c0e, roughness: 0.85 });
-  const burgersGrp = new THREE.Group(); state.scene.add(burgersGrp);
-  [-0.24, 0.02, 0.28].forEach(ox => {
-    const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.082, 0.032, 12), burgerMat);
-    patty.position.set(gx + ox, 0.968, gz + 0.04); burgersGrp.add(patty);
-  });
+  const grillGlow = new THREE.PointLight(0xf97316, 3.2, 4.0, 1.6);
+  grillGlow.position.set(gx, 1.18, gz);
+  state.scene.add(grillGlow);
 
   const bbqSmoke = [];
   const bbqSmokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.32, depthWrite: false });
@@ -390,23 +386,19 @@ export function buildUpperAndYard() {
   }
 
   let grillOn = true;
-  registerInteractable(coals, () => (grillOn ? '🥩 כבה מנגל' : '🔥 הדלק מנגל'), () => {
+  const grillHit = makeBox(1.15, 1.1, 0.76, new THREE.MeshBasicMaterial({ visible: false }), gx, 0.55, gz, false, false);
+  registerInteractable(grillHit, () => (grillOn ? '🥩 כבה מנגל' : '🔥 הדלק מנגל'), () => {
     grillOn = !grillOn;
-    coals.material.emissiveIntensity = grillOn ? 0.9 : 0.0;
+    grillGlow.intensity = grillOn ? 3.2 : 0;
     bbqSmoke.forEach(s => { s.visible = grillOn; });
     showToast(grillOn ? '🔥 המנגל דולק! ריח של על האש בכל החצר' : '🥩 המנגל כובה');
-  });
-
-  registerInteractable(burgersGrp, '🍔 טעם המבורגר מהאש', () => {
-    if (!grillOn) { showToast('🥶 ההמבורגר עוד קר — הדלק קודם את המנגל!'); return; }
-    playSimpleTone(320, 480, 0.14, 0.08); showToast('🍔 מממ... עשוי מדיום-וול על הגחלים! תענוג');
-  }, 4.2);
+  }, 4.5);
 
   addUpdater((dt, t) => {
     if (!grillOn) return;
     bbqSmoke.forEach((s, i) => {
       const p = (t * 0.4 + i * 0.2) % 1;
-      s.position.set(gx + Math.sin(t * 2 + i * 1.4) * 0.18, 1.05 + p * 0.95, gz + Math.cos(t * 1.5 + i) * 0.12);
+      s.position.set(gx + Math.sin(t * 2 + i * 1.4) * 0.16, 1.12 + p * 0.9, gz + Math.cos(t * 1.5 + i) * 0.12);
       s.scale.setScalar(0.5 + p * 1.2);
     });
   });
