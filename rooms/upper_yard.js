@@ -6,6 +6,7 @@ import {
   getMats, makeBox, makeWorldBox, makeRoundedBox, makeLathe, makeTube, placeModel
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
+import { buildYardWest } from './yard_west.js';
 
 const TREE_MODELS = [
   './assets/models/tree_1.glb',
@@ -266,13 +267,11 @@ function buildSlattedFenceAndGate(mats, nightEmissives) {
 function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   const { oak, darkWood, marble, matteBlack, chrome } = mats;
   const linenMat = new THREE.MeshStandardMaterial({ color: 0xf1ece1, roughness: 0.9 });
-  const oliveMat = new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.88 });
 
   const deckH = 0.14;
   const deckTopY = 0.08;
   const deckY = deckTopY - deckH / 2;
 
-  // דק עץ צפוני מפוצל נקי סביב הבריכה + הרחבה מזרחית למיטות השיזוף
   makeWorldBox(13.6, deckH, 2.7, deckMat, 0.0, deckY, -7.35, 1.8, true, true);
   makeWorldBox(13.6, deckH, 1.7, deckMat, 0.0, deckY, -13.95, 1.8, true, true);
   makeWorldBox(5.0, deckH, 4.4, deckMat, -4.3, deckY, -10.9, 1.8, true, true);
@@ -282,13 +281,11 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   const pCx = (pMinX + pMaxX) / 2, pCz = (pMinZ + pMaxZ) / 2;
   const pW = pMaxX - pMinX, pD = pMaxZ - pMinZ;
 
-  // מסגרת שיש סביב הבריכה
   makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMinZ - 0.11, 1.6, false, true);
   makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMaxZ + 0.11, 1.6, false, true);
   makeWorldBox(0.22, 0.035, pD, marble, pMinX - 0.11, 0.095, pCz, 1.6, false, true);
   makeWorldBox(0.22, 0.035, pD, marble, pMaxX + 0.11, 0.095, pCz, 1.6, false, true);
 
-  // קרקעית + מדרגות כניסה + מים
   const poolFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(pW, pD),
     new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
@@ -297,11 +294,9 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   poolFloor.position.set(pCx, -0.01, pCz);
   state.scene.add(poolFloor);
 
-  // מדרגות ירידה בפינה הדרום-מזרחית
   makeBox(1.15, 0.05, 0.42, marble, 4.78, 0.015, -8.92, false, false);
   makeBox(1.15, 0.03, 0.72, marble, 4.78, 0.005, -9.12, false, false);
 
-  // פסי תאורה תת-מימיים שנדלקים בלילה
   const poolLedMat = new THREE.MeshStandardMaterial({
     color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.0, roughness: 0.2
   });
@@ -322,7 +317,6 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   poolW.position.set(pCx, 0.055, pCz);
   state.scene.add(poolW);
 
-  // סולם כרום + גלגל ים צף
   for (const lx of [4.65, 5.10]) {
     const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.92, 8), chrome);
     rail.position.set(lx, 0.52, -8.62); state.scene.add(rail);
@@ -344,7 +338,6 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
 
   state.refs.pool = { mesh: poolW, minX: pMinX, maxX: pMaxX, minZ: pMinZ, maxZ: pMaxZ };
 
-  // --- מיטות שיזוף + שמשייה על הרחבה המזרחית של הבריכה ---
   const lX = 8.15;
   for (const lz of [-9.75, -12.05]) {
     const fb = new THREE.Group();
@@ -365,7 +358,6 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
     }, 4.5);
   }
 
-  // שמשייה מעוצבת בין מיטות השיזוף
   const umbX = 8.55, umbZ = -10.9;
   const umbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.12, 12), matteBlack);
   umbBase.position.set(umbX, deckTopY + 0.06, umbZ); umbBase.castShadow = true; state.scene.add(umbBase);
@@ -379,7 +371,6 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
   const canopyCap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), oak);
   canopyCap.position.set(umbX, deckTopY + 2.62, umbZ); state.scene.add(canopyCap);
 
-  // שולחן צד קטן עם כוס לימונדה
   const stX = 7.75, stZ = -10.9;
   makeRoundedBox(0.46, 0.04, 0.46, 0.08, oak, stX, deckTopY + 0.42, stZ);
   makeBox(0.05, 0.40, 0.05, matteBlack, stX, deckTopY + 0.20, stZ);
@@ -390,7 +381,6 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
     showToast('🧊 מרענן! מושלם אחרי שחייה');
   }, 4.2);
 
-  // --- מקלחת חוץ פעילה ליד הבריכה (על הקיר הצפוני של הבית) ---
   const shX = 6.05, shZ = -6.18;
   for (let i = 0; i < 6; i++) {
     makeBox(0.11, 2.22, 0.04, darkWood, shX - 0.35 + i * 0.14, deckTopY + 1.11, shZ, false, true);
@@ -431,7 +421,6 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
     });
   });
 
-  // 2 עציצים גדולים שממסגרים את היציאה מהדלת האחורית
   placeModel('./assets/models/bush (3).glb', -0.4, deckTopY, -6.55, { maxSize: 1.5, col: [1.4, 0.78, 0.55] });
   placeModel('./assets/models/bush (3).glb', 4.4, deckTopY, -6.55, { maxSize: 1.5, col: [1.4, 0.78, 0.55] });
 }
@@ -439,21 +428,18 @@ function buildPoolZone(mats, deckMat, nightEmissives, nightLights) {
 // ==========================================
 // 4. מטבח חוץ + מנגל פתוח + שולחן אוכל + גרילנדות
 // ==========================================
-function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLights) {
+function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives) {
   const { oak, darkWood, concrete, matteBlack, chrome } = mats;
   const deckTopY = 0.08;
 
-  // --- דלפק מטבח חוץ מאבן (צפון-מערב הדק) ---
   const kx = -4.4, kz = -14.1;
   makeWorldBox(3.76, 0.86, 0.70, paverMat, kx, deckTopY + 0.43, kz, 1.4, true, true);
   makeRoundedBox(3.86, 0.06, 0.78, 0.02, concrete, kx, deckTopY + 0.89, kz);
-  // דלתות ארון תחתון מעץ כהה
   for (const dx of [-1.25, -0.42, 0.42, 1.25]) {
     makeRoundedBox(0.74, 0.68, 0.03, 0.01, darkWood, kx + dx, deckTopY + 0.44, kz + 0.36);
     makeBox(0.025, 0.16, 0.03, chrome, kx + dx + 0.26, deckTopY + 0.46, kz + 0.38, false, false);
   }
 
-  // --- מנגל גחלים פתוח בנוי בתוך הדלפק ---
   const gx = -5.25, gz = -14.08;
   const gTopY = deckTopY + 0.92;
   makeRoundedBox(1.12, 0.14, 0.56, 0.015, matteBlack, gx, gTopY + 0.05, gz);
@@ -508,7 +494,6 @@ function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLight
     });
   });
 
-  // --- עמדת הגשה ולימונדה בצד ימין של הדלפק ---
   makeRoundedBox(0.52, 0.03, 0.34, 0.015, oak, -3.55, gTopY + 0.015, -14.08);
   const pitcher = new THREE.Group();
   pitcher.position.set(-2.95, gTopY, -14.06);
@@ -520,20 +505,17 @@ function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLight
     showToast('🍋 לימונדה קרה עם נענע — בדיוק מה שצריך ליד המנגל!');
   }, 4.2);
 
-  // --- שולחן אוכל חיצוני מעץ אלון + 2 ספסלים ---
   const tx = -4.3, tz = -10.9;
   makeRoundedBox(2.05, 0.07, 0.96, 0.025, oak, tx, deckTopY + 0.76, tz, { col: true });
   for (const lx of [-0.82, 0.82]) {
     makeBox(0.07, 0.74, 0.76, matteBlack, tx + lx, deckTopY + 0.37, tz, false, true);
   }
-  // עששית קטנה במרכז השולחן
   const tblLanternMat = new THREE.MeshStandardMaterial({ color: 0xfff7e6, emissive: 0xffb347, emissiveIntensity: 0.0, roughness: 0.3 });
   nightEmissives.push(tblLanternMat);
   makeBox(0.14, 0.22, 0.14, matteBlack, tx, deckTopY + 0.905, tz, false, true);
   const tCore = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 10), tblLanternMat);
   tCore.position.set(tx, deckTopY + 0.905, tz); state.scene.add(tCore);
 
-  // 2 ספסלי עץ משני צידי השולחן
   [
     { bz: tz - 0.78, yaw: Math.PI },
     { bz: tz + 0.78, yaw: 0 }
@@ -547,7 +529,6 @@ function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLight
     }, 4.5);
   });
 
-  // --- גרילנדות נורות תלויות מעל הדק המערבי ---
   const postH = 2.86;
   const postTopY = deckTopY + postH;
   const posts = [
@@ -597,7 +578,7 @@ function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLight
   garlandLight.position.set(-4.3, deckTopY + 2.55, -11.5);
   state.scene.add(garlandLight);
 
-  let garlandOverride = null; // null = אוטומטי לפי שעה, true/false = ידני
+  let garlandOverride = null;
   const swGarland = makeRoundedBox(0.11, 0.16, 0.06, 0.01, matteBlack, -2.05, deckTopY + 1.25, -8.81);
   registerInteractable(swGarland, () => (garlandLight.intensity > 0.5 ? '✨ כבה גרילנדות' : '✨ הדלק גרילנדות'), () => {
     if (!state.powerOn) { showToast('🔌 אין חשמל לגרילנדות'); return; }
@@ -611,7 +592,7 @@ function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLight
   addUpdater((dt) => {
     if (state.timeMode !== lastTimeMode) {
       lastTimeMode = state.timeMode;
-      garlandOverride = null; // חוזר לאוטומטי כשמחליפים יום/שקיעה/לילה
+      garlandOverride = null;
     }
     const autoOn = state.timeMode === 'night' || state.timeMode === 'sunset';
     const wantOn = state.powerOn && (garlandOverride !== null ? garlandOverride : autoOn);
@@ -630,7 +611,6 @@ function buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLight
 function buildBasketballUpgrades(mats) {
   const { oak, matteBlack } = mats;
 
-  // רשת הגנה גבוהה מאחורי הסל (z = 15.15, x = 7.4..15.0)
   const netZ = 15.15, netH = 4.1;
   [7.4, 9.9, 12.5, 15.0].forEach((px) => {
     makeBox(0.08, netH, 0.08, matteBlack, px, netH / 2, netZ, false, true);
@@ -646,7 +626,6 @@ function buildBasketballUpgrades(mats) {
   state.scene.add(netMesh);
   addCollider(11.2, netH / 2, netZ, 7.6, netH, 0.16);
 
-  // עמוד פרוז׳קטור למשחקי לילה (x = 7.45, z = 14.2)
   const flX = 7.45, flZ = 14.2;
   makeBox(0.10, 4.6, 0.10, matteBlack, flX, 2.3, flZ, true, true);
   const headGrp = new THREE.Group();
@@ -689,7 +668,6 @@ function buildBasketballUpgrades(mats) {
     floodLight.intensity = (next / 1.6) * 22.0;
   });
 
-  // ספסל שחקנים לצד המגרש (x = 7.05, z = 9.8)
   const bx = 7.05, bz = 9.8;
   const benchSeat = makeRoundedBox(0.42, 0.06, 1.65, 0.02, oak, bx, 0.45, bz, { col: true });
   for (const lz of [-0.62, 0.62]) {
@@ -777,7 +755,7 @@ export function buildUpperAndYard() {
 
   // 5. אזור הבריכה, מטבח החוץ, שולחן האוכל והגרילנדות
   buildPoolZone(mats, deckMat, nightEmissives, nightLights);
-  buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives, nightLights);
+  buildOutdoorKitchenAndDining(mats, paverMat, nightEmissives);
 
   // 6. שדרוג מגרש הכדורסל
   buildBasketballUpgrades(mats);
@@ -801,7 +779,10 @@ export function buildUpperAndYard() {
     st.rotation.y = i >= 5 ? -0.65 : 0;
   });
 
-  // 8. ערוגות מוגבהות, עצים, שיחים וסלעים
+  // 8. פינת המדורה, הערסל, תיבת הדואר וסככת האופניים (מתוך yard_west.js)
+  buildYardWest(mats);
+
+  // 9. ערוגות מוגבהות, עצים, שיחים וסלעים
   buildPlanterBed(-3.6, 6.75, 4.8, 1.1, darkWood, soilMat);
   placeModel('./assets/models/bush (1).glb', -5.2, 0.24, 6.75, { height: 0.92, rotY: 0.4 });
   placeModel('./assets/models/bush.glb', -3.6, 0.24, 6.75, { height: 0.98, rotY: 1.5, alphaTest: 0.45 });
@@ -849,7 +830,7 @@ export function buildUpperAndYard() {
     });
   });
 
-  // 9. פנסי גינה נמוכים ותאורת לילה אוטומטית
+  // 10. פנסי גינה נמוכים ותאורת לילה אוטומטית
   const bollardLensMat = new THREE.MeshStandardMaterial({
     color: 0xfff8e7, emissive: 0xffc870, emissiveIntensity: 0.0, roughness: 0.25
   });
@@ -866,8 +847,7 @@ export function buildUpperAndYard() {
 
   [
     [2.0, 2.4, 11.0, 12, 14],
-    [2.0, 2.6, 15.2, 10, 11],
-    [-11.2, 2.4, 0.0, 11, 13]
+    [2.0, 2.6, 15.2, 10, 11]
   ].forEach(([lx, ly, lz, intensity, dist]) => {
     const pt = new THREE.PointLight(0xffd28a, 0, dist, 1.4);
     pt.position.set(lx, ly, lz);
