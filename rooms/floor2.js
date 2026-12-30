@@ -4,7 +4,7 @@ import {
 } from '../engine.js';
 import {
   getMats, makeBox, makeRoundedBox, makeLathe, makeTube,
-  buildDoor, buildDrawer, buildPottedPlant, toggleRoomLight
+  buildDoor, buildDrawer, buildPottedPlant, toggleRoomLight, placeModel
 } from './base.js';
 
 // ==========================================
@@ -121,7 +121,6 @@ function createPcScreenTex() {
   return tex;
 }
 
-// יוצר פאה של קובייה הונגרית לפי שלב פתרון (0=מעורבבת, 1=שכבה תחתונה, 2=שתי שכבות, 3=פתורה)
 function createRubikFaceTex(faceIdx, stage, faceColors) {
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 128;
@@ -142,7 +141,6 @@ function createRubikFaceTex(faceIdx, stage, faceColors) {
         if (stage === 1 && r === 2) solvedTile = true;
         if (stage === 2 && r >= 1) solvedTile = true;
       } else if (isTop && stage === 2 && (r === 1 || c === 1)) {
-        // צלב עליון מתחיל להסתדר בשלב 2
         solvedTile = true;
       }
 
@@ -163,7 +161,6 @@ function createChessBoardTex() {
   ctx.fillStyle = '#5c3a21'; ctx.fillRect(0, 0, 256, 256);
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      // משבצת ימנית-תחתונה בהירה מהזווית של הלבן שיושב מול הכיסא המערבי
       ctx.fillStyle = (r + c) % 2 === 1 ? '#f3e5d0' : '#6b4423';
       ctx.fillRect(16 + c * 28, 16 + r * 28, 28, 28);
     }
@@ -346,8 +343,6 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
 
   const sq = 0.065;
   const boardY = 4.286;
-  // שורות (r: 0..7) לאורך ציר X מהכיסא המערבי (לבן) אל הכיסא המזרחי (שחור)
-  // עמודות (c: 0..7) לאורך ציר Z משמאל לימין של השחקן הלבן
   const sqToPos = (c, r) => new THREE.Vector3(chX + (r - 3.5) * sq, boardY, chZ + (c - 3.5) * sq);
 
   const pieces = [];
@@ -445,7 +440,6 @@ function buildRealChessCorner(chX, chZ, oak, matteBlack, linenMat) {
     }
   });
 
-  // 2 כיסאות משני צידי הלוח (מערב = לבן, מזרח = שחור)
   for (const [sx, rotY, sitYaw] of [[chX - 0.74, Math.PI / 2, -Math.PI / 2], [chX + 0.74, -Math.PI / 2, Math.PI / 2]]) {
     const sc = new THREE.Group(); sc.position.set(sx, 3.5, chZ); sc.rotation.y = rotY; state.scene.add(sc);
     for (const [lx, lz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) {
@@ -636,6 +630,25 @@ export function buildFloor2() {
   registerInteractable(mattress, '🛏️ שכב במיטה', lieOnBed);
   registerInteractable(blanket, '🛏️ שכב במיטה', lieOnBed);
 
+  // מנורת עמידה בחדר השינה (מודל floor_lamp.glb)
+  placeModel('./assets/models/floor_lamp.glb', 6.42, 3.5, -2.25, {
+    height: 1.72,
+    col: [0.35, 1.72, 0.35]
+  });
+  const bedFloorLampLight = new THREE.PointLight(0xffdfb0, 5.5, 6.5, 1.5);
+  bedFloorLampLight.position.set(6.42, 5.05, -2.25);
+  state.scene.add(bedFloorLampLight);
+  let bedFloorLampOn = true;
+  const bedLampHit = makeBox(0.42, 1.72, 0.42, new THREE.MeshBasicMaterial({ visible: false }), 6.42, 4.36, -2.25, false, false);
+  registerInteractable(bedLampHit, () => (bedFloorLampOn ? '💡 כבה מנורת עמידה' : '💡 הדלק מנורת עמידה'), () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל למנורה'); return; }
+    bedFloorLampOn = !bedFloorLampOn;
+    playTone(1020, 820, 0.05, 0.05);
+  }, 4.5);
+  addUpdater(() => {
+    bedFloorLampLight.intensity = (bedFloorLampOn && state.powerOn) ? 5.5 : 0;
+  });
+
   const bRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 3.0, 10), matteBlack);
   bRod.rotation.z = Math.PI / 2; bRod.position.set(4.8, 6.24, -5.76); state.scene.add(bRod);
   const bCurtMat = new THREE.MeshStandardMaterial({ color: 0xf7f3eb, transparent: true, opacity: 0.72, roughness: 0.95, side: THREE.DoubleSide });
@@ -757,7 +770,6 @@ export function buildFloor2() {
   }
   addCollider(0.8, 3.9, 5.18, 1.9, 0.8, 0.84);
 
-  // קובייה הונגרית עם 4 מצבים ויזואליים אמיתיים (מעורבבת -> שכבה 1 -> 2 שכבות -> פתורה לגמרי!)
   const faceColors = ['#ef4444', '#f97316', '#f8fafc', '#facc15', '#22c55e', '#3b82f6'];
   const rubikStages = [0, 1, 2, 3].map(st =>
     faceColors.map((_, fIdx) => new THREE.MeshStandardMaterial({ map: createRubikFaceTex(fIdx, st, faceColors), roughness: 0.36 }))
@@ -829,6 +841,7 @@ export function buildFloor2() {
   makeRoundedBox(0.42, 0.018, 0.14, 0.008, matteBlack, 0.72, 4.325, 4.98);
   makeRoundedBox(0.065, 0.024, 0.105, 0.02, matteBlack, 1.10, 4.328, 4.98);
 
+  // אוזניות על השולחן (מודל headphones.glb + גיבוי)
   const hpGrp = new THREE.Group(); hpGrp.position.set(0.14, 4.31, 5.26); state.scene.add(hpGrp);
   const hpBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.016, 12), oak);
   hpBase.position.y = 0.008; hpGrp.add(hpBase);
@@ -840,29 +853,52 @@ export function buildFloor2() {
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 12), fabricDark);
     cup.rotation.z = Math.PI / 2; cup.position.set(sx, 0.15, 0); hpGrp.add(cup);
   }
+  placeModel('./assets/models/headphones.glb', 0.14, 4.315, 5.22, {
+    maxSize: 0.24,
+    rotY: 0.45,
+    fallback: hpGrp
+  });
 
   const pcScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.81, 0.46), new THREE.MeshBasicMaterial({ map: createPcScreenTex() }));
   pcScreen.position.set(0.8, 4.66, 5.316); pcScreen.rotation.y = Math.PI;
   state.scene.add(pcScreen);
   state.refs.pcScreen = pcScreen;
 
+  // מנורת שולחן (מודל desk_lamp.glb + תאורה חמה + גיבוי)
   const dLampGrp = new THREE.Group(); dLampGrp.position.set(1.52, 4.31, 5.32); state.scene.add(dLampGrp);
   const dBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.025, 14), matteBlack);
   dBase.position.y = 0.012; dLampGrp.add(dBase);
   makeTube([[0, 0.02, 0], [0.06, 0.28, 0.04], [-0.08, 0.48, -0.06]], 0.01, matteBlack, { parent: dLampGrp, tubularSegments: 10, radialSegments: 6 });
   const dShadeMat = new THREE.MeshStandardMaterial({ color: 0xf7f1e3, emissive: 0xffe4b5, emissiveIntensity: 0.48, side: THREE.DoubleSide });
   makeLathe([[0.02, 0.12], [0.09, 0]], dShadeMat, -0.08, 0.36, -0.06, { parent: dLampGrp, segments: 12 });
+
+  placeModel('./assets/models/desk_lamp.glb', 1.52, 4.315, 5.28, {
+    height: 0.46,
+    rotY: -Math.PI * 0.75,
+    fallback: dLampGrp
+  });
+  const dLampLight = new THREE.PointLight(0xffe4b5, 4.2, 4.5, 1.5);
+  dLampLight.position.set(1.42, 4.68, 5.20);
+  state.scene.add(dLampLight);
   let dLampOn = true;
-  registerInteractable(dLampGrp, () => (dLampOn ? '💡 כבה מנורת שולחן' : '💡 הדלק מנורת שולחן'), () => {
-    dLampOn = !dLampOn; dShadeMat.emissiveIntensity = dLampOn ? 0.48 : 0; playTone(1050, 820, 0.05, 0.05);
+  const dLampHit = makeBox(0.32, 0.50, 0.32, new THREE.MeshBasicMaterial({ visible: false }), 1.52, 4.56, 5.28, false, false);
+  registerInteractable(dLampHit, () => (dLampOn ? '💡 כבה מנורת שולחן' : '💡 הדלק מנורת שולחן'), () => {
+    if (!state.powerOn) { showToast('🔌 אין חשמל למנורה'); return; }
+    dLampOn = !dLampOn;
+    dShadeMat.emissiveIntensity = dLampOn ? 0.48 : 0;
+    playTone(1050, 820, 0.05, 0.05);
   }, 4.0);
+  addUpdater(() => {
+    dLampLight.intensity = (dLampOn && state.powerOn) ? 4.2 : 0;
+  });
 
   makeBox(1.12, 0.72, 0.035, oak, 0.8, 5.42, 5.86, false, true);
   const cork = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.64), new THREE.MeshStandardMaterial({ map: createCorkBoardTex(), roughness: 0.9 }));
   cork.position.set(0.8, 5.42, 5.84); cork.rotation.y = Math.PI; state.scene.add(cork);
 
+  // כיסא משרדי (מודל office_chair.glb + גיבוי)
   const chair = new THREE.Group(); chair.position.set(0.8, 3.5, 4.32); state.scene.add(chair);
-  const chSeat = makeRoundedBox(0.56, 0.09, 0.54, 0.04, fabricDark, 0, 0.48, 0, { parent: chair });
+  makeRoundedBox(0.56, 0.09, 0.54, 0.04, fabricDark, 0, 0.48, 0, { parent: chair });
   makeRoundedBox(0.52, 0.60, 0.09, 0.05, fabricDark, 0, 0.84, -0.24, { parent: chair, rotX: -0.1 });
   for (const ax of [-0.28, 0.28]) makeRoundedBox(0.05, 0.20, 0.34, 0.015, matteBlack, ax, 0.60, -0.04, { parent: chair });
   const chStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.40, 8), chrome);
@@ -872,7 +908,13 @@ export function buildFloor2() {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.28), matteBlack);
     arm.position.set(Math.sin(a) * 0.14, 0.05, Math.cos(a) * 0.14); arm.rotation.y = a; chair.add(arm);
   }
-  registerInteractable(chSeat, '🪑 שב בכיסא המשרד', () => {
+  placeModel('./assets/models/office_chair.glb', 0.8, 3.5, 4.32, {
+    height: 1.08,
+    rotY: 0,
+    fallback: chair
+  });
+  const chHit = makeBox(0.68, 1.08, 0.68, new THREE.MeshBasicMaterial({ visible: false }), 0.8, 4.04, 4.32, false, false);
+  registerInteractable(chHit, '🪑 שב בכיסא המשרד', () => {
     sitPlayer({ seatPos: new THREE.Vector3(0.8, 4.55, 4.38), yaw: Math.PI, pitch: 0, toast: '💻 יושב מול המחשב' });
   });
 
@@ -923,13 +965,26 @@ export function buildFloor2() {
     });
   });
 
-  const guitar = makeAcousticGuitarMesh(darkWood, matteBlack, chrome);
-  guitar.position.set(-6.28, 3.5, 5.45);
-  guitar.rotation.y = Math.PI * 0.78;
-  state.scene.add(guitar);
+  // גיטרה (מודל guitar.glb + גיבוי + פריטת אקורדים)
+  const guitarWrap = new THREE.Group();
+  guitarWrap.position.set(-6.28, 3.5, 5.45);
+  guitarWrap.rotation.y = Math.PI * 0.78;
+  state.scene.add(guitarWrap);
+
+  const guitarFallback = makeAcousticGuitarMesh(darkWood, matteBlack, chrome);
+  guitarWrap.add(guitarFallback);
+
+  placeModel('./assets/models/guitar.glb', 0, 0, 0, {
+    parent: guitarWrap,
+    height: 1.08,
+    rotX: -0.14,
+    fallback: guitarFallback
+  });
+
+  const guitarHit = makeBox(0.46, 1.12, 0.46, new THREE.MeshBasicMaterial({ visible: false }), -6.28, 4.06, 5.45, false, false);
   let chordIdx = 0, strumTimer = 0;
   const chordNames = ['C מז׳ור', 'G מז׳ור', 'Am מינור', 'F מז׳ור'];
-  registerInteractable(guitar, '🎸 פרוט על הגיטרה', () => {
+  registerInteractable(guitarHit, '🎸 פרוט על הגיטרה', () => {
     playGuitarChord(chordIdx);
     strumTimer = 0.45;
     showToast(`🎸 פורט אקורד ${chordNames[chordIdx % chordNames.length]} — אחלה וייב!`);
@@ -938,8 +993,8 @@ export function buildFloor2() {
   addUpdater((dt, t) => {
     if (strumTimer > 0) {
       strumTimer = Math.max(0, strumTimer - dt);
-      guitar.rotation.z = Math.sin(t * 42) * 0.04 * (strumTimer / 0.45);
-      if (strumTimer === 0) guitar.rotation.z = 0;
+      guitarWrap.rotation.z = Math.sin(t * 42) * 0.04 * (strumTimer / 0.45);
+      if (strumTimer === 0) guitarWrap.rotation.z = 0;
     }
   });
 }
