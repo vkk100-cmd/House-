@@ -1,6 +1,6 @@
 import {
-  THREE, state, GRAVITY, addCollider, registerInteractable,
-  registerPickable, addUpdater, showToast, sitPlayer
+  THREE, state, addCollider, registerInteractable,
+  addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import { getMats, makeBox, makeRoundedBox } from './base.js';
 import { playSimpleTone } from './basement_games.js';
@@ -99,23 +99,93 @@ function createBackboardTex() {
   return tex;
 }
 
+function createBasketballHUD() {
+  const wrap = document.createElement('div');
+  wrap.id = 'bb-hud';
+  wrap.className = 'hidden';
+  wrap.style.cssText = [
+    'position:fixed',
+    'left:50%',
+    'bottom:max(22px, env(safe-area-inset-bottom))',
+    'transform:translateX(-50%)',
+    'z-index:55',
+    'width:min(360px, 92vw)',
+    'background:rgba(15, 23, 42, 0.88)',
+    'border:1.5px solid rgba(56, 189, 248, 0.45)',
+    'border-radius:18px',
+    'padding:12px 14px',
+    'backdrop-filter:blur(8px)',
+    'box-shadow:0 12px 32px rgba(0,0,0,0.55)',
+    'display:flex',
+    'flex-direction:column',
+    'gap:10px',
+    'color:#f8fafc',
+    'touch-action:manipulation'
+  ].join(';');
+
+  const topRow = document.createElement('div');
+  topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:800;';
+  const streakEl = document.createElement('div');
+  const levelEl = document.createElement('div');
+  levelEl.style.cssText = 'font-size:12px;color:#38bdf8;';
+  topRow.appendChild(streakEl);
+  topRow.appendChild(levelEl);
+
+  // מד התזמון
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:relative;width:100%;height:26px;background:#1e293b;border-radius:999px;overflow:hidden;border:2px solid #475569;cursor:pointer;';
+
+  const yellowZone = document.createElement('div');
+  yellowZone.style.cssText = 'position:absolute;top:0;bottom:0;background:rgba(250,204,21,0.55);pointer-events:none;';
+  bar.appendChild(yellowZone);
+
+  const greenZone = document.createElement('div');
+  greenZone.style.cssText = 'position:absolute;top:0;bottom:0;background:rgba(34,197,94,0.88);border-left:2px solid #dcfce7;border-right:2px solid #dcfce7;pointer-events:none;';
+  bar.appendChild(greenZone);
+
+  const cursor = document.createElement('div');
+  cursor.style.cssText = 'position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#ffffff;border-radius:4px;box-shadow:0 0 10px #ffffff;pointer-events:none;';
+  bar.appendChild(cursor);
+
+  const btnRow = document.createElement('div');
+  btnRow.style.cssText = 'display:flex;gap:10px;';
+
+  const shootBtn = document.createElement('button');
+  shootBtn.textContent = '🏀 זרוק!';
+  shootBtn.style.cssText = 'flex:2;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(234,88,12,0.5);';
+
+  const exitBtn = document.createElement('button');
+  exitBtn.textContent = '✖ צא';
+  exitBtn.style.cssText = 'flex:1;padding:12px;border:none;border-radius:12px;background:#334155;color:#f8fafc;font-size:15px;font-weight:800;cursor:pointer;';
+
+  btnRow.appendChild(shootBtn);
+  btnRow.appendChild(exitBtn);
+
+  wrap.appendChild(topRow);
+  wrap.appendChild(bar);
+  wrap.appendChild(btnRow);
+  document.body.appendChild(wrap);
+
+  return { wrap, streakEl, levelEl, bar, yellowZone, greenZone, cursor, shootBtn, exitBtn };
+}
+
 export function initBasketball() {
   const { oak, matteBlack } = getMats();
 
   const minX = 7.4, maxX = 15.0;
   const minZ = 6.2, maxZ = 14.8;
-  const cx = (minX + maxX) / 2;
-  const cz = (minZ + maxZ) / 2;
+  const cx = (minX + maxX) / 2; // 11.2
+  const cz = (minZ + maxZ) / 2; // 10.5
   const cW = maxX - minX;
   const cD = maxZ - minZ;
 
   const hoopX = cx;
   const hoopZ = 14.35;
   const rimY = 3.05;
-  const rimZ = hoopZ - 0.65;
+  const rimZ = hoopZ - 0.65; // 13.70
   const rimR = 0.28;
 
-  // --- 1. משטח המגרש עם הסימונים ---
+  // --- 1. משטח המגרש ---
   const court = new THREE.Mesh(
     new THREE.BoxGeometry(cW, 0.05, cD),
     new THREE.MeshStandardMaterial({ map: createCourtTexture(), roughness: 0.84 })
@@ -124,7 +194,7 @@ export function initBasketball() {
   court.receiveShadow = true;
   state.scene.add(court);
 
-  // --- 2. כלוב רשת עם 2 פתחים: כניסה ממערב + יציאה לצפון (להקפת החצר) ---
+  // --- 2. כלוב רשת עם 2 פתחים (מערב וצפון להקפת החצר) ---
   const cageH = 4.0;
   const netMat = new THREE.MeshBasicMaterial({
     color: 0x1e293b, wireframe: true, transparent: true, opacity: 0.36
@@ -159,11 +229,10 @@ export function initBasketball() {
     addCollider(x, cageH / 2, midZ, 0.16, cageH, len);
   };
 
-  // דרום ומזרח סגורים
   addFenceWallZ(minX, maxX, maxZ);
   addFenceWallX(minZ, maxZ, maxX);
 
-  // צפון עם פתח יציאה (x = 10.0..12.4) לצד המזרחי של הבית והבריכה
+  // צפון עם פתח יציאה (x = 10.0..12.4)
   addFenceWallZ(minX, 10.0, minZ);
   addFenceWallZ(12.4, maxX, minZ);
   makeBox(2.45, 0.08, 0.08, matteBlack, 11.2, 2.45, minZ, false, true);
@@ -212,7 +281,7 @@ export function initBasketball() {
   );
   net.position.set(hoopX, rimY - 0.24, rimZ); state.scene.add(net);
 
-  // --- 4. לוח תוצאות + כפתור אתגר 60 שניות ---
+  // --- 4. לוח תוצאות (רצף נוכחי + שיא רצף) ---
   const sbCv = document.createElement('canvas');
   sbCv.width = 256; sbCv.height = 128;
   const sctx = sbCv.getContext('2d');
@@ -220,52 +289,21 @@ export function initBasketball() {
   const sb = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.88), new THREE.MeshBasicMaterial({ map: sbTex }));
   sb.position.set(hoopX, rimY + 1.48, hoopZ - 0.22); sb.rotation.y = Math.PI; state.scene.add(sb);
 
-  let score = 0, streak = 0;
-  let best = Number(localStorage.getItem('hs_bb_best') || 0);
-  let challengeActive = false, challengeTime = 0, challengeScore = 0;
-  let challengeBest = Number(localStorage.getItem('hs_bb_60s') || 0);
+  let streak = 0;
+  let bestStreak = Number(localStorage.getItem('hs_bb_best_streak') || 0);
 
   const drawScore = () => {
     sctx.fillStyle = '#090d16'; sctx.fillRect(0, 0, 256, 128);
-    sctx.strokeStyle = challengeActive ? '#ef4444' : (streak >= 3 ? '#f97316' : '#38bdf8');
+    sctx.strokeStyle = streak >= 3 ? '#f97316' : '#38bdf8';
     sctx.lineWidth = 6; sctx.strokeRect(4, 4, 248, 120);
     sctx.textAlign = 'center';
-
-    if (challengeActive) {
-      sctx.fillStyle = '#ef4444'; sctx.font = 'bold 26px monospace';
-      sctx.fillText(`⏱ ${Math.ceil(challengeTime)}s`, 128, 38);
-      sctx.fillStyle = '#facc15'; sctx.font = 'bold 42px monospace';
-      sctx.fillText(`PTS: ${challengeScore}`, 128, 84);
-      sctx.fillStyle = '#94a3b8'; sctx.font = 'bold 16px monospace';
-      sctx.fillText(`60s BEST: ${challengeBest}`, 128, 112);
-    } else {
-      sctx.fillStyle = '#facc15'; sctx.font = 'bold 42px monospace';
-      sctx.fillText(`PTS: ${score}`, 128, 52);
-      sctx.fillStyle = streak >= 3 ? '#fb923c' : '#38bdf8'; sctx.font = 'bold 21px monospace';
-      sctx.fillText(streak >= 3 ? `🔥 ON FIRE x${streak}` : `STREAK ${streak} | BEST ${best}`, 128, 100);
-    }
+    sctx.fillStyle = '#facc15'; sctx.font = 'bold 40px monospace';
+    sctx.fillText(`STREAK: ${streak}`, 128, 54);
+    sctx.fillStyle = streak >= 3 ? '#fb923c' : '#38bdf8'; sctx.font = 'bold 22px monospace';
+    sctx.fillText(streak >= 3 ? `🔥 ON FIRE! BEST ${bestStreak}` : `BEST STREAK: ${bestStreak}`, 128, 100);
     sbTex.needsUpdate = true;
   };
   drawScore();
-
-  const chalBtn = makeRoundedBox(0.28, 0.28, 0.12, 0.02, new THREE.MeshStandardMaterial({
-    color: 0xea580c, emissive: 0xc2410c, emissiveIntensity: 0.45
-  }), hoopX, 1.38, hoopZ - 0.04);
-  registerInteractable(chalBtn, () => (challengeActive ? '⏹️ עצור אתגר 60 שניות' : '⏱️ התחל אתגר 60 שניות'), () => {
-    if (challengeActive) {
-      challengeActive = false;
-      drawScore();
-      showToast('⏱️ אתגר 60 השניות הופסק');
-      return;
-    }
-    challengeActive = true;
-    challengeTime = 60;
-    challengeScore = 0;
-    streak = 0;
-    drawScore();
-    playSimpleTone(660, 880, 0.18, 0.09);
-    showToast('⏱️ אתגר 60 שניות התחיל! קח כדור וזרוק!');
-  }, 4.5);
 
   // --- 5. פרוז׳קטור לילה + ספסל שחקנים ---
   const flX = minX + 0.15, flZ = maxZ - 0.15;
@@ -297,10 +335,13 @@ export function initBasketball() {
   const benchSeat = makeRoundedBox(0.42, 0.06, 1.65, 0.02, oak, bx, 0.45, bz, { col: true });
   for (const lz of [-0.62, 0.62]) makeBox(0.36, 0.42, 0.06, matteBlack, bx, 0.21, bz + lz, false, true);
   registerInteractable(benchSeat, '🏀 שב על ספסל השחקנים', () => {
-    sitPlayer({ seatPos: new THREE.Vector3(bx + 0.05, 1.16, bz), yaw: -Math.PI / 2, pitch: 0.05, standLabel: '🧍 קום מהספסל', toast: '🏀 פסק זמן קצר לפני השלשה הבאה' });
+    sitPlayer({ seatPos: new THREE.Vector3(bx + 0.05, 1.16, bz), yaw: -Math.PI / 2, pitch: 0.05, standLabel: '🧍 קום מהספסל', toast: '🏀 פסק זמן קצר' });
   }, 4.5);
 
-  // --- 6. כדורי כדורסל ---
+  // --- 6. כדורסל על קו העונשין + מצב משחק זריקות רצף ---
+  const ftX = hoopX;
+  const ftZ = 10.65; // קו העונשין (~3 מ׳ מהטבעת)
+
   const bCv = document.createElement('canvas');
   bCv.width = 128; bCv.height = 128;
   const bctx = bCv.getContext('2d');
@@ -309,125 +350,146 @@ export function initBasketball() {
   bctx.beginPath(); bctx.moveTo(0, 64); bctx.lineTo(128, 64); bctx.moveTo(64, 0); bctx.lineTo(64, 128); bctx.stroke();
   const ballTex = new THREE.CanvasTexture(bCv);
 
-  const balls = [];
-  const spawnPos = [new THREE.Vector3(hoopX, 0.18, 10.2), new THREE.Vector3(hoopX - 1.3, 0.18, 9.4)];
-  spawnPos.forEach((pos, idx) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.6 }));
-    mesh.position.copy(pos); mesh.castShadow = true; state.scene.add(mesh);
-    const item = registerPickable(mesh, `🏀 כדורסל ${idx + 1}`, { radius: 0.145, isBasketball: true });
-    item.prevY = pos.y; item.throwDist = 0; item.scoredLock = 0;
-    balls.push(item);
-  });
+  const ballHome = new THREE.Vector3(ftX, 0.18, ftZ);
+  const ballMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.145, 18, 18),
+    new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.55 })
+  );
+  ballMesh.position.copy(ballHome);
+  ballMesh.castShadow = true;
+  state.scene.add(ballMesh);
 
-  // --- 7. מד תזמון זריקה מאוזן ---
-  const chargeWrap = document.getElementById('charge-wrap');
-  const sweetZoneEl = document.createElement('div');
-  sweetZoneEl.id = 'bb-sweet-zone';
-  sweetZoneEl.style.cssText = 'position:absolute;top:0;bottom:0;pointer-events:none;display:none;background:rgba(34,197,94,0.68);border-left:2px solid #bbf7d0;border-right:2px solid #bbf7d0;z-index:2;';
-  if (chargeWrap) {
-    chargeWrap.style.position = 'fixed';
-    chargeWrap.appendChild(sweetZoneEl);
-  }
+  // טבעת סימון עדינה על קו העונשין סביב הכדור
+  const spotRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.24, 0.30, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+  );
+  spotRing.rotation.x = -Math.PI / 2;
+  spotRing.position.set(ftX, 0.042, ftZ);
+  spotRing.userData.ignoreRaycast = true;
+  state.scene.add(spotRing);
 
-  const getShotContext = () => {
-    const p = state.player.pos;
-    const inCourt = p.x > minX - 0.5 && p.x < maxX + 0.5 && p.z > minZ - 0.5 && p.z < maxZ + 0.5 && p.y < 1.5;
-    if (!inCourt) return null;
+  const hud = createBasketballHUD();
 
-    const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion);
-    lookDir.y = 0;
-    if (lookDir.lengthSq() < 0.0001) return null;
-    lookDir.normalize();
+  let inGame = false;
+  let phase = 'aim'; // 'aim' | 'flight' | 'resolve'
+  let cursorPos = 0.15;
+  let cursorDir = 1;
+  let cursorSpeed = 0.85;
+  let sweetCenter = 0.5;
+  let sweetHalf = 0.14;
+  let yellowHalf = 0.22;
 
-    const toHoop = new THREE.Vector3(hoopX - p.x, 0, rimZ - p.z);
-    const dist = toHoop.length();
-    if (dist < 0.8 || dist > 9.5) return null;
-    toHoop.normalize();
-
-    const dot = lookDir.dot(toHoop);
-    if (dot < 0.62) return null;
-
-    const crossY = toHoop.x * lookDir.z - toHoop.z * lookDir.x;
-    const aimAngle = Math.atan2(crossY, dot);
-
-    // אזור ירוק נוח יותר מקרוב ומאתגר יותר משלוש
-    const sweetCenter = THREE.MathUtils.clamp(0.46 + (dist - 1.5) * 0.072, 0.52, 0.82);
-const sweetHalf = dist < 3.2 ? 0.165 : (dist < 4.5 ? 0.135 : 0.105);
-    return { dist, sweetCenter, sweetHalf, aimAngle };
-  };
-
-  state.onChargeUpdate = (isCharging, _val, item) => {
-    if (!isCharging || !item?.isBasketball) {
-      sweetZoneEl.style.display = 'none';
-      return;
-    }
-    const ctx = getShotContext();
-    if (!ctx) {
-      sweetZoneEl.style.display = 'none';
-      return;
-    }
-    const leftPct = Math.max(0, (ctx.sweetCenter - ctx.sweetHalf) * 100);
-    const widthPct = Math.min(100 - leftPct, ctx.sweetHalf * 2 * 100);
-    sweetZoneEl.style.left = leftPct + '%';
-    sweetZoneEl.style.width = widthPct + '%';
-    sweetZoneEl.style.display = 'block';
-  };
-
-  state.onThrowCallback = (item, power = 0.5) => {
-    sweetZoneEl.style.display = 'none';
-    if (!item.isBasketball) return;
-    const ctx = getShotContext();
-    const p0 = item.mesh.position;
-    item.throwDist = Math.hypot(p0.x - hoopX, p0.z - rimZ);
-    if (!ctx) return;
-
-    const err = power - ctx.sweetCenter;
-    const absErr = Math.abs(err);
-
-    // סלחנות כיוון של ~10 מעלות, מעבר לזה הכדור סוטה הצידה
-const deadzone = 0.22;
-    const excessAim = Math.abs(ctx.aimAngle) > deadzone
-      ? Math.sign(ctx.aimAngle) * (Math.abs(ctx.aimAngle) - deadzone)
-      : 0;
-    const aimOffsetX = -Math.sin(excessAim) * ctx.dist * 0.48;
-
-    let tx = hoopX + aimOffsetX;
-    let ty = rimY + 0.08;
-    let tz = rimZ;
-
-if (absErr <= ctx.sweetHalf && Math.abs(aimOffsetX) < 0.24) {
-  tz = rimZ;
-      ty = rimY + 0.06;
-    } else if (absErr <= ctx.sweetHalf + 0.12) {
-const lucky = Math.random() < 0.55 && Math.abs(aimOffsetX) < 0.28;
-  tx += (Math.random() - 0.5) * (lucky ? 0.12 : 0.34);
-      tz = rimZ + (err > 0 ? 0.24 : -0.24);
-      ty = rimY + 0.13;
-      playSimpleTone(180, 115, 0.09, 0.05);
-      showToast(err > 0 ? '😬 קצת חזק מדי!' : '😬 קצת חלש מדי!');
-    } else {
-      tx += (Math.random() - 0.5) * 0.6;
-      tz = rimZ + (err > 0 ? 0.65 : -0.88);
-      ty = rimY + (err > 0 ? 0.42 : -0.35);
-      streak = 0;
-      drawScore();
-      showToast(err > 0 ? '💨 חזק מדי!' : '💨 קצר מדי!');
-    }
-
-    const T = THREE.MathUtils.clamp(0.64 + ctx.dist * 0.072, 0.68, 1.24);
-    item.vel.set(
-      (tx - p0.x) / T,
-      (ty - p0.y - 0.5 * GRAVITY * T * T) / T,
-      (tz - p0.z) / T
-    );
-  };
-
-  // --- 8. לולאת עדכון ---
+  let shotAnim = null;
+  let resolveTimer = 0;
   let netBounce = 0;
-  let lastMode = state.timeMode;
-  let lastChalSec = 60;
 
-  addUpdater((dt) => {
+  const camTargetPos = new THREE.Vector3(ftX, 1.72, ftZ - 0.55);
+  const camLookAt = new THREE.Vector3(hoopX, 2.65, rimZ);
+
+  const setupNextShot = () => {
+    phase = 'aim';
+    ballMesh.position.set(ftX, 1.48, ftZ - 0.05);
+    ballMesh.rotation.set(0, 0, 0);
+
+    // עקומת קושי הדרגתית: זריקה ראשונה קלה מאוד, כל קליעה מצמצמת את הירוק ומאיצה את הסמן
+    sweetHalf = Math.max(0.042, 0.14 - streak * 0.014);
+    yellowHalf = sweetHalf + Math.max(0.04, 0.08 - streak * 0.005);
+    cursorSpeed = Math.min(2.35, 0.82 + streak * 0.15);
+    sweetCenter = streak < 2 ? 0.5 : (0.26 + Math.random() * 0.48);
+
+    cursorPos = Math.random() < 0.5 ? 0.05 : 0.95;
+    cursorDir = cursorPos < 0.5 ? 1 : -1;
+
+    const gLeft = Math.max(0, (sweetCenter - sweetHalf) * 100);
+    const gWidth = Math.min(100 - gLeft, sweetHalf * 2 * 100);
+    hud.greenZone.style.left = gLeft + '%';
+    hud.greenZone.style.width = gWidth + '%';
+
+    const yLeft = Math.max(0, (sweetCenter - yellowHalf) * 100);
+    const yWidth = Math.min(100 - yLeft, yellowHalf * 2 * 100);
+    hud.yellowZone.style.left = yLeft + '%';
+    hud.yellowZone.style.width = yWidth + '%';
+
+    hud.streakEl.textContent = streak >= 3 ? `🔥 רצף: ${streak} | שיא: ${bestStreak}` : `🏀 רצף: ${streak} | שיא: ${bestStreak}`;
+    const lvl = streak === 0 ? 'חימום' : streak < 3 ? 'מתחמם' : streak < 6 ? 'חד!' : streak < 10 ? 'כוכב!' : 'אגדת NBA';
+    hud.levelEl.textContent = `רמה ${streak + 1} · ${lvl}`;
+    hud.shootBtn.disabled = false;
+    hud.shootBtn.style.opacity = '1';
+  };
+
+  const exitGame = () => {
+    if (!inGame) return;
+    inGame = false;
+    state.inComputer = false;
+    hud.wrap.classList.add('hidden');
+    ballMesh.position.copy(ballHome);
+    shotAnim = null;
+    showToast('🏀 יצאת ממשחק הזריקות');
+  };
+
+  const startGame = () => {
+    if (inGame) return;
+    inGame = true;
+    state.inComputer = true;
+    hud.wrap.classList.remove('hidden');
+    setupNextShot();
+    showToast('🏀 עצור את הסמן בירוק וצור רצף!');
+  };
+
+  const fireShot = () => {
+    if (!inGame || phase !== 'aim') return;
+    phase = 'flight';
+    hud.shootBtn.disabled = true;
+    hud.shootBtn.style.opacity = '0.55';
+
+    const err = Math.abs(cursorPos - sweetCenter);
+    let outcome = 'miss'; // 'swish' | 'lucky' | 'rim_miss' | 'miss'
+    if (err <= sweetHalf) {
+      outcome = 'swish';
+    } else if (err <= yellowHalf) {
+      outcome = Math.random() < 0.42 ? 'lucky' : 'rim_miss';
+    } else {
+      outcome = 'miss';
+    }
+
+    const p0 = new THREE.Vector3(ftX, 1.48, ftZ - 0.05);
+    const side = cursorPos < sweetCenter ? -1 : 1;
+    const target = (outcome === 'swish' || outcome === 'lucky')
+      ? new THREE.Vector3(hoopX, rimY, rimZ)
+      : new THREE.Vector3(hoopX + side * (outcome === 'rim_miss' ? 0.30 : 0.55), rimY + 0.08, rimZ + (outcome === 'rim_miss' ? -0.15 : 0.25));
+
+    shotAnim = {
+      t: 0,
+      dur: 0.72,
+      p0,
+      target,
+      peakY: rimY + (outcome === 'swish' ? 1.15 : 1.05),
+      outcome,
+      side,
+      stage: 'arc'
+    };
+    playSimpleTone(320, 460, 0.08, 0.05);
+  };
+
+  registerInteractable(ballMesh, '🏀 התחל משחק זריקות (קו עונשין)', startGame, 4.5);
+
+  hud.shootBtn.addEventListener('click', (e) => { e.stopPropagation(); fireShot(); });
+  hud.bar.addEventListener('pointerdown', (e) => { e.stopPropagation(); fireShot(); });
+  hud.exitBtn.addEventListener('click', (e) => { e.stopPropagation(); exitGame(); });
+
+  // יציאה בטוחה גם עם Escape או כפתור חילוץ
+  window.addEventListener('keydown', (e) => {
+    if (!inGame) return;
+    if (e.code === 'Escape') exitGame();
+    if (e.code === 'Space') { e.preventDefault(); fireShot(); }
+  });
+  const rescueBtn = document.getElementById('btn-rescue');
+  if (rescueBtn) rescueBtn.addEventListener('click', exitGame);
+
+  // --- 7. לולאת עדכון ---
+  let lastMode = state.timeMode;
+  addUpdater((dt, t) => {
     if (state.timeMode !== lastMode) {
       lastMode = state.timeMode;
       floodOverride = null;
@@ -441,65 +503,82 @@ const lucky = Math.random() < 0.55 && Math.abs(aimOffsetX) < 0.28;
       floodLight.intensity = (nextF / 1.6) * 22.0;
     }
 
-    if (challengeActive) {
-      challengeTime = Math.max(0, challengeTime - dt);
-      const secNow = Math.ceil(challengeTime);
-      if (secNow !== lastChalSec) {
-        lastChalSec = secNow;
-        drawScore();
-        if (secNow <= 5 && secNow > 0) playSimpleTone(520, 520, 0.08, 0.07);
-      }
-      if (challengeTime <= 0) {
-        challengeActive = false;
-        playSimpleTone(180, 140, 0.55, 0.12, 'sawtooth');
-        if (challengeScore > challengeBest) {
-          challengeBest = challengeScore;
-          localStorage.setItem('hs_bb_60s', String(challengeBest));
-          showToast(`🏆 בזזזר! שיא חדש ב-60 שניות: ${challengeScore} נקודות!`);
-        } else {
-          showToast(`⏱️ הזמן נגמר! סיימת עם ${challengeScore} נקודות (שיא: ${challengeBest})`);
-        }
-        drawScore();
-      }
-    }
-
     if (netBounce > 0) {
       netBounce = Math.max(0, netBounce - dt * 3);
-      net.scale.set(1 + Math.sin(netBounce * 12) * 0.18, 1, 1 + Math.sin(netBounce * 12) * 0.18);
+      net.scale.set(1 + Math.sin(netBounce * 12) * 0.2, 1, 1 + Math.sin(netBounce * 12) * 0.2);
     }
 
-    for (let i = 0; i < balls.length; i++) {
-      const b = balls[i];
-      if (b.scoredLock > 0) b.scoredLock -= dt;
-      const p = b.mesh.position;
+    if (!inGame) {
+      spotRing.material.opacity = 0.55 + Math.sin(t * 3) * 0.2;
+      return;
+    }
 
-      if (!b.held && (p.x < minX - 0.35 || p.x > maxX + 0.35 || p.z < minZ - 0.35 || p.z > maxZ + 0.35 || p.y < -0.5)) {
-        b.dynamic = false;
-        b.vel.set(0, 0, 0);
-        b.mesh.position.copy(spawnPos[i]);
-        showToast('🏀 הכדור חזר אוטומטית למגרש');
-      }
+    // נעילת מצלמה חלקה מול הסל
+    state.camera.position.lerp(camTargetPos, Math.min(1, dt * 8));
+    state.camera.lookAt(camLookAt);
 
-      if (b.dynamic && b.vel.y < 0 && b.prevY >= rimY - 0.04 && p.y < rimY - 0.04 && b.scoredLock <= 0) {
-        const dist = Math.hypot(p.x - hoopX, p.z - rimZ);
-        if (dist < rimR + 0.16) {
-          const pts = b.throwDist >= 4.45 ? 3 : 2;
-          streak += 1;
-          if (challengeActive) {
-            challengeScore += pts;
+    if (phase === 'aim') {
+      cursorPos += cursorDir * dt * cursorSpeed;
+      if (cursorPos >= 1) { cursorPos = 1; cursorDir = -1; }
+      else if (cursorPos <= 0) { cursorPos = 0; cursorDir = 1; }
+      hud.cursor.style.left = (cursorPos * 100) + '%';
+      ballMesh.position.y = 1.48 + Math.sin(t * 3.5) * 0.025;
+    } else if (phase === 'flight' && shotAnim) {
+      shotAnim.t += dt;
+      ballMesh.rotation.x -= dt * 11;
+
+      if (shotAnim.stage === 'arc') {
+        const u = Math.min(1, shotAnim.t / shotAnim.dur);
+        const x = THREE.MathUtils.lerp(shotAnim.p0.x, shotAnim.target.x, u);
+        const z = THREE.MathUtils.lerp(shotAnim.p0.z, shotAnim.target.z, u);
+        // קשת פרבולית נקייה שמגיעה בדיוק ל-target ב-u = 1
+        const baseLinY = THREE.MathUtils.lerp(shotAnim.p0.y, shotAnim.target.y, u);
+        const arcBoost = 4 * u * (1 - u) * (shotAnim.peakY - (shotAnim.p0.y + shotAnim.target.y) * 0.5);
+        ballMesh.position.set(x, baseLinY + arcBoost, z);
+
+        if (u >= 1) {
+          shotAnim.stage = 'after';
+          shotAnim.t = 0;
+          if (shotAnim.outcome === 'swish' || shotAnim.outcome === 'lucky') {
+            streak += 1;
+            if (streak > bestStreak) {
+              bestStreak = streak;
+              localStorage.setItem('hs_bb_best_streak', String(bestStreak));
+            }
+            netBounce = 1.0;
+            drawScore();
+            playSimpleTone(640, 960, 0.14, 0.08);
+            playSimpleTone(960, 1280, 0.16, 0.07, 'triangle', 0.07);
+            showToast(shotAnim.outcome === 'lucky'
+              ? `😮 פגע בטבעת ונכנס!! רצף ${streak}`
+              : (streak >= 3 ? `🔥 סוויש!! ON FIRE x${streak}` : `🏀 סוויש נקי! רצף ${streak}`));
           } else {
-            score += pts;
-            if (score > best) { best = score; localStorage.setItem('hs_bb_best', String(best)); }
+            const oldStreak = streak;
+            streak = 0;
+            drawScore();
+            playSimpleTone(180, 110, 0.14, 0.08, 'sawtooth');
+            showToast(oldStreak > 0 ? `😬 החטאה! הרצף נעצר על ${oldStreak}` : '😬 החטאה! נסה לעצור בירוק');
           }
-          b.scoredLock = 1.4;
-          netBounce = 1.0;
-          drawScore();
-          playSimpleTone(640, 960, 0.14, 0.08);
-          playSimpleTone(960, 1280, 0.16, 0.07, 'triangle', 0.07);
-          showToast(pts === 3 ? `🔥 שלשה נקייה!! +3 (רצף ${streak})` : `🏀 סוויש! +2 (רצף ${streak})`);
+        }
+      } else {
+        // נפילה אחרי הטבעת (דרך הרשת או קפיצה החוצה)
+        const dtAfter = shotAnim.t;
+        if (shotAnim.outcome === 'swish' || shotAnim.outcome === 'lucky') {
+          ballMesh.position.y = Math.max(0.18, rimY - dtAfter * 4.2);
+        } else {
+          ballMesh.position.x = shotAnim.target.x + shotAnim.side * dtAfter * 1.4;
+          ballMesh.position.z = shotAnim.target.z - dtAfter * 1.8;
+          ballMesh.position.y = Math.max(0.18, shotAnim.target.y + dtAfter * 1.2 - 0.5 * 12 * dtAfter * dtAfter);
+        }
+
+        if (dtAfter >= 0.72) {
+          phase = 'resolve';
+          resolveTimer = 0.25;
         }
       }
-      b.prevY = p.y;
+    } else if (phase === 'resolve') {
+      resolveTimer -= dt;
+      if (resolveTimer <= 0) setupNextShot();
     }
   });
 }
