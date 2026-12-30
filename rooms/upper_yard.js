@@ -3,7 +3,7 @@ import {
   addUpdater, showToast, sitPlayer
 } from '../engine.js';
 import {
-  getMats, makeBox, makeRoundedBox, placeModel
+  getMats, makeBox, makeWorldBox, makeRoundedBox, placeModel
 } from './base.js';
 import { playSimpleTone } from './basement_games.js';
 
@@ -13,9 +13,47 @@ const TREE_MODELS = [
   './assets/models/tree_3.glb'
 ];
 
-function buildTree(x, z, scale = 1) {
+const texLoader = new THREE.TextureLoader();
+
+function loadRepeatingTex(mat, url, rx = 1, ry = 1) {
+  const fallback = mat.map;
+  texLoader.load(url, (tex) => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (state.renderer?.capabilities) {
+      tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
+    }
+    mat.map = tex;
+    mat.color.setHex(0xffffff);
+    mat.needsUpdate = true;
+    if (fallback && fallback !== tex) fallback.dispose();
+  });
+}
+
+function placeRock(variant, x, y, z, maxSize = 0.65, rotY = 0) {
+  const url = variant === 2 ? './assets/models/rock_2.glb' : './assets/models/rock_1.glb';
+  placeModel(url, x, y, z, {
+    maxSize,
+    rotY,
+    onLoad: (_w, _a, model) => {
+      if (variant !== 1) return;
+      model.traverse((ch) => {
+        if (!ch.isMesh || !ch.material) return;
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach((m) => {
+          m.roughness = 0.92;
+          m.metalness = 0.05;
+          m.needsUpdate = true;
+        });
+      });
+    }
+  });
+}
+
+function buildTree(x, z, scale = 1, yBase = 0) {
   const grp = new THREE.Group();
-  grp.position.set(x, 0, z);
+  grp.position.set(x, yBase, z);
   state.scene.add(grp);
 
   const fallback = new THREE.Group();
@@ -23,21 +61,16 @@ function buildTree(x, z, scale = 1) {
   grp.add(fallback);
 
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.20, 0.30, 2.4, 8),
+    new THREE.CylinderGeometry(0.18, 0.28, 2.3, 8),
     new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.95 })
   );
-  trunk.position.y = 1.2; trunk.castShadow = true; fallback.add(trunk);
+  trunk.position.y = 1.15; trunk.castShadow = true; fallback.add(trunk);
 
-  const foliage1 = new THREE.MeshStandardMaterial({ color: 0x2d6a31, roughness: 0.9 });
-  const foliage2 = new THREE.MeshStandardMaterial({ color: 0x3b8240, roughness: 0.88 });
-  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), foliage1);
-  c1.position.set(0, 3.1, 0); c1.castShadow = true; fallback.add(c1);
-  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), foliage2);
-  c2.position.set(0.65, 2.75, 0.45); fallback.add(c2);
-  const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), foliage2);
-  c3.position.set(-0.6, 2.65, -0.35); fallback.add(c3);
+  const f1 = new THREE.MeshStandardMaterial({ color: 0x2d6a31, roughness: 0.9 });
+  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 1), f1);
+  c1.position.set(0, 3.0, 0); c1.castShadow = true; fallback.add(c1);
 
-  addCollider(x, 1.2, z, 0.65 * scale, 2.6 * scale, 0.65 * scale);
+  addCollider(x, yBase + 1.2, z, 0.65 * scale, 2.6 * scale, 0.65 * scale);
 
   const idx = Math.abs(Math.round(x * 3 + z * 5)) % TREE_MODELS.length;
   placeModel(TREE_MODELS[idx], 0, 0, 0, {
@@ -49,155 +82,31 @@ function buildTree(x, z, scale = 1) {
   });
 }
 
-function buildYardDog() {
-  const waypoints = [
-    new THREE.Vector3(-9.5, 0, 4.2),
-    new THREE.Vector3(-9.8, 0, -2.5),
-    new THREE.Vector3(-8.8, 0, -7.8),
-    new THREE.Vector3(-3.2, 0, -7.3),
-    new THREE.Vector3(8.8, 0, -7.3),
-    new THREE.Vector3(9.6, 0, -2.0),
-    new THREE.Vector3(9.6, 0, 3.2)
-  ];
-
-  let wpIdx = 3;
-  let dirStep = 1;
-  let mode = 'idle'; // 'walk' | 'idle' | 'sit'
-  let timer = 2.5;
-  let happyTimer = 0;
-
-  let mixer = null;
-  let curAction = null;
-  const clips = { walk: null, idle: null, sit: null, happy: null };
-
-  const playClip = (clip, speed = 1) => {
-    if (!mixer || !clip) return;
-    const next = mixer.clipAction(clip);
-    if (curAction === next) {
-      next.timeScale = speed;
-      return;
-    }
-    next.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).play();
-    if (curAction) curAction.crossFadeTo(next, 0.35, true);
-    curAction = next;
-  };
-
-  const dogGrp = placeModel('./assets/models/pet_dog.glb', waypoints[wpIdx].x, 0, waypoints[wpIdx].z, {
-    height: 0.76,
-    noCache: true,
-    onLoad: (_wrapper, animations, model) => {
-      if (!animations.length) return;
-      mixer = new THREE.AnimationMixer(model);
-      const findClip = (rx) => animations.find((a) => rx.test(a.name));
-      clips.walk = findClip(/walk|trot|run|gallop/i) || animations[0];
-      clips.idle = findClip(/idle|stand|breath/i) || animations[0];
-      clips.sit = findClip(/sit|lie|rest|sleep/i) || clips.idle;
-      clips.happy = findClip(/jump|bark|eat|attack|happy|play/i) || clips.idle;
-      playClip(clips.idle);
-    }
-  });
-
-  const hit = new THREE.Mesh(
-    new THREE.BoxGeometry(0.75, 0.8, 1.05),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  hit.position.y = 0.4;
-  dogGrp.add(hit);
-
-  const barkQuips = [
-    '🐶 האו! הכלב מקשקש בזנב בשמחה',
-    '🐶 ליטוף מעולה! הוא ממש אוהב אותך',
-    '🐶 האו האו! נראה שהוא רוצה לשחק בחצר',
-    '🐶 *גרגור מרוצה* — כלב טוב!'
-  ];
-  let barkIdx = 0;
-
-  registerInteractable(hit, '🐶 לטף את הכלב', () => {
-    playSimpleTone(420, 620, 0.09, 0.08);
-    setTimeout(() => playSimpleTone(480, 700, 0.11, 0.08), 110);
-    happyTimer = 2.6;
-    mode = 'idle';
-    timer = 3.2;
-    playClip(clips.happy || clips.idle, 1.15);
-    showToast(barkQuips[barkIdx % barkQuips.length]);
-    barkIdx++;
-  }, 4.5);
-
-  const targetPos = waypoints[wpIdx].clone();
-  addUpdater((dt) => {
-    if (mixer) mixer.update(dt);
-
-    const p = state.player.pos;
-    const distPlayer = Math.hypot(p.x - dogGrp.position.x, p.z - dogGrp.position.z);
-
-    if (happyTimer > 0) {
-      happyTimer = Math.max(0, happyTimer - dt);
-      const lookAng = Math.atan2(p.x - dogGrp.position.x, p.z - dogGrp.position.z);
-      let diff = lookAng - dogGrp.rotation.y;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      dogGrp.rotation.y += diff * Math.min(1, dt * 6);
-      if (happyTimer === 0) playClip(clips.idle);
-      return;
-    }
-
-    if (mode === 'walk') {
-      const dx = targetPos.x - dogGrp.position.x;
-      const dz = targetPos.z - dogGrp.position.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.25) {
-        mode = Math.random() < 0.45 ? 'sit' : 'idle';
-        timer = 3.0 + Math.random() * 4.5;
-        playClip(mode === 'sit' ? clips.sit : clips.idle);
-      } else {
-        const speed = 1.45;
-        dogGrp.position.x += (dx / dist) * speed * dt;
-        dogGrp.position.z += (dz / dist) * speed * dt;
-        const desiredYaw = Math.atan2(dx, dz);
-        let diff = desiredYaw - dogGrp.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        dogGrp.rotation.y += diff * Math.min(1, dt * 5);
-      }
-    } else {
-      timer -= dt;
-      if (distPlayer < 3.6 && p.y < 1.5) {
-        const lookAng = Math.atan2(p.x - dogGrp.position.x, p.z - dogGrp.position.z);
-        let diff = lookAng - dogGrp.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        dogGrp.rotation.y += diff * Math.min(1, dt * 3.5);
-      }
-      if (timer <= 0) {
-        if (wpIdx <= 0) dirStep = 1;
-        else if (wpIdx >= waypoints.length - 1) dirStep = -1;
-        else if (Math.random() < 0.35) dirStep *= -1;
-        wpIdx = Math.max(0, Math.min(waypoints.length - 1, wpIdx + dirStep));
-        targetPos.copy(waypoints[wpIdx]);
-        mode = 'walk';
-        playClip(clips.walk, 1.0);
-      }
-    }
-  });
-}
-
-export function buildUpperAndYard() {
-  const { oak, darkWood, concrete, tile, metal, matteBlack, chrome } = getMats();
+// ==========================================
+// 1. גג (y = 10.5): ג׳קוזי ספא + פרגולה + מיטות שיזוף + אדניות
+// ==========================================
+function buildRoof(mats) {
+  const { oak, darkWood, matteBlack } = mats;
   const oliveMat = new THREE.MeshStandardMaterial({ color: 0x6b7b59, roughness: 0.88 });
   const linenMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.92 });
 
-  // ==========================================
-  // 1. גג (y = 10.5): ג׳קוזי ספא + פרגולה + מיטות שיזוף + אדניות
-  // ==========================================
   makeRoundedBox(2.96, 0.88, 2.96, 0.04, darkWood, 3.6, 10.94, -1.8, { col: true });
   makeRoundedBox(1.24, 0.34, 0.50, 0.02, oak, 1.98, 10.67, -1.8, { col: true });
   for (const [px, pz, rot] of [[3.6, -3.14, 0], [3.6, -0.46, 0], [4.94, -1.8, Math.PI / 2]]) {
-    const headP = makeRoundedBox(0.46, 0.09, 0.16, 0.04, matteBlack, px, 11.41, pz); headP.rotation.y = rot;
+    const headP = makeRoundedBox(0.46, 0.09, 0.16, 0.04, matteBlack, px, 11.41, pz);
+    headP.rotation.y = rot;
   }
-  for (const [px, pz] of [[1.95, -3.45], [5.25, -3.45], [1.95, -0.15], [5.25, -0.15]]) makeBox(0.14, 2.55, 0.14, darkWood, px, 11.77, pz, true);
-  for (let i = 0; i < 8; i++) makeBox(3.5, 0.08, 0.12, oak, 3.6, 13.06, -3.35 + i * 0.44);
+  for (const [px, pz] of [[1.95, -3.45], [5.25, -3.45], [1.95, -0.15], [5.25, -0.15]]) {
+    makeBox(0.14, 2.55, 0.14, darkWood, px, 11.77, pz, true);
+  }
+  for (let i = 0; i < 8; i++) {
+    makeBox(3.5, 0.08, 0.12, oak, 3.6, 13.06, -3.35 + i * 0.44);
+  }
 
-  const jWater = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.1, 2.44), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, transparent: true, opacity: 0.84 }));
+  const jWater = new THREE.Mesh(
+    new THREE.BoxGeometry(2.44, 0.1, 2.44),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, transparent: true, opacity: 0.84 })
+  );
   jWater.position.set(3.6, 11.32, -1.8); state.scene.add(jWater);
 
   const bubMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
@@ -207,9 +116,11 @@ export function buildUpperAndYard() {
     state.scene.add(b); state.refs.jacuzziBubbles.push(b);
   }
   state.refs.jacuzziOn = true;
-  registerInteractable(jWater, () => (state.refs.jacuzziOn ? '♨️ כבה בועות ג׳קוזי' : '♨️ הפעל ג׳קוזי'), () => { state.refs.jacuzziOn = !state.refs.jacuzziOn; });
+  registerInteractable(jWater, () => (state.refs.jacuzziOn ? '♨️ כבה בועות ג׳קוזי' : '♨️ הפעל ג׳קוזי'), () => {
+    state.refs.jacuzziOn = !state.refs.jacuzziOn;
+  });
 
- for (const lz of [1.85, 3.95]) {
+  for (const lz of [1.85, 3.95]) {
     const fallbackLounger = new THREE.Group();
     state.scene.add(fallbackLounger);
     makeRoundedBox(1.88, 0.24, 0.74, 0.03, oak, 3.6, 10.64, lz, { parent: fallbackLounger });
@@ -229,7 +140,6 @@ export function buildUpperAndYard() {
     }, 4.5);
   }
 
-  // אדניות עץ ירוקות בפינות הגג
   placeModel('./assets/models/bush (3).glb', -5.7, 10.5, 4.9, { maxSize: 1.7, col: [1.6, 0.85, 0.65] });
   placeModel('./assets/models/bush (3).glb', 5.8, 10.5, 4.9, { maxSize: 1.7, col: [1.6, 0.85, 0.65] });
   placeModel('./assets/models/bush (3).glb', -5.7, 10.5, -5.0, { maxSize: 1.7, col: [1.6, 0.85, 0.65] });
@@ -241,24 +151,177 @@ export function buildUpperAndYard() {
   dCup.position.y = 0.07; drinkGrp.add(dCup);
   const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.20, 6), new THREE.MeshStandardMaterial({ color: 0xec4899 }));
   straw.position.set(0.015, 0.13, 0); straw.rotation.z = -0.22; drinkGrp.add(straw);
-  registerInteractable(drinkGrp, '🍹 לגום שייק טרופי', () => { playSimpleTone(420, 620, 0.16, 0.07); showToast('🍹 מנגו-פסיפלורה קר על הגג! החיים הטובים'); }, 4.2);
+  registerInteractable(drinkGrp, '🍹 לגום שייק טרופי', () => {
+    playSimpleTone(420, 620, 0.16, 0.07);
+    showToast('🍹 מנגו-פסיפלורה קר על הגג! החיים הטובים');
+  }, 4.2);
+}
 
-  // ==========================================
-  // 2. חצר מגודרת, בריכה, מנגל, טרמפולינה, אופניים, מכונית וכלב
-  // ==========================================
-  const grassFallback = createTex('grass', 1, 1);
-  const grassMat = new THREE.MeshStandardMaterial({ map: grassFallback, roughness: 0.95 });
-  new THREE.TextureLoader().load('./assets/tex/grass.jpg', (tex) => {
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    if (state.renderer?.capabilities) {
-      tex.anisotropy = Math.min(4, state.renderer.capabilities.getMaxAnisotropy());
+// ==========================================
+// 2. גדר סרגלי עץ פתוחה לנוף + שער כניסה
+// ==========================================
+function buildSlattedFenceAndGate(mats, nightEmissives) {
+  const { concrete, oak, darkWood, matteBlack } = mats;
+  const slatHeights = [0.76, 1.02, 1.28, 1.54, 1.80];
+
+  const buildFenceRunZ = (x1, x2, z) => {
+    const len = x2 - x1;
+    const cx = (x1 + x2) / 2;
+    // בסיס אבן/בטון נמוך + קוליידר מלא למניעת יציאה
+    makeWorldBox(len, 0.56, 0.28, concrete, cx, 0.28, z, 2.0, false, true);
+    addCollider(cx, 1.0, z, len, 2.0, 0.34);
+
+    // 5 סרגלי עץ אופקיים מרווחים לנוף פתוח
+    for (const sy of slatHeights) {
+      makeBox(len, 0.15, 0.055, oak, cx, sy, z, false, true);
     }
-    grassMat.map = tex;
-    grassMat.needsUpdate = true;
-    grassFallback.dispose();
-  });
 
+    // עמודי מתכת שחורים כל ~3.2 מטר
+    const steps = Math.max(1, Math.round(len / 3.2));
+    for (let i = 0; i <= steps; i++) {
+      const px = x1 + (len * i) / steps;
+      makeBox(0.11, 1.96, 0.14, matteBlack, px, 0.98, z, false, true);
+    }
+  };
+
+  const buildFenceRunX = (z1, z2, x) => {
+    const len = z2 - z1;
+    const cz = (z1 + z2) / 2;
+    makeWorldBox(0.28, 0.56, len, concrete, x, 0.28, cz, 2.0, false, true);
+    addCollider(x, 1.0, cz, 0.34, 2.0, len);
+
+    for (const sy of slatHeights) {
+      makeBox(0.055, 0.15, len, oak, x, sy, cz, false, true);
+    }
+
+    const steps = Math.max(1, Math.round(len / 3.2));
+    for (let i = 0; i <= steps; i++) {
+      const pz = z1 + (len * i) / steps;
+      makeBox(0.14, 1.96, 0.11, matteBlack, x, 0.98, pz, false, true);
+    }
+  };
+
+  // גדרות היקף (בדרום פתח לשער הכניסה ב-x = 0.7..3.3)
+  buildFenceRunZ(-16.0, 0.7, 16.0);
+  buildFenceRunZ(3.3, 16.0, 16.0);
+  buildFenceRunZ(-16.0, 16.0, -16.0);
+  buildFenceRunX(-16.0, 16.0, 16.0);
+  buildFenceRunX(-16.0, 16.0, -16.0);
+
+  // --- שער כניסה מעוצב (x = 2.0, z = 16.0) ---
+  const gateLampMat = new THREE.MeshStandardMaterial({
+    color: 0xfff7e6, emissive: 0xffc870, emissiveIntensity: 0.0, roughness: 0.3
+  });
+  nightEmissives.push(gateLampMat);
+
+  for (const px of [0.7, 3.3]) {
+    makeWorldBox(0.46, 2.12, 0.46, concrete, px, 1.06, 16.0, 1.5, true, true);
+    makeBox(0.54, 0.08, 0.54, matteBlack, px, 2.15, 16.0, false, true);
+    // פנס ראש עמוד
+    const capLamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.24), gateLampMat);
+    capLamp.position.set(px, 2.28, 16.0);
+    state.scene.add(capLamp);
+    makeBox(0.30, 0.04, 0.30, matteBlack, px, 2.38, 16.0, false, false);
+  }
+
+  // כנפי השער (סרגלי עץ כהים + מסגרת ברזל)
+  const gateGrp = new THREE.Group();
+  gateGrp.position.set(2.0, 0, 16.0);
+  state.scene.add(gateGrp);
+
+  makeBox(2.14, 0.08, 0.08, matteBlack, 2.0, 1.88, 16.0, false, true);
+  makeBox(2.14, 0.08, 0.08, matteBlack, 2.0, 0.16, 16.0, false, true);
+  for (const gx of [0.96, 1.97, 2.03, 3.04]) {
+    makeBox(0.06, 1.76, 0.08, matteBlack, gx, 1.02, 16.0, false, true);
+  }
+  for (let i = 0; i < 6; i++) {
+    makeBox(2.02, 0.16, 0.045, darkWood, 2.0, 0.34 + i * 0.26, 16.0, false, true);
+  }
+  addCollider(2.0, 1.0, 16.0, 2.3, 2.0, 0.24);
+
+  // שלט מספר בית על העמוד הימני
+  const plaqueCv = document.createElement('canvas');
+  plaqueCv.width = 128; plaqueCv.height = 64;
+  const pctx = plaqueCv.getContext('2d');
+  pctx.fillStyle = '#1e242b'; pctx.fillRect(0, 0, 128, 64);
+  pctx.strokeStyle = '#d4a03e'; pctx.lineWidth = 4; pctx.strokeRect(4, 4, 120, 56);
+  pctx.fillStyle = '#f8fafc'; pctx.font = 'bold 28px serif';
+  pctx.textAlign = 'center'; pctx.textBaseline = 'middle';
+  pctx.fillText('VILLA 26', 64, 34);
+  const plaqueTex = new THREE.CanvasTexture(plaqueCv);
+  plaqueTex.colorSpace = THREE.SRGBColorSpace;
+  const plaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.36, 0.18),
+    new THREE.MeshBasicMaterial({ map: plaqueTex })
+  );
+  plaque.position.set(3.3, 1.48, 15.76);
+  plaque.rotation.y = Math.PI;
+  state.scene.add(plaque);
+
+  const gateHit = makeBox(2.15, 1.85, 0.32, new THREE.MeshBasicMaterial({ visible: false }), 2.0, 1.0, 15.9, false, false);
+  let gateClicks = 0;
+  const gateQuips = [
+    '🔒 השער נעול מבחוץ — השכונה שקטה היום',
+    '🚪 לאן ממהרים? הבריכה והג׳קוזי בדיוק התחממו',
+    '🔑 שער חכם: נפתח רק לשליח של הפיצה'
+  ];
+  registerInteractable(gateHit, '🚪 בדוק שער כניסה', () => {
+    playSimpleTone(220, 170, 0.09, 0.06);
+    showToast(gateQuips[gateClicks % gateQuips.length]);
+    gateClicks++;
+  }, 4.5);
+}
+
+// ==========================================
+// 3. ערוגות מוגבהות, גינון, סלעים ופנסי גינה
+// ==========================================
+function buildPlanterBed(x, z, w, d, darkWood, soilMat) {
+  const h = 0.24;
+  makeRoundedBox(w, h, d, 0.02, darkWood, x, h / 2, z, { col: true });
+  makeBox(w - 0.16, 0.04, d - 0.16, soilMat, x, h - 0.01, z, false, true);
+}
+
+function buildBollardLight(x, z, matteBlack, lensMat) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  state.scene.add(grp);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.44, 10), matteBlack);
+  base.position.y = 0.22; base.castShadow = true; grp.add(base);
+
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.14, 10), lensMat);
+  lens.position.y = 0.51; grp.add(lens);
+
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.04, 10), matteBlack);
+  cap.position.y = 0.60; grp.add(cap);
+}
+
+export function buildUpperAndYard() {
+  const mats = getMats();
+  const { oak, darkWood, concrete, marble, matteBlack, chrome } = mats;
+
+  // מוודא שהטרמפולינה הוסרה לגמרי
+  state.refs.trampoline = null;
+
+  // 1. גג
+  buildRoof(mats);
+
+  // 2. חומרי חוץ (דשא, דק עץ חדש, ריצוף אבן חדש)
+  const grassMat = new THREE.MeshStandardMaterial({ map: createTex('grass', 1, 1), roughness: 0.95 });
+  loadRepeatingTex(grassMat, './assets/tex/grass.jpg', 1, 1);
+
+  const deckMat = new THREE.MeshStandardMaterial({ map: createTex('darkWood', 1, 1), roughness: 0.72 });
+  loadRepeatingTex(deckMat, './assets/tex/deck_wood.jpg', 1, 1);
+
+  const paverMat = new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), color: 0xe6ddd0, roughness: 0.85 });
+  loadRepeatingTex(paverMat, './assets/tex/stone_paver.jpg', 1, 1);
+
+  const patioMat = new THREE.MeshStandardMaterial({ map: createTex('tile', 1, 1), color: 0xe6ddd0, roughness: 0.85 });
+  loadRepeatingTex(patioMat, './assets/tex/stone_paver.jpg', 3.5, 3.5);
+
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.98 });
+
+  // משטחי הדשא סביב הבית
   const addGrassRect = (x1, x2, z1, z2) => {
     const w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
     const geo = new THREE.PlaneGeometry(w, d);
@@ -266,147 +329,195 @@ export function buildUpperAndYard() {
     for (let i = 0; i < pos.count; i++) uv.setXY(i, (cx + pos.getX(i)) / 3.4, (cz - pos.getY(i)) / 3.4);
     uv.needsUpdate = true;
     const mesh = new THREE.Mesh(geo, grassMat);
-    mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, -0.02, cz); mesh.receiveShadow = true; state.scene.add(mesh);
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, -0.02, cz); mesh.receiveShadow = true;
+    state.scene.add(mesh);
   };
   addGrassRect(-17, 17, 6.0, 17);
   addGrassRect(-17, 17, -17, -6.0);
   addGrassRect(-17, -7.0, -6.0, 6.0);
   addGrassRect(7.0, 17, -6.0, 6.0);
 
-  for (const [fx, fz, fw, fd] of [[0, 16, 32, 0.35], [0, -16, 32, 0.35], [16, 0, 0.35, 32], [-16, 0, 0.35, 32]]) {
-    makeBox(fw, 0.55, fd, concrete, fx, 0.275, fz, true, true);
-    makeBox(fw, 1.48, fd * 0.65, darkWood, fx, 1.29, fz, true, true);
-  }
+  // תאורת לילה אוטומטית לחצר
+  const nightEmissives = [];
+  const nightLights = [];
 
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x26592a, roughness: 0.9 });
-  let bushIdx = 0;
-  for (let p = -14; p <= 14; p += 4) {
-    makeBox(0.16, 2.1, 0.4, metal, p, 1.05, 16, false, false);
-    makeBox(0.16, 2.1, 0.4, metal, p, 1.05, -16, false, false);
-    makeBox(0.4, 2.1, 0.16, metal, 16, 1.05, p, false, false);
-    makeBox(0.4, 2.1, 0.16, metal, -16, 1.05, p, false, false);
-    if (Math.abs(p) > 3) {
-      const bFallback = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), bushMat);
-      bFallback.position.set(p, 0.4, -15.0);
-      state.scene.add(bFallback);
-      const isFlower = bushIdx % 2 === 0;
-      placeModel(isFlower ? './assets/models/bush.glb' : './assets/models/bush (1).glb', p, 0, -15.0, {
-        height: isFlower ? 1.15 : 1.05,
-        rotY: p * 0.8,
-        alphaTest: isFlower ? 0.45 : 0,
-        fallback: bFallback
-      });
-      bushIdx++;
-    }
-  }
-  // שיחים נוספים לאורך הגדר הצידית
-  placeModel('./assets/models/bush (1).glb', -15.0, 0, -5.0, { height: 1.05, rotY: 0.6 });
-  placeModel('./assets/models/bush.glb', -15.0, 0, 8.5, { height: 1.1, rotY: 1.9, alphaTest: 0.45 });
-  placeModel('./assets/models/bush (1).glb', 15.0, 0, -5.0, { height: 1.05, rotY: 2.4 });
+  // 3. גדר סרגלי עץ + שער כניסה
+  buildSlattedFenceAndGate(mats, nightEmissives);
 
-  buildTree(-13.2, -12.8, 1.15);
-  buildTree(-13.2, 3.5, 1.0);
-  buildTree(13.2, -12.5, 1.1);
-  buildTree(-13.5, 14.0, 0.9);
-
-  for (let i = 0; i < 6; i++) makeRoundedBox(2.2, 0.06, 1.15, 0.04, concrete, 2.0, 0.02, 7.1 + i * 1.45);
-
-  // אופניים שעונים ליד קיר הבית
-  placeModel('./assets/models/bicycle.glb', 7.55, 0, 4.2, {
-    height: 1.08,
-    rotY: 0.16,
-    rotZ: -0.14,
-    col: [0.65, 1.05, 1.7]
-  });
-  const bikeHit = makeBox(0.7, 1.1, 1.7, new THREE.MeshBasicMaterial({ visible: false }), 7.55, 0.55, 4.2, false, false);
-  registerInteractable(bikeHit, '🚲 צלצל בפעמון האופניים', () => {
-    playSimpleTone(1480, 1520, 0.12, 0.07);
-    setTimeout(() => playSimpleTone(1480, 1520, 0.16, 0.07), 130);
-    showToast('🚲 טרינג טרינג! האופניים מוכנים לרכיבה');
-  }, 4.5);
-
-
-
-  // כלב חי שמסתובב בחצר
-  buildYardDog();
-
-  const trampX = -10.5, trampZ = 10.5;
-  const tramp = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 }));
-  tramp.position.set(trampX, 0.56, trampZ); state.scene.add(tramp);
-  const trampRing = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.13, 10, 28), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 }));
-  trampRing.rotation.x = Math.PI / 2; trampRing.position.set(trampX, 0.59, trampZ); state.scene.add(trampRing);
+  // 4. שביל כניסה קדמי (אבני מדרך + פנסי גינה)
   for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI * 2) / 6;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.56, 8), chrome);
-    leg.position.set(trampX + Math.cos(a) * 1.82, 0.28, trampZ + Math.sin(a) * 1.82); state.scene.add(leg);
+    const pz = 7.0 + i * 1.48;
+    makeWorldBox(2.15, 0.06, 1.08, paverMat, 2.0, 0.02, pz, 1.6, false, true);
   }
-  state.refs.trampoline = { x: trampX, z: trampZ, r: 1.95 };
 
-  makeBox(8.0, 0.26, 5.2, tile, 1.75, 0.13, -10.85, false);
-  const poolW = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.4), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.8, roughness: 0.14 }));
-  poolW.rotation.x = -Math.PI / 2; poolW.position.set(1.75, 0.27, -10.85); state.scene.add(poolW);
-  for (const lx of [4.8, 5.25]) {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 8), chrome);
-    rail.position.set(lx, 0.6, -8.55); state.scene.add(rail);
+  // 5. דק עץ צפוני רחב + בריכה שקועה (מפוצל נקי סביב חלל הבריכה)
+  const deckH = 0.14;
+  const deckY = 0.08 - deckH / 2; // פני הדק בגובה y = 0.08
+  // רצועה צמודה לבית (בין הדלת האחורית לבריכה)
+  makeWorldBox(13.6, deckH, 2.7, deckMat, 0.0, deckY, -7.35, 1.8, true, true);
+  // רצועה מאחורי הבריכה
+  makeWorldBox(13.6, deckH, 1.7, deckMat, 0.0, deckY, -13.95, 1.8, true, true);
+  // רחבת מערב הדק (מוכנה למטבח חוץ + שולחן אוכל בשלב 2)
+  makeWorldBox(5.0, deckH, 4.4, deckMat, -4.3, deckY, -10.9, 1.8, true, true);
+  // רצועת מזרח הבריכה
+  makeWorldBox(1.4, deckH, 4.4, deckMat, 6.1, deckY, -10.9, 1.8, true, true);
+
+  // מסגרת אבן סביב הבריכה + מים
+  const pMinX = -1.8, pMaxX = 5.4, pMinZ = -13.1, pMaxZ = -8.7;
+  const pCx = (pMinX + pMaxX) / 2, pCz = (pMinZ + pMaxZ) / 2;
+  const pW = pMaxX - pMinX, pD = pMaxZ - pMinZ;
+
+  makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMinZ - 0.11, 1.6, false, true);
+  makeWorldBox(pW + 0.44, 0.035, 0.22, marble, pCx, 0.095, pMaxZ + 0.11, 1.6, false, true);
+  makeWorldBox(0.22, 0.035, pD, marble, pMinX - 0.11, 0.095, pCz, 1.6, false, true);
+  makeWorldBox(0.22, 0.035, pD, marble, pMaxX + 0.11, 0.095, pCz, 1.6, false, true);
+
+  const poolFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(pW, pD),
+    new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
+  );
+  poolFloor.rotation.x = -Math.PI / 2;
+  poolFloor.position.set(pCx, -0.01, pCz);
+  state.scene.add(poolFloor);
+
+  const poolW = new THREE.Mesh(
+    new THREE.PlaneGeometry(pW, pD),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.78, roughness: 0.12, metalness: 0.1 })
+  );
+  poolW.rotation.x = -Math.PI / 2;
+  poolW.position.set(pCx, 0.055, pCz);
+  state.scene.add(poolW);
+
+  // סולם כרום + גלגל ים צף
+  for (const lx of [4.65, 5.10]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.92, 8), chrome);
+    rail.position.set(lx, 0.52, -8.62); state.scene.add(rail);
   }
-  makeBox(0.45, 0.025, 0.06, chrome, 5.025, 0.42, -8.55);
+  makeBox(0.45, 0.024, 0.05, chrome, 4.875, 0.36, -8.62, false, false);
 
-  const floatie = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.14, 12, 24), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3 }));
-  floatie.rotation.x = Math.PI / 2; floatie.position.set(0.6, 0.32, -11.1); state.scene.add(floatie);
+  const floatie = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.14, 12, 24),
+    new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3 })
+  );
+  floatie.rotation.x = Math.PI / 2;
+  floatie.position.set(0.8, 0.11, -11.0);
+  state.scene.add(floatie);
   addUpdater((dt, t) => {
-    floatie.position.y = 0.32 + Math.sin(t * 2.2) * 0.03;
-    floatie.position.x = 0.6 + Math.sin(t * 0.5) * 0.45;
+    floatie.position.y = 0.11 + Math.sin(t * 2.2) * 0.025;
+    floatie.position.x = 0.8 + Math.sin(t * 0.5) * 0.45;
     floatie.rotation.z = Math.sin(t * 1.4) * 0.12;
   });
-  state.refs.pool = { mesh: poolW, minX: -1.8, maxX: 5.3, minZ: -13.0, maxZ: -8.7 };
 
-  const gx = -5.5, gz = -10.5;
-  const grillFallback = new THREE.Group();
-  state.scene.add(grillFallback);
-  makeRoundedBox(1.18, 0.88, 0.68, 0.02, matteBlack, gx, 0.44, gz, { parent: grillFallback });
-  const oldLid = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.36, 0.06), matteBlack);
-  oldLid.position.set(gx, 1.06, gz - 0.31);
-  grillFallback.add(oldLid);
+  state.refs.pool = { mesh: poolW, minX: pMinX, maxX: pMaxX, minZ: pMinZ, maxZ: pMaxZ };
 
-  addCollider(gx, 0.5, gz, 1.15, 1.05, 0.72);
-  placeModel('./assets/models/grill.glb', gx, 0, gz, {
-    height: 1.08,
-    fallback: grillFallback
+  // 6. רחבת המדורה במערב + אבני מדרך שמחברות את כל החצר
+  const firePatio = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.35, 3.45, 0.08, 16),
+    patioMat
+  );
+  firePatio.position.set(-11.4, 0.02, 0.0);
+  firePatio.receiveShadow = true;
+  state.scene.add(firePatio);
+
+  // אבני מדרך: מהדק הצפוני לרחבת המדורה
+  [[-7.8, -6.4], [-9.0, -5.3], [-10.0, -4.1]].forEach(([sx, sz], i) => {
+    const st = makeWorldBox(0.95, 0.05, 0.72, paverMat, sx, 0.015, sz, 1.4, false, true);
+    st.rotation.y = 0.55 + i * 0.1;
   });
 
-  const grillGlow = new THREE.PointLight(0xf97316, 3.2, 4.0, 1.6);
-  grillGlow.position.set(gx, 1.18, gz);
-  state.scene.add(grillGlow);
+  // אבני מדרך: משביל הכניסה הדרומי לרחבת המדורה
+  [[0.1, 8.2], [-1.5, 8.3], [-3.1, 8.3], [-4.7, 8.2], [-6.3, 7.9], [-7.8, 7.0], [-9.1, 5.7], [-10.2, 4.3]].forEach(([sx, sz], i) => {
+    const st = makeWorldBox(0.95, 0.05, 0.72, paverMat, sx, 0.015, sz, 1.4, false, true);
+    st.rotation.y = i >= 5 ? -0.65 : 0;
+  });
 
-  const bbqSmoke = [];
-  const bbqSmokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.32, depthWrite: false });
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), bbqSmokeMat);
-    s.userData.ignoreRaycast = true; state.scene.add(s); bbqSmoke.push(s);
-  }
+  // 7. ערוגות מוגבהות, עצים, שיחים וסלעים
+  // ערוגת חזית משמאל לדלת הכניסה
+  buildPlanterBed(-3.6, 6.75, 4.8, 1.1, darkWood, soilMat);
+  placeModel('./assets/models/bush (1).glb', -5.2, 0.24, 6.75, { height: 0.92, rotY: 0.4 });
+  placeModel('./assets/models/bush.glb', -3.6, 0.24, 6.75, { height: 0.98, rotY: 1.5, alphaTest: 0.45 });
+  placeModel('./assets/models/bush (1).glb', -2.0, 0.24, 6.75, { height: 0.88, rotY: 2.3 });
+  placeRock(1, -4.4, 0.24, 6.9, 0.46, 0.6);
+  placeRock(2, -2.7, 0.24, 6.85, 0.55, 1.8);
 
-  let grillOn = true;
-  const grillHit = makeBox(1.15, 1.1, 0.76, new THREE.MeshBasicMaterial({ visible: false }), gx, 0.55, gz, false, false);
-  registerInteractable(grillHit, () => (grillOn ? '🥩 כבה מנגל' : '🔥 הדלק מנגל'), () => {
-    grillOn = !grillOn;
-    grillGlow.intensity = grillOn ? 3.2 : 0;
-    bbqSmoke.forEach(s => { s.visible = grillOn; });
-    showToast(grillOn ? '🔥 המנגל דולק! ריח של על האש בכל החצר' : '🥩 המנגל כובה');
-  }, 4.5);
+  // ערוגה ליד הקיר המערבי של הבית
+  buildPlanterBed(-7.7, 0.0, 1.0, 5.4, darkWood, soilMat);
+  placeModel('./assets/models/bush (1).glb', -7.7, 0.24, -1.7, { height: 0.9, rotY: 1.1 });
+  placeModel('./assets/models/bush.glb', -7.7, 0.24, 0.0, { height: 0.95, rotY: 0.3, alphaTest: 0.45 });
+  placeModel('./assets/models/bush (1).glb', -7.7, 0.24, 1.7, { height: 0.9, rotY: 2.6 });
+  placeRock(2, -7.7, 0.24, -0.85, 0.52, 0.9);
+  placeRock(1, -7.7, 0.24, 0.9, 0.42, 2.1);
 
-  addUpdater((dt, t) => {
-    if (!grillOn) return;
-    bbqSmoke.forEach((s, i) => {
-      const p = (t * 0.4 + i * 0.2) % 1;
-      s.position.set(gx + Math.sin(t * 2 + i * 1.4) * 0.16, 1.12 + p * 0.9, gz + Math.cos(t * 1.5 + i) * 0.12);
-      s.scale.setScalar(0.5 + p * 1.2);
+  // עצים בפינות החצר בתוך גינון סלעים ושיחים (בלי לחסום את מגרש הכדורסל)
+  const treeSpots = [
+    [-13.4, -13.0, 1.18],
+    [13.2, -12.8, 1.12],
+    [-13.2, 12.8, 1.08],
+    [-13.8, -5.8, 0.96],
+    [13.4, -3.5, 1.0]
+  ];
+  treeSpots.forEach(([tx, tz, sc], idx) => {
+    buildTree(tx, tz, sc, 0);
+    placeRock(1, tx + 0.95, 0, tz + 0.65, 0.72, idx * 1.1);
+    placeRock(2, tx - 0.85, 0, tz + 0.8, 0.85, idx * 1.7);
+    placeModel(idx % 2 === 0 ? './assets/models/bush.glb' : './assets/models/bush (1).glb', tx + 0.3, 0, tz - 1.05, {
+      height: 0.95,
+      rotY: idx * 0.9,
+      alphaTest: idx % 2 === 0 ? 0.45 : 0
     });
   });
 
-  const gBench = makeRoundedBox(1.55, 0.08, 0.48, 0.02, oak, -2.8, 0.46, -10.8, { col: true });
-  makeRoundedBox(1.55, 0.42, 0.07, 0.02, oak, -2.8, 0.72, -11.02);
-  for (const lx of [-0.66, 0.66]) makeBox(0.06, 0.44, 0.42, matteBlack, -2.8 + lx, 0.22, -10.8);
-  registerInteractable(gBench, '🪑 שב על ספסל הגינה', () => {
-    sitPlayer({ seatPos: new THREE.Vector3(-2.8, 1.18, -10.75), yaw: -Math.PI / 2, pitch: 0, toast: '🌳 נחים בגינה מול הבריכה' });
-  }, 4.5);
+  // שיחי גבול לאורך הגדר הצפונית והמערבית
+  [-10.2, -6.5, 8.8, 11.4].forEach((bx, i) => {
+    placeModel(i % 2 === 0 ? './assets/models/bush (1).glb' : './assets/models/bush.glb', bx, 0, -15.1, {
+      height: 1.05,
+      rotY: i * 1.2,
+      alphaTest: i % 2 === 1 ? 0.45 : 0
+    });
+  });
+  [-9.5, 5.5, 9.2].forEach((bz, i) => {
+    placeModel(i % 2 === 0 ? './assets/models/bush.glb' : './assets/models/bush (1).glb', -15.1, 0, bz, {
+      height: 1.05,
+      rotY: i * 1.5,
+      alphaTest: i % 2 === 0 ? 0.45 : 0
+    });
+  });
+
+  // 8. פנסי גינה נמוכים (נדלקים אוטומטית בשקיעה ובלילה)
+  const bollardLensMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8e7, emissive: 0xffc870, emissiveIntensity: 0.0, roughness: 0.25
+  });
+  nightEmissives.push(bollardLensMat);
+
+  const bollardCoords = [
+    [0.65, 7.6], [3.35, 7.6],
+    [0.65, 11.2], [3.35, 11.2],
+    [0.65, 14.5], [3.35, 14.5],
+    [-6.9, -8.2], [6.9, -8.2],
+    [-8.4, -2.5], [-8.4, 2.5]
+  ];
+  bollardCoords.forEach(([lx, lz]) => buildBollardLight(lx, lz, matteBlack, bollardLensMat));
+
+  // 4 נקודות אור חמות לחצר בלילה (אופטימלי למובייל)
+  [
+    [2.0, 2.4, 11.0, 12, 14],
+    [2.0, 2.6, 15.2, 10, 11],
+    [-1.0, 2.5, -10.5, 13, 15],
+    [-11.2, 2.4, 0.0, 11, 13]
+  ].forEach(([lx, ly, lz, intensity, dist]) => {
+    const pt = new THREE.PointLight(0xffd28a, 0, dist, 1.4);
+    pt.position.set(lx, ly, lz);
+    state.scene.add(pt);
+    nightLights.push({ light: pt, max: intensity });
+  });
+
+  let nightBlend = 0;
+  addUpdater((dt) => {
+    const shouldGlow = state.powerOn && (state.timeMode === 'night' || state.timeMode === 'sunset');
+    const target = shouldGlow ? (state.timeMode === 'night' ? 1.0 : 0.65) : 0.0;
+    if (Math.abs(nightBlend - target) < 0.005) return;
+    nightBlend += (target - nightBlend) * Math.min(1, dt * 3.5);
+    nightEmissives.forEach((m) => { m.emissiveIntensity = nightBlend * 1.15; });
+    nightLights.forEach((nl) => { nl.light.intensity = nightBlend * nl.max; });
+  });
 }
