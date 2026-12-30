@@ -11,7 +11,6 @@ function createCourtTexture() {
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
 
-  // אספלט כהה עם טקסטורת גרגירים עדינה
   ctx.fillStyle = '#252a32';
   ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 2400; i++) {
@@ -19,39 +18,32 @@ function createCourtTexture() {
     ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
   }
 
-  // מסגרת חיצונית בגוון אפור-בטון כהה
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 26;
   ctx.strokeRect(13, 13, W - 26, H - 26);
 
-  // המגרש עצמו: הסל בצד התחתון של הטקסטורה (z = maxZ)
   const padX = 36, padY = 30;
   const cw = W - padX * 2, ch = H - padY * 2;
   const cx = W / 2;
   const hoopY = H - padY - 46;
 
-  // צבע ה"בקבוק" (טרקוטה חמה שמתכתבת עם הווילה)
   const keyW = 144, keyH = 196;
   ctx.fillStyle = '#9a4a2e';
   ctx.fillRect(cx - keyW / 2, H - padY - keyH, keyW, keyH);
 
-  // עיגול עונשין
   ctx.beginPath();
   ctx.arc(cx, H - padY - keyH, keyW / 2, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(154, 74, 46, 0.45)';
   ctx.fill();
 
-  // קווים לבנים חדים
   ctx.strokeStyle = '#f8fafc';
   ctx.lineWidth = 5;
   ctx.strokeRect(padX, padY, cw, ch);
 
-  // קו אמצע וחצי עיגול בחלק הצפוני
   ctx.beginPath();
   ctx.arc(cx, padY, 56, 0, Math.PI);
   ctx.stroke();
 
-  // מסגרת הבקבוק + קו עונשין
   ctx.strokeRect(cx - keyW / 2, H - padY - keyH, keyW, keyH);
   ctx.beginPath();
   ctx.arc(cx, H - padY - keyH, keyW / 2, Math.PI, 0);
@@ -62,7 +54,6 @@ function createCourtTexture() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // קשת השלוש (קווים ישרים בפינות + קשת מדויקת)
   const arcR = 204;
   const cornerX = 62;
   const cornerJoinY = hoopY - Math.sqrt(Math.max(1, arcR * arcR - (cx - cornerX) * (cx - cornerX)));
@@ -75,13 +66,11 @@ function createCourtTexture() {
   ctx.lineTo(W - cornerX, H - padY);
   ctx.stroke();
 
-  // חצי עיגול אזור מוגבל מתחת לסל
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.arc(cx, hoopY, 34, Math.PI, 0);
   ctx.stroke();
 
-  // סמל קטן במרכז הבקבוק
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
@@ -115,10 +104,10 @@ export function initBasketball() {
 
   const minX = 7.4, maxX = 15.0;
   const minZ = 6.2, maxZ = 14.8;
-  const cx = (minX + maxX) / 2; // 11.2
-  const cz = (minZ + maxZ) / 2; // 10.5
-  const cW = maxX - minX;       // 7.6
-  const cD = maxZ - minZ;       // 8.6
+  const cx = (minX + maxX) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const cW = maxX - minX;
+  const cD = maxZ - minZ;
 
   const hoopX = cx;
   const hoopZ = 14.35;
@@ -170,13 +159,11 @@ export function initBasketball() {
     addCollider(x, cageH / 2, midZ, 0.16, cageH, len);
   };
 
-  // דרום, צפון, מזרח, ומערב עם פתח כניסה רחב (z = 7.6..9.8)
   addFenceWallZ(minX, maxX, maxZ);
   addFenceWallZ(minX, maxX, minZ);
   addFenceWallX(minZ, maxZ, maxX);
   addFenceWallX(minZ, 7.6, minX);
   addFenceWallX(9.8, maxZ, minX);
-  // משקוף עליון מעל פתח הכניסה
   makeBox(0.08, 0.08, 2.25, matteBlack, minX, 2.45, 8.7, false, true);
   makeBox(0.06, 0.06, 2.25, matteBlack, minX, cageH, 8.7, false, false);
   const topGateNet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, cageH - 2.45, 6, 4), netMat);
@@ -301,7 +288,7 @@ export function initBasketball() {
     sitPlayer({ seatPos: new THREE.Vector3(bx + 0.05, 1.16, bz), yaw: -Math.PI / 2, pitch: 0.05, standLabel: '🧍 קום מהספסל', toast: '🏀 פסק זמן קצר לפני השלשה הבאה' });
   }, 4.5);
 
-  // --- 6. כדורי כדורסל (ללא כפתור החזרה — שיגור אוטומטי אם בורח) ---
+  // --- 6. כדורי כדורסל ---
   const bCv = document.createElement('canvas');
   bCv.width = 128; bCv.height = 128;
   const bctx = bCv.getContext('2d');
@@ -320,11 +307,11 @@ export function initBasketball() {
     balls.push(item);
   });
 
-  // --- 7. מד תזמון זריקה חכם (Sweet Spot ירוק על #charge-wrap) ---
+  // --- 7. מד תזמון זריקה חכם (Sweet Spot תלוי מרחק + חשיבות לכיוון) ---
   const chargeWrap = document.getElementById('charge-wrap');
   const sweetZoneEl = document.createElement('div');
   sweetZoneEl.id = 'bb-sweet-zone';
-  sweetZoneEl.style.cssText = 'position:absolute;top:0;bottom:0;pointer-events:none;display:none;background:rgba(34,197,94,0.65);border-left:2px solid #bbf7d0;border-right:2px solid #bbf7d0;z-index:2;';
+  sweetZoneEl.style.cssText = 'position:absolute;top:0;bottom:0;pointer-events:none;display:none;background:rgba(34,197,94,0.68);border-left:2px solid #bbf7d0;border-right:2px solid #bbf7d0;z-index:2;';
   if (chargeWrap) {
     chargeWrap.style.position = 'fixed';
     chargeWrap.appendChild(sweetZoneEl);
@@ -334,17 +321,28 @@ export function initBasketball() {
     const p = state.player.pos;
     const inCourt = p.x > minX - 0.5 && p.x < maxX + 0.5 && p.z > minZ - 0.5 && p.z < maxZ + 0.5 && p.y < 1.5;
     if (!inCourt) return null;
+
     const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion);
-    lookDir.y = 0; lookDir.normalize();
+    lookDir.y = 0;
+    if (lookDir.lengthSq() < 0.0001) return null;
+    lookDir.normalize();
+
     const toHoop = new THREE.Vector3(hoopX - p.x, 0, rimZ - p.z);
     const dist = toHoop.length();
     if (dist < 0.8 || dist > 9.5) return null;
     toHoop.normalize();
-    if (lookDir.dot(toHoop) < 0.55) return null;
 
-    const sweetCenter = 0.72;
-    const sweetHalf = dist < 3.4 ? 0.11 : (dist < 4.8 ? 0.08 : 0.058);
-    return { dist, sweetCenter, sweetHalf };
+    const dot = lookDir.dot(toHoop);
+    if (dot < 0.65) return null;
+
+    // סטיית כיוון ימינה/שמאלה ביחס לסל
+    const crossY = toHoop.x * lookDir.z - toHoop.z * lookDir.x;
+    const aimAngle = Math.atan2(crossY, dot);
+
+    // אזור ירוק שמתרחק ומתכווץ ככל שמתרחקים לקשת השלוש
+    const sweetCenter = THREE.MathUtils.clamp(0.46 + (dist - 1.5) * 0.075, 0.52, 0.84);
+    const sweetHalf = dist < 3.2 ? 0.082 : (dist < 4.5 ? 0.058 : 0.042);
+    return { dist, sweetCenter, sweetHalf, aimAngle };
   };
 
   state.onChargeUpdate = (isCharging, _val, item) => {
@@ -374,23 +372,38 @@ export function initBasketball() {
 
     const err = power - ctx.sweetCenter;
     const absErr = Math.abs(err);
-    let tx = hoopX, ty = rimY + 0.08, tz = rimZ;
 
-    if (absErr <= ctx.sweetHalf) {
-      // ירוק: קשת מדויקת לסוויש נקי
-      tx = hoopX; tz = rimZ; ty = rimY + 0.06;
-    } else if (absErr <= ctx.sweetHalf + 0.13) {
-      // צהוב: פגיעה בקצה הטבעת / לוח (יכול להיכנס במזל או לקפוץ החוצה)
-      const lucky = Math.random() < 0.35;
-      tx = hoopX + (Math.random() - 0.5) * (lucky ? 0.14 : 0.32);
-      tz = rimZ + (err > 0 ? 0.24 : -0.24);
-      ty = rimY + 0.12;
-      playSimpleTone(180, 120, 0.09, 0.05);
+    // סטיית כיוון: אם כיוונת בטווח 7 מעלות זה סלחני, מעבר לזה הכדור סוטה הצידה
+    const deadzone = 0.12;
+    const excessAim = Math.abs(ctx.aimAngle) > deadzone
+      ? Math.sign(ctx.aimAngle) * (Math.abs(ctx.aimAngle) - deadzone)
+      : 0;
+    const aimOffsetX = -Math.sin(excessAim) * ctx.dist * 0.72;
+
+    let tx = hoopX + aimOffsetX;
+    let ty = rimY + 0.08;
+    let tz = rimZ;
+
+    if (absErr <= ctx.sweetHalf && Math.abs(aimOffsetX) < 0.16) {
+      // תזמון + כיוון מעולים: קשת נקייה לטבעת
+      tz = rimZ;
+      ty = rimY + 0.06;
+    } else if (absErr <= ctx.sweetHalf + 0.10) {
+      // כמעט: פגיעה בטבעת או בלוח (קלאנק — סיכוי קטן שייכנס במזל)
+      const lucky = Math.random() < 0.25 && Math.abs(aimOffsetX) < 0.22;
+      tx += (Math.random() - 0.5) * (lucky ? 0.14 : 0.36);
+      tz = rimZ + (err > 0 ? 0.26 : -0.26);
+      ty = rimY + 0.14;
+      playSimpleTone(180, 115, 0.09, 0.05);
+      showToast(err > 0 ? '😬 קצת חזק מדי!' : '😬 קצת חלש מדי!');
     } else {
-      // אדום: החטאה ברורה (קצר או ארוך מדי)
-      tx = hoopX + (Math.random() - 0.5) * 0.6;
-      tz = rimZ + (err > 0 ? 0.62 : -0.82);
-      ty = rimY + (err > 0 ? 0.42 : -0.35);
+      // רחוק מהירוק: החטאה ברורה
+      tx += (Math.random() - 0.5) * 0.65;
+      tz = rimZ + (err > 0 ? 0.68 : -0.92);
+      ty = rimY + (err > 0 ? 0.45 : -0.35);
+      streak = 0;
+      drawScore();
+      showToast(err > 0 ? '💨 חזק מדי!' : '💨 קצר מדי!');
     }
 
     const T = THREE.MathUtils.clamp(0.64 + ctx.dist * 0.072, 0.68, 1.24);
@@ -401,7 +414,7 @@ export function initBasketball() {
     );
   };
 
-  // --- 8. לולאת עדכון: ניקוד, אתגר 60 שניות, פרוז׳קטור ושיגור כדורים שברחו ---
+  // --- 8. לולאת עדכון ---
   let netBounce = 0;
   let lastMode = state.timeMode;
   let lastChalSec = 60;
@@ -452,7 +465,6 @@ export function initBasketball() {
       if (b.scoredLock > 0) b.scoredLock -= dt;
       const p = b.mesh.position;
 
-      // שיגור אוטומטי חזרה למגרש אם כדור איכשהו ברח מחוץ לכלוב
       if (!b.held && (p.x < minX - 0.35 || p.x > maxX + 0.35 || p.z < minZ - 0.35 || p.z > maxZ + 0.35 || p.y < -0.5)) {
         b.dynamic = false;
         b.vel.set(0, 0, 0);
@@ -460,7 +472,6 @@ export function initBasketball() {
         showToast('🏀 הכדור חזר אוטומטית למגרש');
       }
 
-      // בדיקת סל
       if (b.dynamic && b.vel.y < 0 && b.prevY >= rimY - 0.04 && p.y < rimY - 0.04 && b.scoredLock <= 0) {
         const dist = Math.hypot(p.x - hoopX, p.z - rimZ);
         if (dist < rimR + 0.16) {
