@@ -1,9 +1,10 @@
 import {
   THREE, state, createTex, addCollider, registerInteractable,
-  registerPickable, addUpdater, showToast, teleportPlayer, setTimeMode
+  addUpdater, showToast, teleportPlayer, setTimeMode
 } from './engine.js';
 import { FLOORS, toggleRoomLight } from './house.js';
 import { initTV } from './tv.js';
+import { initBasketball } from './rooms/basketball.js';
 
 const FLOOR_NAMES = ['B', '1', '2', '3', 'R'];
 
@@ -134,145 +135,7 @@ function initElevator() {
 }
 
 // ==========================================
-// 2. מגרש כדורסל בתוך החצר המגודרת
-// ==========================================
-function initBasketball() {
-  const hoopX = 11.2, hoopZ = 13.6;
-  const rimY = 3.05, rimZ = hoopZ - 0.62, rimR = 0.28;
-
-  const court = new THREE.Mesh(
-    new THREE.BoxGeometry(7.6, 0.05, 8.2),
-    new THREE.MeshStandardMaterial({ map: createTex('court', 2, 2), roughness: 0.8 })
-  );
-  court.position.set(hoopX, 0.01, hoopZ - 3.6);
-  court.receiveShadow = true;
-  state.scene.add(court);
-
-  const arcLine = new THREE.Mesh(
-    new THREE.RingGeometry(4.1, 4.22, 32, 1, Math.PI, Math.PI),
-    new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide })
-  );
-  arcLine.rotation.x = -Math.PI / 2;
-  arcLine.position.set(hoopX, 0.045, rimZ);
-  state.scene.add(arcLine);
-
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.6, 12), poleMat);
-  pole.position.set(hoopX, 1.8, hoopZ + 0.15); state.scene.add(pole);
-  addCollider(hoopX, 1.8, hoopZ + 0.15, 0.25, 3.6, 0.25);
-
-  const board = new THREE.Mesh(
-    new THREE.BoxGeometry(1.8, 1.1, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 })
-  );
-  board.position.set(hoopX, rimY + 0.35, hoopZ - 0.25); state.scene.add(board);
-  addCollider(hoopX, rimY + 0.35, hoopZ - 0.25, 1.8, 1.1, 0.12);
-
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(rimR, 0.026, 10, 24),
-    new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6 })
-  );
-  rim.rotation.x = Math.PI / 2; rim.position.set(hoopX, rimY, rimZ); state.scene.add(rim);
-
-  const net = new THREE.Mesh(
-    new THREE.CylinderGeometry(rimR, rimR * 0.6, 0.45, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true })
-  );
-  net.position.set(hoopX, rimY - 0.24, rimZ); state.scene.add(net);
-
-  const sbCv = document.createElement('canvas');
-  sbCv.width = 256; sbCv.height = 128;
-  const sctx = sbCv.getContext('2d');
-  const sbTex = new THREE.CanvasTexture(sbCv);
-  const sb = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshBasicMaterial({ map: sbTex }));
-  sb.position.set(hoopX, rimY + 1.45, hoopZ - 0.2); sb.rotation.y = Math.PI; state.scene.add(sb);
-
-  let score = 0, streak = 0, best = Number(localStorage.getItem('hs_bb_best') || 0);
-  const drawScore = () => {
-    sctx.fillStyle = '#090d16'; sctx.fillRect(0, 0, 256, 128);
-    sctx.strokeStyle = streak >= 3 ? '#f97316' : '#38bdf8'; sctx.lineWidth = 6; sctx.strokeRect(4, 4, 248, 120);
-    sctx.fillStyle = '#facc15'; sctx.font = 'bold 42px monospace'; sctx.textAlign = 'center';
-    sctx.fillText(`PTS: ${score}`, 128, 52);
-    sctx.fillStyle = streak >= 3 ? '#fb923c' : '#38bdf8'; sctx.font = 'bold 22px monospace';
-    sctx.fillText(streak >= 3 ? `🔥 ON FIRE x${streak}` : `STREAK ${streak} | BEST ${best}`, 128, 100);
-    sbTex.needsUpdate = true;
-  };
-  drawScore();
-
-  const bCv = document.createElement('canvas');
-  bCv.width = 128; bCv.height = 128;
-  const bctx = bCv.getContext('2d');
-  bctx.fillStyle = '#ea580c'; bctx.fillRect(0, 0, 128, 128);
-  bctx.strokeStyle = '#1c1917'; bctx.lineWidth = 4;
-  bctx.beginPath(); bctx.moveTo(0, 64); bctx.lineTo(128, 64); bctx.moveTo(64, 0); bctx.lineTo(64, 128); bctx.stroke();
-  const ballTex = new THREE.CanvasTexture(bCv);
-
-  const balls = [];
-  const spawnPos = [new THREE.Vector3(hoopX, 0.16, hoopZ - 3.4), new THREE.Vector3(hoopX - 1.4, 0.16, hoopZ - 2.6)];
-  spawnPos.forEach((pos, idx) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.6 }));
-    mesh.position.copy(pos); mesh.castShadow = true; state.scene.add(mesh);
-    const item = registerPickable(mesh, `🏀 כדורסל ${idx + 1}`, { radius: 0.145, isBasketball: true });
-    item.prevY = pos.y; item.throwDist = 0; item.scoredLock = 0;
-    balls.push(item);
-  });
-
-  const retBtn = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.28, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.5 })
-  );
-  retBtn.position.set(hoopX, 1.35, hoopZ - 0.02); state.scene.add(retBtn);
-  registerInteractable(retBtn, '🏀 החזר כדורים לקו', () => {
-    balls.forEach((b, i) => {
-      b.held = false; b.dynamic = false; b.vel.set(0, 0, 0);
-      b.mesh.position.copy(spawnPos[i]);
-    });
-    if (state.heldItem?.isBasketball) {
-      state.heldItem = null;
-      document.getElementById('hold-bar').classList.add('hidden');
-    }
-    showToast('🏀 הכדורים הוחזרו למגרש!');
-  });
-
-  state.onThrowCallback = (item) => {
-    if (!item.isBasketball) return;
-    const p = item.mesh.position;
-    item.throwDist = Math.hypot(p.x - hoopX, p.z - rimZ);
-    const toRim = new THREE.Vector3(hoopX - p.x, 0, rimZ - p.z).normalize();
-    const velH = new THREE.Vector3(item.vel.x, 0, item.vel.z);
-    if (velH.length() > 2 && toRim.dot(velH.clone().normalize()) > 0.78) {
-      const spd = velH.length();
-      item.vel.x = THREE.MathUtils.lerp(item.vel.x, toRim.x * spd, 0.35);
-      item.vel.z = THREE.MathUtils.lerp(item.vel.z, toRim.z * spd, 0.35);
-    }
-  };
-
-  let netBounce = 0;
-  addUpdater((dt) => {
-    if (netBounce > 0) {
-      netBounce = Math.max(0, netBounce - dt * 3);
-      net.scale.set(1 + Math.sin(netBounce * 12) * 0.15, 1, 1 + Math.sin(netBounce * 12) * 0.15);
-    }
-    for (const b of balls) {
-      if (b.scoredLock > 0) b.scoredLock -= dt;
-      const p = b.mesh.position;
-      if (b.dynamic && b.vel.y < 0 && b.prevY >= rimY - 0.04 && p.y < rimY - 0.04 && b.scoredLock <= 0) {
-        const dist = Math.hypot(p.x - hoopX, p.z - rimZ);
-        if (dist < rimR + 0.14) {
-          const pts = b.throwDist >= 4.15 ? 3 : 2;
-          score += pts; streak += 1;
-          if (score > best) { best = score; localStorage.setItem('hs_bb_best', best); }
-          b.scoredLock = 1.5; netBounce = 1.0; drawScore();
-          showToast(pts === 3 ? `🔥 שלשה מטורפת! +3 (רצף ${streak})` : `🏀 סל! +2 (רצף ${streak})`);
-        }
-      }
-      b.prevY = p.y;
-    }
-  });
-}
-
-// ==========================================
-// 3. טלסקופ + שמיים (ירח, שבתאי, עב״ם)
+// 2. טלסקופ + שמיים (ירח, שבתאי, עב״ם)
 // ==========================================
 function initTelescopeAndSky() {
   const mCv = document.createElement('canvas');
@@ -345,7 +208,7 @@ function initTelescopeAndSky() {
 }
 
 // ==========================================
-// 4. מחשב HouseOS 2.0
+// 3. מחשב HouseOS 2.0
 // ==========================================
 function initHouseOS() {
   const modal = document.getElementById('os-modal');
@@ -464,7 +327,7 @@ function initHouseOS() {
 }
 
 // ==========================================
-// 5. מערכות סביבה (רומבה, מאוורר, קמין, ג׳קוזי, טרמפולינה, בריכה)
+// 4. מערכות סביבה (רומבה, מאוורר, קמין, ג׳קוזי)
 // ==========================================
 function initAmbientSystems() {
   const roomba = new THREE.Mesh(
@@ -481,14 +344,6 @@ function initAmbientSystems() {
     if (state.refs.disco) state.refs.disco.rotation.y += dt * 1.4;
     if (state.refs.jacuzziOn) state.refs.jacuzziBubbles.forEach((b, i) => { b.position.y = 11.3 + ((t * 0.6 + i * 0.13) % 0.18); });
 
-    const tr = state.refs.trampoline, p = state.player.pos;
-    if (tr && Math.hypot(p.x - tr.x, p.z - tr.z) < tr.r && p.y < 0.9 && state.player.vel.y <= 0.1) {
-      state.player.vel.y = 11.8; state.player.onGround = false; showToast('🤸‍♂️ בואינג!!');
-    }
-    const pool = state.refs.pool;
-    if (pool && p.x > pool.minX && p.x < pool.maxX && p.z > pool.minZ && p.z < pool.maxZ && p.y < 0.5) {
-      if (state.player.vel.y < -1.2) state.player.vel.y *= 0.7;
-    }
     if (roombaOn) {
       roomba.position.x += rDir.x * dt * 0.75; roomba.position.z += rDir.y * dt * 0.75;
       if (roomba.position.x < -0.6 || roomba.position.x > 2.2) rDir.x *= -1;
@@ -498,7 +353,7 @@ function initAmbientSystems() {
 }
 
 // ==========================================
-// 6. אווירת חוץ (ציפורים ביום / צרצרים בלילה) ב-Lazy Loading
+// 5. אווירת חוץ (ציפורים ביום / צרצרים בלילה) ב-Lazy Loading
 // ==========================================
 function initOutdoorAudio() {
   let unlocked = false;
