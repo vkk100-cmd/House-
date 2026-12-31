@@ -1,6 +1,6 @@
 import {
   THREE, state, addCollider, registerInteractable, registerPickable,
-  addUpdater, showToast, sitPlayer
+  addUpdater, showToast, sitPlayer, registerAudio
 } from '../engine.js';
 import {
   makeBox, makeRoundedBox, makeLathe, buildPottedPlant, placeModel
@@ -387,21 +387,24 @@ const VINYL_RECORDS = [
   { id: 'disco', name: 'Space Disco', short: 'DISCO', labelColor: 0x38bdf8, bg: '#0c4a6e', accent: '#38bdf8', bpmMs: 245, url: './assets/audio/vinyl_4.mp3', toast: '🪩 מנגן: Space Disco — הרגליים זזות לבד!' }
 ];
 
-function createMultiVinylSynth() {
+function createMultiVinylSynth(getScale) {
   let timer = null, step = 0, curTrack = VINYL_RECORDS[0];
   const tone = (ctx, freq, dur, vol, type = 'sine', delay = 0) => {
+    const scale = getScale ? getScale() : 1;
+    if (scale <= 0.01) return;
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type; osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+    gain.gain.linearRampToValueAtTime(vol * scale, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain); gain.connect(ctx.destination);
     osc.start(now); osc.stop(now + dur + 0.03);
   };
 
   const tick = () => {
+    if (document.hidden || state.pageHidden) return;
     const ctx = getSyAudio();
     if (!ctx) return;
     const s = step++;
@@ -438,7 +441,20 @@ function createMultiVinylSynth() {
 }
 
 function createVinylPlayer(sourceX, sourceZ) {
-  const synthFallback = createMultiVinylSynth();
+  const getSpatialFactor = () => {
+    if (document.hidden || state.pageHidden) return 0;
+    if (state.isOutside?.() || state.isBasement?.()) return 0;
+    const p = state.player.pos;
+    const dist = Math.hypot(p.x - sourceX, p.z - sourceZ);
+    const dy = Math.abs(p.y);
+    const floorAtten = dy < 1.8 ? 1.0 : Math.max(0, 1 - (dy - 1.8) * 0.55);
+    const distAtten = dist <= 3.5 ? 1.0 : Math.max(0, 1 - (dist - 3.5) / 10.0);
+    return floorAtten * distAtten;
+  };
+
+  const getSpatialTarget = () => 0.55 * getSpatialFactor();
+
+  const synthFallback = createMultiVinylSynth(getSpatialFactor);
   const cache = new Map();
   let curAudio = null;
   let curVol = 0.45;
@@ -454,15 +470,6 @@ function createVinylPlayer(sourceX, sourceZ) {
     }
   };
 
-  const getSpatialTarget = () => {
-    const p = state.player.pos;
-    const dist = Math.hypot(p.x - sourceX, p.z - sourceZ);
-    const dy = Math.abs(p.y);
-    const floorAtten = dy < 1.8 ? 1.0 : Math.max(0, 1 - (dy - 1.8) * 0.45);
-    const distAtten = dist <= 3.5 ? 1.0 : Math.max(0, 1 - (dist - 3.5) / 10.5);
-    return 0.55 * floorAtten * distAtten;
-  };
-
   return {
     start: (track) => {
       stopAll();
@@ -476,6 +483,7 @@ function createVinylPlayer(sourceX, sourceZ) {
         audio = new Audio(track.url);
         audio.loop = true;
         audio.preload = 'none';
+        registerAudio(audio, 'music');
         cache.set(track.url, audio);
       }
       curAudio = audio;
@@ -494,7 +502,7 @@ function createVinylPlayer(sourceX, sourceZ) {
       if (!curAudio || usingFallback) return;
       const target = active ? getSpatialTarget() : 0;
       curVol += (target - curVol) * Math.min(1, dt * 6);
-      curAudio.volume = Math.max(0, Math.min(1, curVol));
+      curAudio.volume = curVol < 0.004 && target === 0 ? 0 : Math.max(0, Math.min(1, curVol));
     }
   };
 }
