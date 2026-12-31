@@ -41,6 +41,16 @@ export const state = {
   currentTarget: null,
   onThrowCallback: null,
   onChargeUpdate: null
+  onChargeUpdate: null,
+  ambientMuted: localStorage.getItem('hs_ambient_muted') === '1',
+  pageHidden: false,
+  isBasement: () => state.player.pos.y < -1.0,
+  isOutside: () => {
+    const p = state.player.pos;
+    if (p.y < -1.0) return false;
+    return Math.abs(p.x) > 7.1 || Math.abs(p.z) > 6.1 || p.y > 6.2;
+  },
+  isIndoors: () => !state.isOutside()
 };
 
 const TIME_ORDER = ['day', 'sunset', 'night'];
@@ -177,6 +187,44 @@ export function registerPickable(mesh, name, opts = {}) {
 }
 
 export function addUpdater(fn) {
+  const trackedAudios = new Set();
+const trackedCtxs = new Set();
+
+export function registerAudio(audio, category = 'ambient') {
+  audio._hsCat = category;
+  trackedAudios.add(audio);
+  return audio;
+}
+
+export function registerAudioCtx(ctx) {
+  if (ctx) trackedCtxs.add(ctx);
+  return ctx;
+}
+
+function syncAudioVisibility() {
+  const hidden = document.hidden || state.pageHidden;
+  trackedAudios.forEach((a) => {
+    if (hidden || (a._hsCat === 'ambient' && state.ambientMuted)) {
+      if (!a.paused) {
+        a._hsWasPlaying = true;
+        a.pause();
+      }
+    } else if (a._hsWasPlaying) {
+      a._hsWasPlaying = false;
+      a.play().catch(() => {});
+    }
+  });
+  trackedCtxs.forEach((ctx) => {
+    try {
+      if (hidden && ctx.state === 'running') ctx.suspend();
+      else if (!hidden && ctx.state === 'suspended') ctx.resume();
+    } catch (_) {}
+  });
+}
+
+document.addEventListener('visibilitychange', syncAudioVisibility);
+window.addEventListener('pagehide', () => { state.pageHidden = true; syncAudioVisibility(); });
+window.addEventListener('pageshow', () => { state.pageHidden = false; syncAudioVisibility(); });
   state.updaters.push(fn);
 }
 
