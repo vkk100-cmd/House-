@@ -1,6 +1,6 @@
 import {
   THREE, state, addCollider, registerInteractable,
-  addUpdater, showToast, sitPlayer
+  addUpdater, showToast, sitPlayer, registerAudio
 } from '../engine.js';
 import {
   makeBox, makeRoundedBox, makeTube, placeModel
@@ -113,6 +113,7 @@ function buildFirepitZone(mats) {
       fireAudio.loop = true;
       fireAudio.preload = 'none';
       fireAudio.volume = 0;
+      registerAudio(fireAudio, 'ambient');
     }
     return fireAudio;
   };
@@ -270,7 +271,8 @@ function buildFirepitZone(mats) {
     const p = state.player.pos;
     const dist = Math.hypot(p.x - cx, p.z - cz);
     const onGroundFloor = p.y > -1.0 && p.y < 2.8;
-    const targetVol = (fireOn && onGroundFloor && dist < 11.5)
+    const muted = state.ambientMuted || state.pageHidden || document.hidden;
+    const targetVol = (fireOn && !muted && onGroundFloor && state.isOutside() && dist < 11.5)
       ? Math.max(0, 1 - Math.max(0, dist - 2.2) / 9.3) * 0.42
       : 0;
 
