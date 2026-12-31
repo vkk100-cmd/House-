@@ -40,7 +40,6 @@ export const state = {
   heldItem: null,
   currentTarget: null,
   onThrowCallback: null,
-  onChargeUpdate: null
   onChargeUpdate: null,
   ambientMuted: localStorage.getItem('hs_ambient_muted') === '1',
   pageHidden: false,
@@ -48,14 +47,96 @@ export const state = {
   isOutside: () => {
     const p = state.player.pos;
     if (p.y < -1.0) return false;
-    return Math.abs(p.x) > 7.1 || Math.abs(p.z) > 6.1 || p.y > 6.2;
+    return Math.abs(p.x) > 7.1 || Math.abs(p.z) > 6.1 || p.y > 6.5;
   },
   isIndoors: () => !state.isOutside()
 };
 
+// ==========================================
+// ניהול סאונד מרכזי: השתק רקע + השתקה גורפת ביציאה מכרום / נעילת מסך
+// ==========================================
+const trackedAudios = new Set();
+const trackedCtxs = new Set();
+
+const NativeAudio = window.Audio;
+if (NativeAudio && !NativeAudio._hsWrapped) {
+  const WrappedAudio = function (...args) {
+    const a = new NativeAudio(...args);
+    a._hsCat = 'other';
+    trackedAudios.add(a);
+    return a;
+  };
+  WrappedAudio.prototype = NativeAudio.prototype;
+  WrappedAudio._hsWrapped = true;
+  window.Audio = WrappedAudio;
+}
+
+const NativeAC = window.AudioContext || window.webkitAudioContext;
+if (NativeAC && !NativeAC._hsWrapped) {
+  const WrappedAC = function (...args) {
+    const ctx = new NativeAC(...args);
+    trackedCtxs.add(ctx);
+    return ctx;
+  };
+  WrappedAC.prototype = NativeAC.prototype;
+  WrappedAC._hsWrapped = true;
+  if (window.AudioContext) window.AudioContext = WrappedAC;
+  if (window.webkitAudioContext) window.webkitAudioContext = WrappedAC;
+}
+
+export function registerAudio(audio, category = 'ambient') {
+  if (!audio) return audio;
+  audio._hsCat = category;
+  trackedAudios.add(audio);
+  return audio;
+}
+
+export function registerAudioCtx(ctx) {
+  if (ctx) trackedCtxs.add(ctx);
+  return ctx;
+}
+
+function syncAudioVisibility() {
+  const hidden = document.hidden || state.pageHidden;
+  const domMedia = document.querySelectorAll('audio, video');
+  const allMedia = new Set([...trackedAudios, ...domMedia]);
+
+  allMedia.forEach((a) => {
+    const shouldMute = hidden || (a._hsCat === 'ambient' && state.ambientMuted);
+    if (shouldMute) {
+      if (!a.paused) {
+        a._hsWasPlaying = true;
+        a.pause();
+      }
+    } else if (a._hsWasPlaying) {
+      a._hsWasPlaying = false;
+      a.play().catch(() => {});
+    }
+  });
+
+  trackedCtxs.forEach((ctx) => {
+    try {
+      if (hidden && ctx.state === 'running') ctx.suspend();
+      else if (!hidden && ctx.state === 'suspended') ctx.resume();
+    } catch (_) {}
+  });
+}
+
+document.addEventListener('visibilitychange', syncAudioVisibility);
+window.addEventListener('pagehide', () => { state.pageHidden = true; syncAudioVisibility(); });
+window.addEventListener('pageshow', () => { state.pageHidden = false; syncAudioVisibility(); });
+
 const TIME_ORDER = ['day', 'sunset', 'night'];
 const TIME_DURATIONS = { day: 90, sunset: 35, night: 75 };
 let timePhaseElapsed = 0;
+
+const LIGHT_PRESETS = {
+  day:      { sunInt: 2.15, sunCol: new THREE.Color(0xfff9ed), hemiInt: 1.15, hemiCol: new THREE.Color(0xf0f8ff), hemiGnd: new THREE.Color(0x9c8f7e), ambInt: 0.68, exp: 1.15 },
+  sunset:   { sunInt: 1.55, sunCol: new THREE.Color(0xff9e54), hemiInt: 0.82, hemiCol: new THREE.Color(0xffcfa3), hemiGnd: new THREE.Color(0x6b4c3b), ambInt: 0.45, exp: 1.08 },
+  night:    { sunInt: 0.42, sunCol: new THREE.Color(0x93c5fd), hemiInt: 0.46, hemiCol: new THREE.Color(0x3b5998), hemiGnd: new THREE.Color(0x1e293b), ambInt: 0.26, exp: 0.96 },
+  indoor:   { sunInt: 0.18, sunCol: new THREE.Color(0xfff9ed), hemiInt: 0.96, hemiCol: new THREE.Color(0xf8fafc), hemiGnd: new THREE.Color(0x9c8f7e), ambInt: 0.58, exp: 1.12 },
+  basement: { sunInt: 0.00, sunCol: new THREE.Color(0xfff9ed), hemiInt: 0.62, hemiCol: new THREE.Color(0xe2e8f0), hemiGnd: new THREE.Color(0x475569), ambInt: 0.42, exp: 1.08 }
+};
 
 const texCache = {};
 export function createTex(type, repeatX = 1, repeatY = 1) {
@@ -187,44 +268,6 @@ export function registerPickable(mesh, name, opts = {}) {
 }
 
 export function addUpdater(fn) {
-  const trackedAudios = new Set();
-const trackedCtxs = new Set();
-
-export function registerAudio(audio, category = 'ambient') {
-  audio._hsCat = category;
-  trackedAudios.add(audio);
-  return audio;
-}
-
-export function registerAudioCtx(ctx) {
-  if (ctx) trackedCtxs.add(ctx);
-  return ctx;
-}
-
-function syncAudioVisibility() {
-  const hidden = document.hidden || state.pageHidden;
-  trackedAudios.forEach((a) => {
-    if (hidden || (a._hsCat === 'ambient' && state.ambientMuted)) {
-      if (!a.paused) {
-        a._hsWasPlaying = true;
-        a.pause();
-      }
-    } else if (a._hsWasPlaying) {
-      a._hsWasPlaying = false;
-      a.play().catch(() => {});
-    }
-  });
-  trackedCtxs.forEach((ctx) => {
-    try {
-      if (hidden && ctx.state === 'running') ctx.suspend();
-      else if (!hidden && ctx.state === 'suspended') ctx.resume();
-    } catch (_) {}
-  });
-}
-
-document.addEventListener('visibilitychange', syncAudioVisibility);
-window.addEventListener('pagehide', () => { state.pageHidden = true; syncAudioVisibility(); });
-window.addEventListener('pageshow', () => { state.pageHidden = false; syncAudioVisibility(); });
   state.updaters.push(fn);
 }
 
@@ -386,7 +429,7 @@ export function setTimeMode(mode) {
   state.timeMode = mode;
   timePhaseElapsed = 0;
   const btn = document.getElementById('btn-time');
-  const { sun, hemi, ambient } = state.lights;
+  const { sun } = state.lights;
 
   if (skyMat) {
     skyMat.map = getSkyTex(mode);
@@ -396,30 +439,50 @@ export function setTimeMode(mode) {
   if (mode === 'day') {
     state.scene.background = new THREE.Color(0xbae6fd);
     state.scene.fog = new THREE.Fog(0xcce9fb, 42, 138);
-    sun.intensity = 2.15; sun.color.setHex(0xfff9ed); sun.position.set(18, 28, 16);
-    hemi.color.setHex(0xf0f8ff); hemi.groundColor.setHex(0x9c8f7e); hemi.intensity = 1.15;
-    ambient.intensity = 0.68;
-    if (state.renderer) state.renderer.toneMappingExposure = 1.15;
+    sun.position.set(18, 28, 16);
     if (starField) { starField.visible = false; starField.material.opacity = 0; }
     btn.textContent = '☀️ יום';
   } else if (mode === 'sunset') {
     state.scene.background = new THREE.Color(0xe68a65);
     state.scene.fog = new THREE.Fog(0xe08d63, 34, 122);
-    sun.intensity = 1.55; sun.color.setHex(0xff9e54); sun.position.set(-24, 10, 16);
-    hemi.color.setHex(0xffcfa3); hemi.groundColor.setHex(0x6b4c3b); hemi.intensity = 0.82;
-    ambient.intensity = 0.45;
-    if (state.renderer) state.renderer.toneMappingExposure = 1.08;
+    sun.position.set(-24, 10, 16);
     if (starField) { starField.visible = true; starField.material.opacity = 0.28; }
     btn.textContent = '🌅 שקיעה';
   } else {
     state.scene.background = new THREE.Color(0x0b132b);
     state.scene.fog = new THREE.Fog(0x131d36, 30, 128);
-    sun.intensity = 0.42; sun.color.setHex(0x93c5fd); sun.position.set(-14, 24, -14);
-    hemi.color.setHex(0x3b5998); hemi.groundColor.setHex(0x1e293b); hemi.intensity = 0.46;
-    ambient.intensity = 0.26;
-    if (state.renderer) state.renderer.toneMappingExposure = 0.96;
+    sun.position.set(-14, 24, -14);
     if (starField) { starField.visible = true; starField.material.opacity = 0.92; }
     btn.textContent = '🌙 לילה';
+  }
+}
+
+function updateDynamicLighting(dt) {
+  const { sun, hemi, ambient } = state.lights;
+  if (!sun || !hemi || !ambient) return;
+
+  const isBase = state.isBasement();
+  const isIn = state.isIndoors();
+  const preset = isBase
+    ? LIGHT_PRESETS.basement
+    : isIn
+      ? LIGHT_PRESETS.indoor
+      : (LIGHT_PRESETS[state.timeMode] || LIGHT_PRESETS.day);
+
+  const pwrMult = (isIn && !state.powerOn) ? 0.35 : 1.0;
+  const k = Math.min(1, dt * 4.5);
+
+  sun.intensity += (preset.sunInt * pwrMult - sun.intensity) * k;
+  sun.color.lerp(preset.sunCol, k);
+
+  hemi.intensity += (preset.hemiInt * pwrMult - hemi.intensity) * k;
+  hemi.color.lerp(preset.hemiCol, k);
+  hemi.groundColor.lerp(preset.hemiGnd, k);
+
+  ambient.intensity += (preset.ambInt * pwrMult - ambient.intensity) * k;
+
+  if (state.renderer) {
+    state.renderer.toneMappingExposure += (preset.exp - state.renderer.toneMappingExposure) * k;
   }
 }
 
@@ -671,6 +734,39 @@ function setupDynamicHUD() {
     'box-shadow:inset 0 0 70px rgba(6,182,212,0.55)'
   ].join(';');
   document.body.appendChild(waterFxEl);
+
+  // כפתור השתקת צלילי אווירה בלבד (ציפורים, צרצרים, אש)
+  const btnMute = document.createElement('button');
+  btnMute.id = 'btn-ambient-mute';
+  btnMute.style.cssText = [
+    'position:fixed',
+    'top:max(54px, calc(env(safe-area-inset-top) + 46px))',
+    'left:12px',
+    'z-index:26',
+    'background:rgba(15,23,42,0.78)',
+    'color:#f8fafc',
+    'border:1px solid rgba(255,255,255,0.22)',
+    'border-radius:10px',
+    'padding:5px 10px',
+    'font-size:12px',
+    'font-weight:700',
+    'cursor:pointer',
+    'backdrop-filter:blur(6px)'
+  ].join(';');
+  const syncMuteBtn = () => {
+    btnMute.textContent = state.ambientMuted ? '🔇 רקע' : '🔊 רקע';
+    btnMute.style.opacity = state.ambientMuted ? '0.62' : '1';
+  };
+  syncMuteBtn();
+  btnMute.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.ambientMuted = !state.ambientMuted;
+    localStorage.setItem('hs_ambient_muted', state.ambientMuted ? '1' : '0');
+    syncMuteBtn();
+    syncAudioVisibility();
+    showToast(state.ambientMuted ? '🔇 צלילי רקע הושתקו' : '🔊 צלילי רקע הופעלו');
+  });
+  document.body.appendChild(btnMute);
 }
 
 function setupControls(canvas) {
@@ -1118,8 +1214,7 @@ function updatePickables(dt) {
       .addScaledVector(up, -0.2);
 
     if (charging) {
-      // מד עוצמה הלוך-חזור (עולה ויורד כדי שצריך לתזמן את השחרור)
-const spd = state.heldItem.isBasketball ? 1.22 : 1.15;
+      const spd = state.heldItem.isBasketball ? 1.22 : 1.15;
       chargeVal += chargeDir * dt * spd;
       if (chargeVal >= 1) { chargeVal = 1; chargeDir = -1; }
       else if (chargeVal <= 0) { chargeVal = 0; chargeDir = 1; }
@@ -1289,6 +1384,7 @@ export function startLoop() {
 
     if (starField && starField.visible) starField.rotation.y += dt * 0.008;
     updatePlayer(dt, elapsed);
+    updateDynamicLighting(dt);
     updatePickables(dt);
     updateReticle(dt);
     for (const fn of state.updaters) fn(dt, elapsed);
