@@ -1,6 +1,6 @@
 import {
   THREE, state, createTex, addCollider, registerInteractable,
-  addUpdater, showToast, teleportPlayer, setTimeMode
+  addUpdater, showToast, teleportPlayer, setTimeMode, registerAudio
 } from './engine.js';
 import { FLOORS, toggleRoomLight } from './house.js';
 import { initTV } from './tv.js';
@@ -353,7 +353,7 @@ function initAmbientSystems() {
 }
 
 // ==========================================
-// 5. אווירת חוץ (ציפורים ביום / צרצרים בלילה) ב-Lazy Loading
+// 5. אווירת חוץ (ציפורים ביום / צרצרים בלילה) — רק בחוץ ולא במרתף
 // ==========================================
 function initOutdoorAudio() {
   let unlocked = false;
@@ -373,6 +373,7 @@ function initOutdoorAudio() {
       a.loop = true;
       a.preload = 'none';
       a.volume = 0;
+      registerAudio(a, 'ambient');
       tr.audio = a;
     }
     return tr.audio;
@@ -381,10 +382,9 @@ function initOutdoorAudio() {
   addUpdater((dt) => {
     if (!unlocked) return;
     const p = state.player.pos;
-    const isYard = Math.abs(p.x) > 7.1 || Math.abs(p.z) > 6.1;
-    const isRoof = p.y >= 10.0;
-    const isTerrace = p.y >= 6.8 && p.y < 10.0;
-    const outdoors = isYard || isRoof || isTerrace;
+    const muted = state.ambientMuted || state.pageHidden || document.hidden;
+    const outdoors = state.isOutside() && !muted;
+    const isTerrace = p.y >= 6.5 && p.y < 10.0;
     const isNight = state.timeMode === 'night';
 
     const targetDay = outdoors && !isNight ? (isTerrace ? 0.14 : 0.26) : 0;
@@ -395,7 +395,7 @@ function initOutdoorAudio() {
       if (target > 0 && !tr.audio) ensureTrack(key);
       if (!tr.audio) return;
 
-      tr.vol += (target - tr.vol) * Math.min(1, dt * 2.2);
+      tr.vol += (target - tr.vol) * Math.min(1, dt * 2.5);
       if (tr.vol < 0.004 && target === 0) {
         tr.vol = 0;
         if (!tr.audio.paused) tr.audio.pause();
