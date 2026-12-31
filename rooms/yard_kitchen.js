@@ -88,10 +88,10 @@ function makePattyMesh() {
   const g = new THREE.Group();
   const mat1 = new THREE.MeshStandardMaterial({ color: COL_PATTY_RAW.clone(), roughness: 0.78 });
   const mat2 = new THREE.MeshStandardMaterial({ color: COL_PATTY_RAW.clone(), roughness: 0.78 });
-  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.076, 0.014, 14), mat1);
-  bot.position.y = -0.007; bot.castShadow = true; g.add(bot);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.075, 0.014, 14), mat2);
-  top.position.y = 0.007; top.castShadow = true; g.add(top);
+  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.079, 0.015, 14), mat1);
+  bot.position.y = -0.0075; bot.castShadow = true; g.add(bot);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.077, 0.078, 0.015, 14), mat2);
+  top.position.y = 0.0075; top.castShadow = true; g.add(top);
   return { mesh: g, mat1, mat2 };
 }
 
@@ -99,12 +99,12 @@ function makeSausageMesh() {
   const g = new THREE.Group();
   const mat1 = new THREE.MeshStandardMaterial({ color: COL_SAUS_RAW.clone(), roughness: 0.55 });
   const mat2 = new THREE.MeshStandardMaterial({ color: COL_SAUS_RAW.clone(), roughness: 0.55 });
-  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.165, 10, 1, false, Math.PI, Math.PI), mat1);
+  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.175, 10, 1, false, Math.PI, Math.PI), mat1);
   bot.rotation.z = Math.PI / 2; bot.castShadow = true; g.add(bot);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.165, 10, 1, false, 0, Math.PI), mat2);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.175, 10, 1, false, 0, Math.PI), mat2);
   top.rotation.z = Math.PI / 2; top.castShadow = true; g.add(top);
-  for (const sx of [-0.082, 0.082]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.023, 8, 8), mat1);
+  for (const sx of [-0.088, 0.088]) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), mat1);
     cap.position.x = sx; g.add(cap);
   }
   return { mesh: g, mat1, mat2 };
@@ -237,7 +237,7 @@ function buildStaticCabinet(cx, yBot, cz, w, h, d, cabMat, doorMat, handleMat) {
 }
 
 // ==========================================
-// סגנון CSS נקי ומרווח לאתגר המנגל
+// סגנון CSS נקי ומרווח לאתגר המנגל + מסך סוף משמרת
 // ==========================================
 function ensureGrillStyles() {
   const prev = document.getElementById('bbq-chef-styles');
@@ -262,13 +262,14 @@ function ensureGrillStyles() {
       display: flex; flex-direction: column; gap: 6px;
     }
     .bbq-header {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: rgba(15, 23, 42, 0.86);
       border: 1px solid rgba(255,255,255,0.14);
       border-radius: 12px; padding: 6px 10px;
       color: #f8fafc; backdrop-filter: blur(8px);
     }
     .bbq-streak-pill { font-size: 14px; font-weight: 900; color: #fde047; }
+    .bbq-lives { font-size: 15px; letter-spacing: 2px; }
     .bbq-exit-btn {
       background: rgba(239,68,68,0.22); border: 1px solid #ef4444; color: #fecaca;
       border-radius: 9px; padding: 4px 10px; font-size: 13px; font-weight: 800; cursor: pointer;
@@ -280,9 +281,14 @@ function ensureGrillStyles() {
     .bbq-order-card {
       background: rgba(15, 23, 42, 0.90);
       border: 1.5px solid rgba(249, 115, 22, 0.78);
-      border-radius: 14px; padding: 8px 10px;
+      border-radius: 14px; padding: 8px 10px 7px;
       color: #f8fafc; backdrop-filter: blur(8px);
       box-shadow: 0 8px 22px rgba(0,0,0,0.4);
+      transition: border-color 0.2s;
+    }
+    .bbq-order-card.urgent {
+      border-color: #ef4444;
+      animation: bbqPulse 0.45s infinite alternate;
     }
     .bbq-order-guest { font-size: 11.5px; color: #fb923c; font-weight: 800; margin-bottom: 2px; }
     .bbq-order-title { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
@@ -290,12 +296,19 @@ function ensureGrillStyles() {
       font-size: 11px; padding: 1px 7px; border-radius: 999px;
       background: rgba(250,204,21,0.2); color: #fde047; font-weight: 800;
     }
-    .bbq-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .bbq-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
     .bbq-chip {
       font-size: 11.5px; padding: 2px 7px; border-radius: 999px;
       background: rgba(255,255,255,0.11); color: #e2e8f0; font-weight: 700;
     }
     .bbq-chip.ok { background: rgba(34,197,94,0.28); color: #86efac; }
+    .bbq-patience-bg {
+      height: 5px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden;
+    }
+    .bbq-patience-fill {
+      height: 100%; width: 100%; background: #22c55e; border-radius: 999px;
+      transition: width 0.1s linear;
+    }
 
     .bbq-feedback {
       padding: 6px 10px; border-radius: 11px;
@@ -370,6 +383,30 @@ function ensureGrillStyles() {
     .bbq-btn.top-on { background: #15803d; box-shadow: inset 0 0 0 2px #86efac; }
     .bbq-btn.serve { background: #16a34a; flex: 1.8; font-size: 15px; }
     .bbq-btn.trash { background: #991b1b; flex: 0.6; font-size: 16px; }
+
+    .bbq-gameover-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(2, 6, 23, 0.68);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px; pointer-events: auto;
+    }
+    .bbq-gameover-backdrop.hidden { display: none; }
+    .bbq-gameover-card {
+      width: min(340px, 92vw);
+      background: #0f172a;
+      border: 2px solid #f97316;
+      border-radius: 20px;
+      padding: 20px 18px;
+      text-align: center;
+      color: #f8fafc;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.6);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .bbq-go-title { font-size: 22px; font-weight: 900; color: #fb923c; }
+    .bbq-go-score { font-size: 32px; font-weight: 900; color: #fde047; }
+    .bbq-go-quip { font-size: 14px; color: #cbd5e1; line-height: 1.45; }
+    .bbq-go-btns { display: flex; gap: 8px; margin-top: 6px; }
   `;
   document.head.appendChild(style);
 }
@@ -390,7 +427,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   const counterH = 0.86;
   const gTopY = deckTopY + counterH + 0.06; // 1.00
 
-  // --- 1. מבנה הדלפק והארונות (תפאורה נקייה ללא אינטראקציות מיותרות) ---
+  // --- 1. מבנה הדלפק והארונות ---
   makeWorldBox(0.24, counterH, 0.74, paverMat, kx - 1.82, deckTopY + counterH / 2, kz, 1.4, true, true);
   makeWorldBox(0.24, counterH, 0.74, paverMat, kx + 1.82, deckTopY + counterH / 2, kz, 1.4, true, true);
   makeRoundedBox(3.96, 0.06, 0.82, 0.02, slateTopMat, kx, deckTopY + counterH + 0.03, kz, { col: true });
@@ -481,7 +518,6 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     };
   });
 
-  // מנפנף פלסטיק ליד המנגל
   const fanHomePos = new THREE.Vector3(-6.10, gTopY + 0.015, -14.08);
   const fanGrp = new THREE.Group();
   fanGrp.position.copy(fanHomePos);
@@ -489,15 +525,14 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   makeRoundedBox(0.24, 0.014, 0.28, 0.006, new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 }), 0, 0, 0, { parent: fanGrp });
   addLocalBox(fanGrp, 0.04, 0.018, 0.11, new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.5 }), 0, 0, 0.17, false);
 
-  // קרש הרכבה + מגשי תוספות כשרות + בקבוקי רטבים + צלחת הגשה
   const boardX = -4.08, boardZ = -13.94;
   const boardPos = new THREE.Vector3(boardX, gTopY + 0.032, boardZ);
   makeRoundedBox(0.58, 0.032, 0.34, 0.015, oak, boardX, gTopY + 0.016, boardZ);
 
   [
-    { x: -4.34, col: 0x92400e }, // בצל מטוגן
-    { x: -4.08, col: 0x22c55e }, // חסה ועגבנייה
-    { x: -3.82, col: 0x4d7c0f }  // חמוצים
+    { x: -4.34, col: 0x92400e },
+    { x: -4.08, col: 0x22c55e },
+    { x: -3.82, col: 0x4d7c0f }
   ].forEach(({ x, col }) => {
     const tGrp = new THREE.Group();
     tGrp.position.set(x, gTopY, -14.34);
@@ -533,7 +568,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   plate.receiveShadow = true;
   state.scene.add(plate);
 
-  // --- 3. לוח שיאים תלת-ממדי ליד המנגל (מציג את השיא בחצר, בלי לתפוס מקום ב-HUD) ---
+  // --- 3. לוח שיאים תלת-ממדי ליד המנגל ---
   const obCv = document.createElement('canvas');
   obCv.width = 512; obCv.height = 320;
   const octx = obCv.getContext('2d');
@@ -559,20 +594,20 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     octx.fillStyle = '#facc15'; octx.font = 'bold 36px sans-serif';
     octx.fillText('🔥 מנגל וילה 26', 256, 84);
     octx.fillStyle = '#38bdf8'; octx.font = 'bold 42px sans-serif';
-    octx.fillText(`שיא רצף: ${bestShift} 🏆`, 256, 174);
+    octx.fillText(`שיא משמרת: ${bestShift} 🏆`, 256, 174);
     octx.fillStyle = '#94a3b8'; octx.font = '24px sans-serif';
     octx.fillText('כשר למהדרין · על גחלים', 256, 250);
     obTex.needsUpdate = true;
   };
   drawYardScoreboard();
 
-  // --- 4. לוגיקת אתגר המנגל (משחקיות מקבילית + עקומת קושי הדרגתית) ---
+  // --- 4. לוגיקת אתגר המנגל (3 לבבות + סבלנות אורחים + קושי הדרגתי) ---
   const GUESTS = [
-    { name: 'אבא (מבין בבשר)', ok: '👏 "סוף סוף מישהו יודע לעבוד על גחלים"', bad: '🤨 "בפעם הבאה תן לי את המלקחיים"' },
-    { name: 'החבר מהבריכה', ok: '🏊 "בול מה שהייתי צריך אחרי 3 בריכות"', bad: '🏊 "המים בבריכה היו יותר מדויקים מזה"' },
-    { name: 'השכן מעבר לגדר', ok: '🏡 "טוב, סולח על העשן. יצא פגז"', bad: '🏡 "עשית את כל העשן הזה בשביל זה?"' },
-    { name: 'הדוד המבקר', ok: '🧐 "מודה — אפילו לי אין תלונות. 9.8"', bad: '🧐 "טעים, אם מתעלמים ממה שביקשתי"' },
-    { name: 'האורח מהערסל', ok: '🌿 "קמתי מהערסל בשביל זה — שווה כל צעד"', bad: '🌿 "חוזר לערסל, תעיר אותי כשיצא טוב"' }
+    { name: 'אבא (מבין בבשר)', ok: '👏 "סוף סוף מישהו יודע לעבוד על גחלים"', bad: '🤨 "בפעם הבאה תן לי את המלקחיים"', left: '😤 אבא התייאש והלך להכין סנדוויץ׳' },
+    { name: 'החבר מהבריכה', ok: '🏊 "בול מה שהייתי צריך אחרי 3 בריכות"', bad: '🏊 "המים בבריכה היו יותר מדויקים מזה"', left: '🏊 החבר מהבריכה ויתר וחזר לשחות' },
+    { name: 'השכן מעבר לגדר', ok: '🏡 "טוב, סולח על העשן. יצא פגז"', bad: '🏡 "עשית את כל העשן הזה בשביל זה?"', left: '🏡 השכן איבד סבלנות והזמין וולט' },
+    { name: 'הדוד המבקר', ok: '🧐 "מודה — אפילו לי אין תלונות. 9.8"', bad: '🧐 "טעים, אם מתעלמים ממה שביקשתי"', left: '🧐 הדוד כתב עליך ביקורת של כוכב אחד והלך' },
+    { name: 'האורח מהערסל', ok: '🌿 "קמתי מהערסל בשביל זה — שווה כל צעד"', bad: '🌿 "חוזר לערסל, תעיר אותי כשיצא טוב"', left: '🌿 האורח נרדם חזרה בערסל' }
   ];
 
   const FAN_QUIPS = [
@@ -584,7 +619,10 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   const fanQ = { i: 0 };
 
   let chefMode = false;
-  let shiftStreak = 0;
+  let gameOver = false;
+  let shiftScore = 0;
+  let lives = 3;
+  let nextOrderId = 1;
   let activeOrders = [];
   let boardDish = null;
   let boardBusy = false;
@@ -592,8 +630,9 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   let fanAnim = 0;
   let feedbackTimer = null;
 
-  const chefCamPos = new THREE.Vector3(-4.38, 2.02, -12.35);
-  const chefCamLook = new THREE.Vector3(-4.38, 1.06, -14.08);
+  // מצלמה משוכה אחורה ומכוונת נמוך כדי שהמנגל והבשרים יישבו במרכז החלון הפתוח
+  const chefCamPos = new THREE.Vector3(-4.58, 2.38, -11.30);
+  const chefCamLook = new THREE.Vector3(-4.58, 0.72, -14.08);
 
   const showChefFeedback = (msg, tone = 'info') => {
     const el = document.getElementById('bbq-ui-fb');
@@ -604,23 +643,25 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     feedbackTimer = setTimeout(() => el.classList.remove('show'), 2800);
   };
 
-  const getTargetOrderCount = () => (shiftStreak >= 2 ? 2 : 1);
+  const getTargetOrderCount = () => (shiftScore >= 2 ? 2 : 1);
 
   const createOrder = () => {
     const usedNames = new Set(activeOrders.map((o) => o.guest.name));
     const availGuests = GUESTS.filter((g) => !usedNames.has(g.name));
     const guest = (availGuests.length ? availGuests : GUESTS)[Math.floor(Math.random() * (availGuests.length || GUESTS.length))];
     const dishType = Math.random() < 0.55 ? 'burger' : 'hotdog';
-    const doneness = shiftStreak === 0 ? 'medium' : (Math.random() < 0.55 ? 'medium' : 'welldone');
+    const doneness = shiftScore === 0 ? 'medium' : (Math.random() < 0.55 ? 'medium' : 'welldone');
 
     const pool = ['onion', 'veg', 'pickles', 'ketchup', 'mustard'];
-    const numTops = shiftStreak === 0 ? 1 : shiftStreak < 3 ? (Math.random() < 0.5 ? 1 : 2) : shiftStreak < 6 ? 2 : (Math.random() < 0.5 ? 2 : 3);
+    const numTops = shiftScore === 0 ? 1 : shiftScore < 3 ? (Math.random() < 0.5 ? 1 : 2) : shiftScore < 6 ? 2 : (Math.random() < 0.5 ? 2 : 3);
     const toppings = [];
     while (toppings.length < numTops) {
       const k = pool[Math.floor(Math.random() * pool.length)];
       if (!toppings.includes(k)) toppings.push(k);
     }
-    return { guest, dishType, doneness, toppings };
+    // סבלנות נדיבה בהתחלה שיורדת בהדרגה עם הניקוד
+    const maxTime = Math.max(24, 46 - shiftScore * 2.2);
+    return { id: nextOrderId++, guest, dishType, doneness, toppings, timeLeft: maxTime, maxTime, warned: false };
   };
 
   const refillOrders = () => {
@@ -631,7 +672,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     refreshChefUI();
   };
 
-  // --- בניית ה-HUD ---
+  // --- בניית ה-HUD + מסך סוף משמרת ---
   const oldUI = document.getElementById('bbq-chef-ui');
   if (oldUI) oldUI.remove();
 
@@ -641,7 +682,8 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   chefUI.innerHTML = `
     <div class="bbq-top-wrap">
       <div class="bbq-header">
-        <div class="bbq-streak-pill" id="bbq-ui-streak">🔥 רצף: 0</div>
+        <div class="bbq-streak-pill" id="bbq-ui-streak">🔥 מנות: 0</div>
+        <div class="bbq-lives" id="bbq-ui-lives">❤️❤️❤️</div>
         <button class="bbq-exit-btn" id="bbq-ui-exit">✖ יציאה</button>
       </div>
       <div class="bbq-orders-grid" id="bbq-orders-grid"></div>
@@ -680,12 +722,25 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
         </div>
       </div>
     </div>
+
+    <div class="bbq-gameover-backdrop hidden" id="bbq-go-modal">
+      <div class="bbq-gameover-card">
+        <div class="bbq-go-title">🔥 המשמרת נגמרה!</div>
+        <div class="bbq-go-score" id="bbq-go-score">0 מנות</div>
+        <div class="bbq-go-quip" id="bbq-go-quip"></div>
+        <div class="bbq-go-btns">
+          <button class="bbq-btn meat" id="bbq-go-retry">🔥 סיבוב חדש</button>
+          <button class="bbq-btn" id="bbq-go-exit">✖ יציאה</button>
+        </div>
+      </div>
+    </div>
   `;
   document.body.appendChild(chefUI);
 
   function refreshChefUI() {
     if (!chefMode) return;
-    document.getElementById('bbq-ui-streak').textContent = shiftStreak >= 3 ? `🔥 רצף לוהט: ${shiftStreak}` : `🔥 רצף: ${shiftStreak}`;
+    document.getElementById('bbq-ui-streak').textContent = shiftScore >= 4 ? `🔥 לוהט: ${shiftScore}` : `🔥 מנות: ${shiftScore}`;
+    document.getElementById('bbq-ui-lives').textContent = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, 3 - lives));
 
     const addedSet = boardDish ? boardDish.toppings : new Set();
     const grid = document.getElementById('bbq-orders-grid');
@@ -696,11 +751,16 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
         const has = matchDish && addedSet.has(k);
         return `<span class="bbq-chip ${has ? 'ok' : ''}">${TOPPING_EMOJI[k]} ${TOPPING_NAMES[k]}${has ? ' ✓' : ''}</span>`;
       }).join('');
+      const pct = Math.max(0, Math.min(100, (ord.timeLeft / ord.maxTime) * 100));
+      const barCol = pct > 45 ? '#22c55e' : pct > 22 ? '#f59e0b' : '#ef4444';
       return `
-        <div class="bbq-order-card">
+        <div class="bbq-order-card ${pct <= 22 ? 'urgent' : ''}" id="bbq-ord-card-${ord.id}">
           <div class="bbq-order-guest">${ord.guest.name}</div>
           <div class="bbq-order-title"><span>${icon}</span><span class="bbq-done-tag">${DONENESS_HE[ord.doneness]}</span></div>
           <div class="bbq-chips">${chips}</div>
+          <div class="bbq-patience-bg">
+            <div class="bbq-patience-fill" id="bbq-ord-bar-${ord.id}" style="width:${pct}%;background:${barCol};"></div>
+          </div>
         </div>
       `;
     }).join('');
@@ -733,7 +793,56 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     boardBusy = false;
   };
 
+  const triggerGameOver = () => {
+    gameOver = true;
+    const isRecord = shiftScore > bestShift;
+    if (isRecord) {
+      bestShift = shiftScore;
+      localStorage.setItem('hs_bbq_best', String(bestShift));
+      drawYardScoreboard();
+    }
+    [280, 220, 160].forEach((f, i) => playSimpleTone(f, f * 0.9, 0.16, 0.08, 'sawtooth', i * 0.11));
+
+    const rank = shiftScore === 0
+      ? 'אולי עדיף להזמין פיצה הערב.'
+      : shiftScore < 3
+        ? 'עוזר מנפנף — יש פוטנציאל, אבל החבר׳ה עדיין רעבים.'
+        : shiftScore < 6
+          ? 'מנגליסט שכונתי מכובד. אבא מהנהן באישור.'
+          : 'אגדת הגחלים של וילה 26! השכנים מוחאים כפיים.';
+
+    document.getElementById('bbq-go-score').textContent = isRecord ? `🏆 שיא חדש: ${shiftScore}!` : `${shiftScore} מנות הוגשו`;
+    document.getElementById('bbq-go-quip').textContent = rank;
+    document.getElementById('bbq-go-modal').classList.remove('hidden');
+  };
+
+  const loseLife = (msg) => {
+    lives = Math.max(0, lives - 1);
+    playSimpleTone(220, 130, 0.18, 0.08, 'sawtooth');
+    showChefFeedback(msg, 'bad');
+    refreshChefUI();
+    if (lives <= 0) {
+      triggerGameOver();
+      return true;
+    }
+    return false;
+  };
+
+  const startFreshRound = () => {
+    gameOver = false;
+    shiftScore = 0;
+    lives = 3;
+    coalHeat = 0.88;
+    activeOrders = [];
+    clearAllGrill();
+    document.getElementById('bbq-go-modal').classList.add('hidden');
+    refillOrders();
+    playSimpleTone(520, 780, 0.14, 0.07);
+    showChefFeedback('🔥 הגחלים מוכנות! שים בשר על האש');
+  };
+
   const launchMeatToGrill = (type) => {
+    if (gameOver) return;
     const emptySlot = grillSlots.find((sl) => !sl.item);
     if (!emptySlot) {
       showChefFeedback('🔥 הרשת מלאה! הורד קודם משהו');
@@ -767,6 +876,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   };
 
   const handleSlotTap = (idx) => {
+    if (gameOver) return;
     const slot = grillSlots[idx];
     const it = slot.item;
     if (!it || it.inFlight || it.flipAnim > 0) return;
@@ -823,7 +933,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   };
 
   const addToppingToBoard = (key) => {
-    if (!boardDish) return;
+    if (gameOver || !boardDish) return;
     if (boardDish.toppings.has(key)) {
       showChefFeedback(`${TOPPING_EMOJI[key]} כבר שמת ${TOPPING_NAMES[key]}`);
       return;
@@ -855,6 +965,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   };
 
   const evaluateDish = (dish) => {
+    if (gameOver) return;
     const isExactMatch = (ord) => (
       ord.dishType === dish.dishType &&
       ord.doneness === dish.doneness &&
@@ -865,25 +976,24 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     const matchIdx = activeOrders.findIndex(isExactMatch);
     if (matchIdx !== -1) {
       const doneOrder = activeOrders.splice(matchIdx, 1)[0];
-      shiftStreak++;
-      if (shiftStreak > bestShift) {
-        bestShift = shiftStreak;
+      shiftScore++;
+      if (shiftScore > bestShift) {
+        bestShift = shiftScore;
         localStorage.setItem('hs_bbq_best', String(bestShift));
         drawYardScoreboard();
       }
       [523.25, 659.25, 783.99].forEach((f, i) => playSimpleTone(f, f, 0.12, 0.07, 'triangle', i * 0.055));
 
-      const milestone = shiftStreak === 2
+      const milestone = shiftScore === 2
         ? '🔥 מתחממים! מעכשיו 2 הזמנות במקביל'
-        : shiftStreak === 5
-          ? '👑 5 ברצף! שף הגחלים הרשמי של הווילה'
+        : shiftScore === 5
+          ? '👑 5 מנות! שף הגחלים הרשמי של הווילה'
           : doneOrder.guest.ok;
       showChefFeedback(milestone, 'good');
       refillOrders();
       return;
     }
 
-    // אין התאמה — מוצאים את ההזמנה הכי קרובה להסביר בקצרה למה נפסל
     const refOrder = activeOrders.find((o) => o.dishType === dish.dishType) || activeOrders[0];
     let reason = '';
     if (dish.dishType !== refOrder.dishType) {
@@ -896,14 +1006,11 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
       reason = missing.length ? `חסר ${TOPPING_NAMES[missing[0]]}!` : `ביקשתי בלי ${TOPPING_NAMES[extra[0]]}!`;
     }
 
-    shiftStreak = 0;
-    activeOrders = [];
-    playSimpleTone(220, 130, 0.18, 0.08, 'sawtooth');
-    showChefFeedback(`😬 ${reason} · ${refOrder.guest.bad}`, 'bad');
-    refillOrders();
+    loseLife(`😬 ${reason} · ${refOrder.guest.bad}`);
   };
 
   const triggerFan = () => {
+    if (gameOver) return;
     coalHeat = Math.min(1.32, coalHeat + 0.36);
     fanAnim = 0.68;
     playSimpleTone(220, 440, 0.14, 0.07, 'sine');
@@ -918,6 +1025,8 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
 
   // חיבור אירועי כפתורים ב-HUD
   document.getElementById('bbq-ui-exit').onclick = (e) => { e.stopPropagation(); exitChefMode(); };
+  document.getElementById('bbq-go-retry').onclick = (e) => { e.stopPropagation(); startFreshRound(); };
+  document.getElementById('bbq-go-exit').onclick = (e) => { e.stopPropagation(); exitChefMode(); };
   document.getElementById('bbq-add-burger').onclick = (e) => { e.stopPropagation(); launchMeatToGrill('burger'); };
   document.getElementById('bbq-add-hotdog').onclick = (e) => { e.stopPropagation(); launchMeatToGrill('hotdog'); };
   document.getElementById('bbq-fan-btn').onclick = (e) => { e.stopPropagation(); triggerFan(); };
@@ -935,7 +1044,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   };
   document.getElementById('bbq-serve-btn').onclick = (e) => {
     e.stopPropagation();
-    if (!boardDish || boardBusy) return;
+    if (gameOver || !boardDish || boardBusy) return;
     const dishToServe = boardDish;
     boardDish = null;
     boardBusy = true;
@@ -959,23 +1068,19 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     chefMode = true;
     state.inComputer = true;
     setWorldControlsVisible(false);
-    shiftStreak = 0;
-    coalHeat = 0.88;
-    activeOrders = [];
-    clearAllGrill();
     chefUI.classList.remove('hidden');
-    refillOrders();
-    playSimpleTone(520, 780, 0.14, 0.07);
-    showChefFeedback('🔥 הגחלים מוכנות! שים בשר על האש');
+    startFreshRound();
   };
 
   const exitChefMode = () => {
     if (!chefMode) return;
     chefMode = false;
+    gameOver = false;
     state.inComputer = false;
     setWorldControlsVisible(true);
     clearAllGrill();
     activeOrders = [];
+    document.getElementById('bbq-go-modal').classList.add('hidden');
     chefUI.classList.add('hidden');
     drawYardScoreboard();
     showToast('🥩 יצאת מאתגר המנגל');
@@ -987,11 +1092,11 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
   const rescueBtn = document.getElementById('btn-rescue');
   if (rescueBtn) rescueBtn.addEventListener('click', exitChefMode);
 
-  // אינטראקציה יחידה על כל אזור המנגל והדלפק — לחיצה בכל נקודה מפעילה את האתגר
+  // אינטראקציה יחידה על כל אזור המנגל והדלפק
   const kitchenHit = makeBox(4.15, 1.65, 1.15, new THREE.MeshBasicMaterial({ visible: false }), kx, deckTopY + 0.84, kz, false, false);
   registerInteractable(kitchenHit, '🔥 התחל אתגר מנגל', enterChefMode, 5.2);
 
-  // --- 5. שולחן אוכל חיצוני + עמדת לימונדה (במקום המלבן השחור) ---
+  // --- 5. שולחן אוכל חיצוני + עמדת לימונדה ---
   const tx = -4.3, tz = -10.9;
   const tableTopY = deckTopY + 0.76 + 0.035; // 0.875
   makeRoundedBox(2.05, 0.07, 0.96, 0.025, oak, tx, deckTopY + 0.76, tz, { col: true });
@@ -1019,7 +1124,6 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
     }, 4.5);
   });
 
-  // קנקן לימונדה + 2 כוסות במרכז שולחן האוכל
   const pitchX = tx - 0.10, pitchZ = tz;
   const pitcherGrp = new THREE.Group();
   pitcherGrp.position.set(pitchX, tableTopY, pitchZ);
@@ -1179,9 +1283,38 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
       if (sp.life <= 0) sp.mesh.visible = false;
     }
 
+    // טיימר סבלנות של האורחים במצב שף
+    if (chefMode && !gameOver) {
+      let expiredIdx = -1;
+      for (let i = 0; i < activeOrders.length; i++) {
+        const ord = activeOrders[i];
+        ord.timeLeft = Math.max(0, ord.timeLeft - dt);
+        const pct = (ord.timeLeft / ord.maxTime) * 100;
+        const barEl = document.getElementById(`bbq-ord-bar-${ord.id}`);
+        const cardEl = document.getElementById(`bbq-ord-card-${ord.id}`);
+        if (barEl) {
+          barEl.style.width = `${pct}%`;
+          barEl.style.background = pct > 45 ? '#22c55e' : pct > 22 ? '#f59e0b' : '#ef4444';
+        }
+        if (cardEl) cardEl.classList.toggle('urgent', pct <= 22);
+        if (pct <= 22 && !ord.warned) {
+          ord.warned = true;
+          playSimpleTone(480, 480, 0.08, 0.05);
+          showChefFeedback(`⏰ ${ord.guest.name} מתחיל לאבד סבלנות!`, 'bad');
+        }
+        if (ord.timeLeft <= 0 && expiredIdx === -1) expiredIdx = i;
+      }
+
+      if (expiredIdx !== -1) {
+        const lost = activeOrders.splice(expiredIdx, 1)[0];
+        const ended = loseLife(lost.guest.left);
+        if (!ended) refillOrders();
+      }
+    }
+
     // חום הגחלים ועקומת קושי הדרגתית
-    if (chefMode) {
-      const heatDecay = 0.012 + Math.min(0.024, shiftStreak * 0.003);
+    if (chefMode && !gameOver) {
+      const heatDecay = 0.012 + Math.min(0.024, shiftScore * 0.003);
       coalHeat = Math.max(0.30, coalHeat - dt * heatDecay);
       const fanBtn = document.getElementById('bbq-fan-btn');
       if (fanBtn) {
@@ -1189,7 +1322,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
         fanBtn.textContent = `💨 נפנף (${heatLbl})`;
         fanBtn.classList.toggle('cold', coalHeat < 0.55);
       }
-    } else {
+    } else if (!chefMode) {
       coalHeat += (0.82 - coalHeat) * Math.min(1, dt * 2);
     }
 
@@ -1200,7 +1333,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
       if (showFlames) fl.scale.set(1, 0.7 + Math.sin(t * 16 + i * 2) * 0.35, 1);
     });
 
-    const cookSpeed = (0.095 + Math.min(0.065, shiftStreak * 0.008)) * coalHeat;
+    const cookSpeed = (gameOver ? 0 : (0.095 + Math.min(0.065, shiftScore * 0.008))) * coalHeat;
     for (let i = 0; i < grillSlots.length; i++) {
       const sl = grillSlots[i];
       const it = sl.item;
@@ -1253,7 +1386,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
         p.scale.setScalar(0.5 + phase * (0.9 + burnFactor * 0.6));
       });
 
-      if (activeProg >= 1.22 && !it.warnedBurn) {
+      if (activeProg >= 1.22 && !it.warnedBurn && !gameOver) {
         it.warnedBurn = true;
         playSimpleTone(180, 120, 0.14, 0.06, 'sawtooth');
         showChefFeedback(`💨 ריח של שרוף עולה מה${it.baseName}!`, 'bad');
@@ -1268,7 +1401,7 @@ export function buildOutdoorKitchenAndDining(mats, paverMat, _nightEmissives) {
         const icon = it.meatType === 'burger' ? '🥩' : '🌭';
         const d = computeDoneness(it.side1, it.side2);
 
-        card.disabled = !!it.inFlight;
+        card.disabled = !!it.inFlight || gameOver;
         barEl.style.width = `${Math.min(100, (activeProg / 1.25) * 100)}%`;
         barEl.style.background = barColorFor(activeProg);
 
